@@ -1,0 +1,29 @@
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import Layout from './components/Layout';
+import DashboardPage from './pages/DashboardPage';
+import UnitPage from './pages/UnitPage';
+import TopicPage from './pages/TopicPage';
+import PyqBankPage from './pages/PyqBankPage';
+import PracticePage from './pages/PracticePage';
+import ExamRunnerPage from './pages/ExamRunnerPage';
+import RevisionPage from './pages/RevisionPage';
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Layout>
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/unit/:unitNumber" element={<UnitPage />} />
+          <Route path="/topic/:slug" element={<TopicPage />} />
+          <Route path="/pyq-bank" element={<PyqBankPage />} />
+          <Route path="/practice" element={<PracticePage />} />
+          <Route path="/exam/:attemptId" element={<ExamRunnerPage />} />
+          <Route path="/revision" element={<RevisionPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Layout>
+    </BrowserRouter>
+  );
+}

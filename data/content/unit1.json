@@ -1,0 +1,753 @@
+{
+  "unitNumber": 1,
+  "topics": {
+    "u1-circuit-elements-kirchhoffs-laws": {
+      "conceptOverview": "Electrical networks are built from interconnected **active elements** (independent and dependent voltage/current sources) and **passive elements** ($R$, $L$, $C$). Two fundamental conservation laws—**Kirchhoff's Current Law (KCL)** and **Kirchhoff's Voltage Law (KVL)**—govern current distribution at nodes and voltage drops around closed loops regardless of whether elements are linear, nonlinear, active, or passive (provided lumped-parameter conditions hold).",
+      "fundamentalsToAe": "1. **Passive Sign Convention:** Current entering the positive terminal of an element implies power absorbed $P = VI > 0$. If $P < 0$, the element delivers power.\n2. **Resistor ($R$):** Dissipates energy ($v = iR$, $p = i^2R$).\n3. **Inductor ($L$):** Stores magnetic energy $W_L = \\frac{1}{2}LI^2$; opposes sudden changes in current ($v_L = L\\frac{di}{dt}$). Acts as **short circuit** to steady-state DC.\n4. **Capacitor ($C$):** Stores electrostatic energy $W_C = \\frac{1}{2}CV^2$; opposes sudden changes in voltage ($i_C = C\\frac{dv}{dt}$). Acts as **open circuit** to steady-state DC.\n5. **Dependent Sources:** VCVS ($\\mu v_x$), CCVS ($r_m i_x$), VCCS ($g_m v_x$), CCCS ($\\beta i_x$). Crucial for BJT/op-amp modeling and Code 400 Thevenin problems.\n6. **KCL (Conservation of Charge):** $\\sum_{k} I_k = 0$ at any node (or cut-set).\n7. **KVL (Conservation of Energy):** $\\sum_{k} V_k = 0$ around any closed loop.",
+      "tamilExplanation": "**KCL (கிர்க்காஃப் மின்னோட்ட விதி):** ஒரு சந்திப்பில் (Node) உள்வரும் மின்னோட்டங்களின் கூட்டுத்தொகை, வெளியேறும் மின்னோட்டங்களின் கூட்டுத்தொகைக்குச் சமம் (மின்னூட்ட அழிவின்மை விதி). **KVL (மின்னழுத்த விதி):** ஒரு மூடிய சுற்றில் (Closed Loop) உள்ள அனைத்து மின்னழுத்தங்களின் இயற்கணிதக் கூட்டுத்தொகை சுழி ஆகும் (ஆற்றல் அழிவின்மை விதி). DC நிலையில் Inductor குறுக்குச் சுற்றாகவும் (Short circuit), Capacitor திறந்த சுற்றாகவும் (Open circuit) செயல்படும்.",
+      "workingPrinciples": "For a connected graph with $n$ nodes and $b$ branches: there are $(n-1)$ linearly independent KCL equations and $(b - n + 1)$ linearly independent KVL equations. Voltage division applies to series impedances ($V_x = V_{total} \\frac{Z_x}{\\sum Z}$), and current division applies to parallel impedances ($I_x = I_{total} \\frac{Y_x}{\\sum Y}$).",
+      "applications": "Used in DC/AC distribution fault calculations, electronic biasing networks, bridge balancing, and power-electronic snubber analysis.",
+      "diagrams": [
+        {
+          "title": "Passive Elements & Ideal Dependent Sources Summary",
+          "caption": "V-I relationships and steady-state DC behavior of R, L, and C.",
+          "svg": "<svg viewBox='0 0 520 150' xmlns='http://www.w3.org/2000/svg'><rect x='10' y='15' width='150' height='120' rx='8' fill='#eff6ff' stroke='#1d4ed8'/><text x='85' y='38' text-anchor='middle' font-weight='bold' font-size='13' fill='#1e3a8a'>Resistor (R)</text><path d='M35 70 L50 70 L56 58 L66 82 L76 58 L86 82 L96 58 L104 70 L125 70' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><text x='85' y='105' text-anchor='middle' font-size='12' fill='#142238'>v = iR</text><text x='85' y='123' text-anchor='middle' font-size='11' fill='#526581'>Dissipates P = i²R</text><rect x='185' y='15' width='150' height='120' rx='8' fill='#eff6ff' stroke='#1d4ed8'/><text x='260' y='38' text-anchor='middle' font-weight='bold' font-size='13' fill='#1e3a8a'>Inductor (L)</text><path d='M210 70 L225 70 C225 54,242 54,242 70 C242 54,259 54,259 70 C259 54,276 54,276 70 C276 54,293 54,293 70 L310 70' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><text x='260' y='105' text-anchor='middle' font-size='12' fill='#142238'>v = L(di/dt)</text><text x='260' y='123' text-anchor='middle' font-size='11' fill='#526581'>DC Steady: Short Ckt</text><rect x='360' y='15' width='150' height='120' rx='8' fill='#eff6ff' stroke='#1d4ed8'/><text x='435' y='38' text-anchor='middle' font-weight='bold' font-size='13' fill='#1e3a8a'>Capacitor (C)</text><path d='M385 70 L427 70 M427 52 L427 88 M443 52 L443 88 M443 70 L485 70' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><text x='435' y='105' text-anchor='middle' font-size='12' fill='#142238'>i = C(dv/dt)</text><text x='435' y='123' text-anchor='middle' font-size='11' fill='#526581'>DC Steady: Open Ckt</text></svg>"
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "KCL vs KVL Comparison",
+          "headers": ["Feature", "KCL", "KVL"],
+          "rows": [
+            ["Physical Law", "Conservation of Electric Charge", "Conservation of Energy"],
+            ["Applied At", "Node / Closed Surface (Cut-set)", "Closed Loop / Mesh"],
+            ["Independent Equations", "$n - 1$", "$b - n + 1$ (links)"],
+            ["Validity", "All lumped circuits (linear/nonlinear, time-varying)", "All lumped circuits (fails only when $d\\Phi/dt$ induces non-conservative E-field)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $10\\text{ V}$ DC source supplies a series combination of $R_1 = 2\\ \\Omega$ and a parallel pair of $R_2 = 6\\ \\Omega$ and $R_3 = 3\\ \\Omega$. Find the current through $R_3$ and total power delivered.",
+          "solution": "Parallel resistance $R_p = \\frac{6 \\times 3}{6 + 3} = 2\\ \\Omega$. Total resistance $R_{eq} = 2 + 2 = 4\\ \\Omega$. Source current $I = \\frac{10}{4} = 2.5\\text{ A}$. By current division, $I_{R3} = 2.5 \\times \\frac{6}{6 + 3} = 1.67\\text{ A}$. Power delivered $P = V I = 10 \\times 2.5 = 25\\text{ W}$.",
+          "answer": "$I_{R3} = 1.67\\text{ A}$, $P = 25\\text{ W}$"
+        }
+      ],
+      "examPoints": [
+        "KCL is valid for **both linear and nonlinear** lumped networks.",
+        "An ideal voltage source has **zero** internal resistance; an ideal current source has **infinite** internal resistance.",
+        "Two ideal voltage sources of unequal voltages cannot be connected in parallel; two ideal current sources of unequal currents cannot be connected in series.",
+        "For $n$ nodes and $b$ branches, total number of KVL equations needed = $b - n + 1$."
+      ],
+      "commonMistakes": [
+        "Forgetting to keep **dependent sources active** when finding equivalent resistance or applying KCL/KVL.",
+        "Applying simple current division $I_1 = I \\frac{R_2}{R_1+R_2}$ to three parallel resistors directly without combining the other two first."
+      ],
+      "quickRevisionNotes": "KCL = Charge conservation ($n-1$ eqns). KVL = Energy conservation ($b-n+1$ eqns). Inductor = short to steady DC ($i$ cannot jump); Capacitor = open to steady DC ($v$ cannot jump).",
+      "formulas": [
+        {
+          "title": "Energy Stored in Inductor & Capacitor",
+          "formulaLatex": "W_L = \\frac{1}{2} L I^2, \\qquad W_C = \\frac{1}{2} C V^2",
+          "symbols": [
+            { "symbol": "L", "meaning": "Inductance", "unit": "H" },
+            { "symbol": "C", "meaning": "Capacitance", "unit": "F" }
+          ],
+          "unitsNote": "Energy is in Joules (J)",
+          "shortcutTip": "Duals: $L \\leftrightarrow C$, $I \\leftrightarrow V$, $R \\leftrightarrow G$.",
+          "isHighYield": true
+        },
+        {
+          "title": "Current Division (2 Parallel Branches)",
+          "formulaLatex": "I_1 = I_{\\text{total}} \\frac{Z_2}{Z_1 + Z_2} = I_{\\text{total}} \\frac{Y_1}{Y_1 + Y_2}",
+          "symbols": [
+            { "symbol": "Z_1, Z_2", "meaning": "Branch impedances", "unit": "Ω" },
+            { "symbol": "Y_1, Y_2", "meaning": "Branch admittances", "unit": "S" }
+          ],
+          "unitsNote": "Notice opposite impedance goes in numerator!",
+          "shortcutTip": "For 3 resistors in parallel, always use conductance: $I_1 = I \\frac{G_1}{G_1+G_2+G_3}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A lumped network has $8$ branches and $5$ nodes. How many linearly independent KCL and KVL equations are required respectively?",
+          "optionA": "5 and 3",
+          "optionB": "4 and 4",
+          "optionC": "3 and 5",
+          "optionD": "4 and 3",
+          "correctOption": "B",
+          "explanation": "Independent KCL equations $= n - 1 = 5 - 1 = 4$. Independent KVL equations $= b - n + 1 = 8 - 5 + 1 = 4$.",
+          "difficulty": "easy"
+        },
+        {
+          "questionText": "Under steady-state DC excitation, an ideal inductor and an ideal capacitor behave respectively as",
+          "optionA": "Open circuit and short circuit",
+          "optionB": "Short circuit and open circuit",
+          "optionC": "Both as short circuits",
+          "optionD": "Both as open circuits",
+          "correctOption": "B",
+          "explanation": "In DC steady state, $di/dt = 0 \\implies v_L = 0$ (short circuit) and $dv/dt = 0 \\implies i_C = 0$ (open circuit).",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u1-mesh-and-nodal-analysis": {
+      "conceptOverview": "**Mesh Analysis** uses KVL around independent meshes (planar circuits only) to solve for mesh currents, whereas **Nodal Analysis** uses KCL at non-reference nodes to solve for node voltages (valid for both planar and non-planar networks).",
+      "fundamentalsToAe": "1. **Mesh Analysis:** Assign clockwise mesh currents $I_1, I_2, \\dots, I_m$. Write $[R][I] = [V]$ where $R_{kk}$ is sum of resistances in mesh $k$ and $R_{jk} = -R_{\\text{shared}}$.\n2. **Supermesh:** Formed whenever an independent or dependent **current source** lies between two meshes. Combine both meshes into one KVL loop + one KCL constraint equation.\n3. **Nodal Analysis:** Pick one reference (ground) node. Write $[G][V] = [I]$ where $G_{kk}$ is sum of conductances at node $k$ and $G_{jk} = -G_{\\text{shared}}$.\n4. **Supernode:** Formed whenever a **voltage source** connects two non-reference nodes. Write KCL for the supernode enclosure + KVL constraint across the voltage source.",
+      "tamilExplanation": "**Mesh Analysis** என்பது சமதளச் சுற்றுகளில் (Planar circuits) KVL விதியைப் பயன்படுத்தி சுற்று மின்னோட்டங்களைக் காணும் முறையாகும். இரண்டு மெஷ்களுக்கு நடுவே Current Source இருந்தால் **Supermesh** உருவாகும். **Nodal Analysis** என்பது KCL விதியைப் பயன்படுத்தி Node மின்னழுத்தங்களைக் காணும் முறையாகும்; இரு Node-களுக்கு நடுவே Voltage Source இருந்தால் **Supernode** உருவாகும்.",
+      "workingPrinciples": "By inspection (when no dependent sources exist): the $[G]$ matrix in nodal analysis and $[R]$ matrix in mesh analysis are **symmetric** ($G_{ij}=G_{ji}$, $R_{ij}=R_{ji}$). With dependent sources, symmetry is lost.",
+      "applications": "Essential for solving multi-loop bridges, active op-amp networks, and formulating $Y_{bus}$ in Power System load-flow analysis (nodal formulation!).",
+      "diagrams": [
+        {
+          "title": "Mesh vs Nodal Duality",
+          "blocks": [
+            { "label": "Mesh Analysis", "detail": "KVL + Mesh Currents (Planar only)" },
+            { "label": "Supermesh", "detail": "Shared Current Source" },
+            { "label": "Nodal Analysis", "detail": "KCL + Node Voltages (Planar & Non-Planar)" },
+            { "label": "Supernode", "detail": "Floating Voltage Source" }
+          ],
+          "caption": "Choosing between Mesh and Nodal minimizes simultaneous equations."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Mesh Analysis vs Nodal Analysis",
+          "headers": ["Aspect", "Mesh Analysis", "Nodal Analysis"],
+          "rows": [
+            ["Governing Law", "KVL + Ohm's Law", "KCL + Ohm's Law"],
+            ["Unknown Variables", "Mesh currents", "Node-to-datum voltages"],
+            ["Topology Restriction", "Planar circuits only", "Both planar and non-planar"],
+            ["Special Case", "Supermesh (shared current source)", "Supernode (floating voltage source)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "At node $A$, a $10\\text{ A}$ current source enters. Node $A$ connects to ground via $2\\ \\Omega$ and to node $B$ ($V_B = 4\\text{ V}$) via $4\\ \\Omega$. Find $V_A$.",
+          "solution": "KCL at node $A$: $\\frac{V_A}{2} + \\frac{V_A - 4}{4} = 10 \\implies 2V_A + V_A - 4 = 40 \\implies 3V_A = 44 \\implies V_A = 14.67\\text{ V}$.",
+          "answer": "$V_A = 14.67\\text{ V}$"
+        }
+      ],
+      "examPoints": [
+        "Mesh analysis is applicable **only to planar networks**; Loop analysis or Nodal analysis works for non-planar networks (e.g., $K_5$ or $K_{3,3}$).",
+        "A current source in series with a resistor simplifies to just the current source in nodal analysis (the series resistor has zero effect on the external node KCL).",
+        "A voltage source in parallel with a resistor simplifies to just the voltage source in mesh analysis."
+      ],
+      "commonMistakes": [
+        "Including a dependent-source resistance inside $[R]$ symmetry instead of writing full KVL/KCL equations.",
+        "Forgetting the KCL constraint equation when creating a supermesh or supernode."
+      ],
+      "quickRevisionNotes": "Mesh = KVL, planar only, supermesh for shared current source. Nodal = KCL, all topologies, supernode for ungrounded voltage source.",
+      "formulas": [
+        {
+          "title": "Nodal Conductance Matrix Form",
+          "formulaLatex": "[G][V] = [I], \\quad G_{kk} = \\sum G_{\\text{connected to }k}, \\quad G_{jk} = -\\sum G_{\\text{between }j,k}",
+          "symbols": [
+            { "symbol": "G", "meaning": "Conductance ($1/R$)", "unit": "S" },
+            { "symbol": "V", "meaning": "Node voltage vector", "unit": "V" }
+          ],
+          "unitsNote": "Same structure generalizes to $Y_{\\text{bus}} V = I$ in AC & power systems.",
+          "shortcutTip": "Count nodes vs meshes: pick whichever gives fewer equations.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In nodal analysis, if a voltage source is connected between two non-reference nodes, the two nodes together form a",
+          "optionA": "Supermesh",
+          "optionB": "Supernode",
+          "optionC": "Datum node",
+          "optionD": "Cut-set",
+          "correctOption": "B",
+          "explanation": "A voltage source (independent or dependent) connected between two non-reference nodes creates a supernode requiring one KCL equation for the combined node boundary plus the voltage difference constraint.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u1-thevenin-norton-theorems": {
+      "conceptOverview": "**Thevenin's Theorem** replaces any linear two-terminal network with an independent voltage source $V_{th}$ in series with an impedance $Z_{th}$. **Norton's Theorem** is its dual: a current source $I_N$ in parallel with $Z_N = Z_{th}$, where $I_N = V_{th}/Z_{th}$.",
+      "fundamentalsToAe": "1. **Finding $V_{th}$:** Remove the load and find the open-circuit voltage $V_{oc}$ across terminals $A$-$B$.\n2. **Finding $I_N$:** Short terminals $A$-$B$ and find the short-circuit current $I_{sc}$.\n3. **Finding $Z_{th}$ (Three Cases):**\n   - **Case 1 (Only independent sources):** Deactivate all independent sources (short voltage sources, open current sources) and compute $Z_{eq}$.\n   - **Case 2 (Independent + dependent sources):** Deactivate independent sources, keep dependent sources active, apply a $1\\text{ V}$ test voltage (or $1\\text{ A}$ test current) at $A$-$B$ and find $Z_{th} = V_{test}/I_{test}$.\n   - **Case 3 (Alternative universal method):** Find both $V_{oc}$ and $I_{sc}$, then $Z_{th} = V_{oc}/I_{sc}$ (fails only if $V_{oc}=0$ and $I_{sc}=0$ simultaneously, i.e., no independent sources).\n4. **Source Transformation:** $V_s$ in series with $Z$ $\\leftrightarrow$ $I_s = V_s/Z$ in parallel with $Z$.",
+      "tamilExplanation": "**தெவனின் தேற்றம் (Thevenin's Theorem):** எந்தவொரு நேரியல் (Linear) சுற்றையும் ஒரு மின்னழுத்த மூலம் ($V_{th}$) மற்றும் அதனுடன் தொடர் இணைப்பில் உள்ள ஒரு மின்மறுப்பு ($Z_{th}$) ஆகியவற்றால் பதிலீடு செய்யலாம். **நார்டன் தேற்றம்:** ஒரு மின்னோட்ட மூலம் ($I_N = V_{th}/Z_{th}$) மற்றும் பக்க இணைப்பு மின்மறுப்பு ($Z_N = Z_{th}$) ஆகியவற்றால் பதிலீடு செய்யலாம். Dependent sources இருந்தால் அவற்றை நீக்கக் கூடாது; $1\\text{ V}$ சோதனை மூலம் $Z_{th}$ காண வேண்டும்.",
+      "workingPrinciples": "Both theorems preserve the exact terminal $V$-$I$ relationship seen by the load. They hold for any linear network (DC or AC steady state, including coupled inductors and dependent sources), provided the load and network are not magnetically coupled or dependent-source coupled across the terminals.",
+      "applications": "Power system fault current calculations ($I_f = V_{th}/Z_{th}$), BJT bias point simplification, and impedance matching.",
+      "diagrams": [
+        {
+          "title": "Thevenin & Norton Equivalent Duals",
+          "svg": "<svg viewBox='0 0 500 130' xmlns='http://www.w3.org/2000/svg'><rect x='15' y='15' width='215' height='100' rx='8' fill='#f8fafc' stroke='#cbd5e1'/><text x='122' y='34' text-anchor='middle' font-weight='bold' font-size='12' fill='#1d4ed8'>Thevenin Equivalent</text><circle cx='55' cy='70' r='16' fill='#fff' stroke='#1d4ed8' stroke-width='2'/><text x='55' y='74' text-anchor='middle' font-size='11' font-weight='bold'>Vth</text><path d='M71 70 L95 70' stroke='#1d4ed8' stroke-width='2'/><rect x='95' y='58' width='45' height='24' fill='#eff6ff' stroke='#1d4ed8' stroke-width='2'/><text x='117' y='74' text-anchor='middle' font-size='11'>Zth</text><path d='M140 70 L185 70 M55 86 L55 100 L185 100' fill='none' stroke='#1d4ed8' stroke-width='2'/><circle cx='188' cy='70' r='3' fill='#1d4ed8'/><circle cx='188' cy='100' r='3' fill='#1d4ed8'/><text x='198' y='74' font-size='11'>A</text><text x='198' y='104' font-size='11'>B</text><rect x='270' y='15' width='215' height='100' rx='8' fill='#f8fafc' stroke='#cbd5e1'/><text x='377' y='34' text-anchor='middle' font-weight='bold' font-size='12' fill='#1d4ed8'>Norton Equivalent</text><circle cx='315' cy='80' r='16' fill='#fff' stroke='#1d4ed8' stroke-width='2'/><text x='315' y='84' text-anchor='middle' font-size='11' font-weight='bold'>IN</text><path d='M315 64 L315 52 L440 52 M315 96 L315 105 L440 105' fill='none' stroke='#1d4ed8' stroke-width='2'/><rect x='362' y='62' width='24' height='34' fill='#eff6ff' stroke='#1d4ed8' stroke-width='2'/><text x='374' y='83' text-anchor='middle' font-size='10'>ZN</text><path d='M374 52 L374 62 M374 96 L374 105' stroke='#1d4ed8' stroke-width='2'/><circle cx='443' cy='52' r='3' fill='#1d4ed8'/><circle cx='443' cy='105' r='3' fill='#1d4ed8'/><text x='453' y='56' font-size='11'>A</text><text x='453' y='109' font-size='11'>B</text></svg>",
+          "caption": "Vth = IN × Zth and Zth = ZN."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Thevenin vs Norton Equivalent",
+          "headers": ["Parameter", "Thevenin", "Norton"],
+          "rows": [
+            ["Source Type", "Voltage Source $V_{th} = V_{oc}$", "Current Source $I_N = I_{sc}$"],
+            ["Impedance Placement", "In Series ($Z_{th}$)", "In Parallel ($Z_N = Z_{th}$)"],
+            ["Load Current $I_L$", "$\\frac{V_{th}}{Z_{th} + Z_L}$", "$I_N \\frac{Z_N}{Z_N + Z_L}$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A network has $V_{oc} = 24\\text{ V}$ and $I_{sc} = 6\\text{ A}$. Find the current through a $2\\ \\Omega$ load connected to its terminals.",
+          "solution": "$R_{th} = \\frac{V_{oc}}{I_{sc}} = \\frac{24}{6} = 4\\ \\Omega$. Load current $I_L = \\frac{V_{th}}{R_{th} + R_L} = \\frac{24}{4 + 2} = 4\\text{ A}$.",
+          "answer": "$4\\text{ A}$"
+        }
+      ],
+      "examPoints": [
+        "Thevenin & Norton theorems apply ONLY to **linear** networks (load itself may be nonlinear!).",
+        "If only dependent sources exist, $V_{th} = 0$ and $I_N = 0$, yet $R_{th}$ can still be nonzero (or even negative!).",
+        "Thevenin's equivalent represents the original network's **terminal** behavior, NOT internal power dissipation."
+      ],
+      "commonMistakes": [
+        "Turning off a dependent source while calculating $R_{th}$.",
+        "Assuming internal power loss in the Thevenin source equals the original circuit's internal power loss (it does NOT!)."
+      ],
+      "quickRevisionNotes": "$V_{th} = V_{oc}$, $I_N = I_{sc}$, $Z_{th} = V_{oc}/I_{sc}$. Never turn off dependent sources!",
+      "formulas": [
+        {
+          "title": "Thevenin-Norton Conversion",
+          "formulaLatex": "V_{th} = I_N Z_{th}, \\qquad Z_{th} = \\frac{V_{oc}}{I_{sc}}",
+          "symbols": [
+            { "symbol": "V_{oc}", "meaning": "Open-circuit terminal voltage", "unit": "V" },
+            { "symbol": "I_{sc}", "meaning": "Short-circuit terminal current", "unit": "A" }
+          ],
+          "unitsNote": "Valid for both DC and complex AC phasors.",
+          "shortcutTip": "Always check if $V_{oc}$ and $I_{sc}$ are faster than $1\\text{ V}$ test source.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "To find the Thevenin resistance $R_{th}$ of a circuit containing both independent and dependent sources, how should the sources be treated?",
+          "optionA": "Deactivate both independent and dependent sources",
+          "optionB": "Deactivate independent sources only and apply a test source",
+          "optionC": "Deactivate dependent sources only",
+          "optionD": "Keep all independent sources active",
+          "correctOption": "B",
+          "explanation": "Independent sources are set to zero (voltage sources shorted, current sources opened), while dependent sources must remain active and a test voltage/current source is applied at the terminals.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u1-superposition-max-power-transfer": {
+      "conceptOverview": "**Superposition Theorem** states that in any linear bilateral network with multiple independent sources, the response (voltage or current) in any branch equals the algebraic (or phasor) sum of responses caused by each independent source acting alone. **Maximum Power Transfer Theorem** specifies the load impedance required to extract maximum active power from a Thevenin source.",
+      "fundamentalsToAe": "1. **Superposition Rules:** Activate one independent source at a time; deactivate others (short voltage sources, open current sources). Keep **dependent sources active** in every step! Superposition **cannot** be applied directly to **power** ($P \\neq P_1 + P_2$ because power is quadratic $I^2R$).\n2. **Maximum Power Transfer (DC):** For fixed $R_{th}$, max power occurs when $R_L = R_{th}$, giving $P_{\\max} = \\frac{V_{th}^2}{4 R_{th}}$ at **50% efficiency**.\n3. **Maximum Power Transfer (AC — 4 Code-400 Cases!):**\n   - **Case 1 (Both $R_L$ and $X_L$ variable):** $Z_L = Z_{th}^* = R_{th} - j X_{th}$, $P_{\\max} = \\frac{|V_{th}|^2}{8 R_{th}}$ (if $V_{th}$ is peak) or $\\frac{V_{th,\\text{rms}}^2}{4 R_{th}}$.\n   - **Case 2 (Purely resistive load $R_L$ variable, $X_L=0$):** $R_L = |Z_{th}| = \\sqrt{R_{th}^2 + X_{th}^2}$.\n   - **Case 3 ($R_L$ fixed, $X_L$ variable):** Set $X_L = -X_{th}$ (cancels reactance).\n   - **Case 4 ($|Z_L|$ variable, angle $\\theta_L$ fixed):** $|Z_L| = |Z_{th}|$.",
+      "tamilExplanation": "**Superposition தேற்றம்:** நேரியல் சுற்றில் மின்னோட்டம் அல்லது மின்னழுத்தத்தை ஒவ்வொரு சுயாதீன மூலத்தையும் தனித்தனியே எடுத்துக் கொண்டு கூட்டிப் பெறலாம்; ஆனால் **திறனுக்கு (Power)** நேரடியாகப் பயன்படுத்தக் கூடாது. **அதிகபட்ச திறன் பரிமாற்றத் தேற்றம்:** DC சுற்றில் $R_L = R_{th}$ ஆக இருக்கும்போது அதிகபட்ச திறன் கிடைக்கும் (செயல்திறன் $\\eta = 50\\%$). AC சுற்றில் $Z_L = Z_{th}^*$ (Conjugate match) இருக்க வேண்டும்.",
+      "workingPrinciples": "At maximum power transfer in DC ($R_L = R_{th}$), half the total power generated by $V_{th}$ is lost internally in $R_{th}$, yielding $\\eta = \\frac{R_L}{R_{th}+R_L} = 50\\%$. Power utilities do NOT operate at max power transfer because $50\\%$ loss is unacceptable; it is used in communication & matching circuits.",
+      "applications": "Audio amplifier speaker matching, RF antenna impedance matching, solar PV MPPT ($R_{load} = R_{PV}$), and multi-source superposition.",
+      "diagrams": [
+        {
+          "title": "Maximum Power Transfer vs Load Resistance",
+          "svg": "<svg viewBox='0 0 460 150' xmlns='http://www.w3.org/2000/svg'><line x1='45' y1='125' x2='420' y2='125' stroke='#64748b' stroke-width='1.5'/><line x1='45' y1='20' x2='45' y2='125' stroke='#64748b' stroke-width='1.5'/><path d='M45 125 Q105 22 155 32 T400 105' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><line x1='155' y1='32' x2='155' y2='125' stroke='#b45309' stroke-dasharray='4,4' stroke-width='1.5'/><circle cx='155' cy='32' r='4' fill='#b45309'/><text x='155' y='140' text-anchor='middle' font-size='11' font-weight='bold' fill='#b45309'>RL = Rth</text><text x='165' y='28' font-size='11' font-weight='bold' fill='#1d4ed8'>Pmax = Vth² / (4Rth), η = 50%</text><text x='395' y='140' font-size='11' fill='#526581'>RL</text><text x='20' y='30' font-size='11' fill='#526581'>PL</text></svg>",
+          "caption": "Maximum power occurs at RL = Rth with 50% efficiency; efficiency approaches 100% as RL >> Rth."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "AC Maximum Power Transfer Cases",
+          "headers": ["Variable Load Parameter", "Condition for $P_{\\max}$"],
+          "rows": [
+            ["Both $R_L$ and $X_L$ variable", "$Z_L = Z_{th}^* = R_{th} - j X_{th}$"],
+            ["Only $R_L$ variable ($X_L$ fixed)", "$R_L = \\sqrt{R_{th}^2 + (X_{th} + X_L)^2}$"],
+            ["Purely resistive variable $R_L$ ($X_L=0$)", "$R_L = |Z_{th}| = \\sqrt{R_{th}^2 + X_{th}^2}$"],
+            ["Only $|Z_L|$ variable (fixed $\\theta_L$)", "$|Z_L| = |Z_{th}|$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "An AC source with $V_{th} = 100\\angle 0^\\circ\\text{ V (rms)}$ and $Z_{th} = (3 + j4)\\ \\Omega$ feeds a purely resistive variable load $R_L$. Find $R_L$ for maximum power transfer and $P_{\\max}$.",
+          "solution": "Since load is purely resistive, $R_L = |Z_{th}| = \\sqrt{3^2 + 4^2} = 5\\ \\Omega$. Total impedance $|Z| = \\sqrt{(3+5)^2 + 4^2} = \\sqrt{80}\\ \\Omega$. Current $I = 100/\\sqrt{80}$, so $P_{\\max} = I^2 R_L = \\frac{10000}{80} \\times 5 = 625\\text{ W}$.",
+          "answer": "$R_L = 5\\ \\Omega$, $P_{\\max} = 625\\text{ W}$"
+        }
+      ],
+      "examPoints": [
+        "Superposition is strictly for **linear** circuits (voltage and current only, **NOT power**).",
+        "If two different frequencies act simultaneously in superposition, **power CAN be added** ($P = P_{f1} + P_{f2}$) because orthogonal sinusoids have zero average cross-product!",
+        "Efficiency at maximum power transfer in DC is **50%**, NEVER 100%.",
+        "In AC circuits, if $R_{th}$ is variable and $X_{th}$ is fixed, maximum power occurs at $R_{th} = 0$ (not $R_{th} = R_L$!)."
+      ],
+      "commonMistakes": [
+        "Using $Z_L = Z_{th}$ instead of complex conjugate $Z_L = Z_{th}^*$ for AC maximum power transfer.",
+        "Applying $R_L = R_{th}$ when the load is constrained to be purely resistive and $X_{th} \\neq 0$ (correct answer is $R_L = |Z_{th}|$)."
+      ],
+      "quickRevisionNotes": "Superposition = linear V/I only (never power at same freq). Max power: DC $R_L=R_{th}$, $\\eta=50\\%$, $P_{\\max}=V_{th}^2/(4R_{th})$. AC: $Z_L = Z_{th}^*$; if pure $R_L$ only, $R_L = |Z_{th}|$.",
+      "formulas": [
+        {
+          "title": "Maximum Power Transfer (DC & AC Conjugate)",
+          "formulaLatex": "P_{\\max} = \\frac{V_{th,\\text{rms}}^2}{4 R_{th}}, \\qquad Z_L = Z_{th}^*",
+          "symbols": [
+            { "symbol": "V_{th}", "meaning": "Thevenin RMS voltage", "unit": "V" },
+            { "symbol": "R_{th}", "meaning": "Thevenin resistance", "unit": "Ω" }
+          ],
+          "unitsNote": "If $V_{th}$ is peak value $V_m$, denominator becomes $8 R_{th}$.",
+          "shortcutTip": "Pure $R_L$ facing $R_{th}+jX_{th}$: $R_L = \\sqrt{R_{th}^2 + X_{th}^2}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A Thevenin source has $V_{th} = 20\\text{ V}$ and $Z_{th} = (6 + j8)\\ \\Omega$. If a variable purely resistive load $R_L$ is connected across the terminals, the value of $R_L$ for maximum power transfer is",
+          "optionA": "$6\\ \\Omega$",
+          "optionB": "$8\\ \\Omega$",
+          "optionC": "$10\\ \\Omega$",
+          "optionD": "$14\\ \\Omega$",
+          "correctOption": "C",
+          "explanation": "For a purely resistive variable load ($X_L = 0$), maximum power transfer occurs when $R_L = |Z_{th}| = \\sqrt{6^2 + 8^2} = 10\\ \\Omega$.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u1-sinusoidal-steady-state-rl-rc-rlc": {
+      "conceptOverview": "In sinusoidal steady state at angular frequency $\\omega = 2\\pi f$, differential equations transform into algebraic **phasor** equations using complex **impedance** $Z = R + jX$ and **admittance** $Y = G + jB = 1/Z$.",
+      "fundamentalsToAe": "1. **Phasor & RMS:** $v(t) = V_m \\sin(\\omega t + \\phi) \\Rightarrow V_{\\text{rms}} = V_m/\\sqrt{2}$.\n2. **Element Impedances:** $Z_R = R$, $Z_L = j\\omega L$ (current **lags** voltage by $90^\\circ$), $Z_C = \\frac{1}{j\\omega C} = -j\\frac{1}{\\omega C}$ (current **leads** voltage by $90^\\circ$).\n3. **Series RLC:** $Z = R + j(X_L - X_C)$, $|Z| = \\sqrt{R^2 + (X_L - X_C)^2}$, phase angle $\\theta = \\tan^{-1}\\left(\\frac{X_L - X_C}{R}\\right)$.\n4. **Parallel RLC:** $Y = G + j(B_C - B_L) = \\frac{1}{R} + j\\left(\\omega C - \\frac{1}{\\omega L}\\right)$.\n5. **Form Factor & Peak Factor (Sine):** $FF = \\frac{\\text{RMS}}{\\text{Avg}} = \\frac{\\pi}{2\\sqrt{2}} \\approx 1.11$; $PF = \\frac{\\text{Peak}}{\\text{RMS}} = \\sqrt{2} \\approx 1.414$.",
+      "tamilExplanation": "சைன் அலை (Sinusoidal) AC சுற்றில் $L$-இல் மின்னோட்டம் மின்னழுத்தத்தை விட $90^\\circ$ **பின்தங்கும் (Lag)**; $C$-இல் மின்னோட்டம் $90^\\circ$ **முன்தங்கும் (Lead)**. தொடர் RLC சுற்றில் $X_L > X_C$ எனில் சுற்று Inductive ஆகவும், $X_C > X_L$ எனில் Capacitive ஆகவும் செயல்படும்.",
+      "workingPrinciples": "Converting time-domain $v(t), i(t)$ into frequency-domain phasors $V\\angle\\theta$ allows direct application of KCL, KVL, Mesh, Nodal, Thevenin, and Superposition at a single frequency $\\omega$.",
+      "applications": "AC distribution feeders, motor equivalent circuits, single-phase/three-phase load analysis, and harmonic filter design.",
+      "diagrams": [
+        {
+          "title": "Series RLC Impedance Triangle & Phasors",
+          "svg": "<svg viewBox='0 0 460 150' xmlns='http://www.w3.org/2000/svg'><polygon points='40,120 200,120 200,40' fill='#eff6ff' stroke='#1d4ed8' stroke-width='2'/><text x='120' y='138' text-anchor='middle' font-size='12' font-weight='bold'>R</text><text x='215' y='85' font-size='12' font-weight='bold' fill='#1d4ed8'>XL - XC</text><text x='102' y='72' font-size='12' font-weight='bold' fill='#1e3a8a'>|Z|</text><text x='80' y='112' font-size='11'>θ</text><line x1='280' y1='105' x2='420' y2='105' stroke='#15803d' stroke-width='2.5'/><text x='425' y='109' font-size='12' fill='#15803d'>I (ref)</text><line x1='280' y1='105' x2='370' y2='40' stroke='#1d4ed8' stroke-width='2.5'/><text x='376' y='40' font-size='12' fill='#1d4ed8'>V (XL &gt; XC)</text><line x1='280' y1='105' x2='360' y2='135' stroke='#b91c1c' stroke-width='2' stroke-dasharray='4,3'/><text x='366' y='138' font-size='11' fill='#b91c1c'>VC</text></svg>",
+          "caption": "Impedance triangle (left) and series RLC phasor diagram (right) taking current I as reference."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "AC Behaviour of Pure R, L, and C",
+          "headers": ["Element", "Impedance", "Phase (I wrt V)", "Avg Active Power"],
+          "rows": [
+            ["Resistor $R$", "$R\\angle 0^\\circ$", "In phase ($0^\\circ$)", "$I^2 R$"],
+            ["Inductor $L$", "$\\omega L\\angle +90^\\circ$", "Lags by $90^\\circ$", "$0$"],
+            ["Capacitor $C$", "$\\frac{1}{\\omega C}\\angle -90^\\circ$", "Leads by $90^\\circ$", "$0$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "In a series RLC circuit across $100\\text{ V}$ AC, $V_R = 60\\text{ V}$, $V_L = 120\\text{ V}$. Find $V_C$ if the circuit is net inductive.",
+          "solution": "$V = \\sqrt{V_R^2 + (V_L - V_C)^2} \\implies 100^2 = 60^2 + (120 - V_C)^2 \\implies (120 - V_C)^2 = 6400 \\implies 120 - V_C = 80 \\implies V_C = 40\\text{ V}$.",
+          "answer": "$V_C = 40\\text{ V}$"
+        }
+      ],
+      "examPoints": [
+        "In a series RLC circuit, $V_L$ and $V_C$ can individually **exceed** the supply voltage $V$!",
+        "RMS value of $A_0 + A_1\\sin\\omega t + A_2\\cos 2\\omega t$ is $\\sqrt{A_0^2 + \\frac{A_1^2}{2} + \\frac{A_2^2}{2}}$.",
+        "Conductance $G = \\frac{R}{R^2 + X^2}$ (NOT $1/R$ when $X \\neq 0$!) and susceptance $B = \\frac{-X}{R^2 + X^2}$."
+      ],
+      "commonMistakes": [
+        "Adding $V_R + V_L + V_C$ algebraically instead of phasorially $\\sqrt{V_R^2 + (V_L - V_C)^2}$.",
+        "Writing $G = 1/R$ for a series $R$-$L$ branch before converting to parallel."
+      ],
+      "quickRevisionNotes": "Series: $Z = R + j(X_L-X_C)$, $V = \\sqrt{V_R^2 + (V_L-V_C)^2}$. Admittance of $R+jX$ is $G - jB = \\frac{R}{Z^2} - j\\frac{X}{Z^2}$.",
+      "formulas": [
+        {
+          "title": "Impedance & Admittance Conversion",
+          "formulaLatex": "Z = R + jX \\iff Y = \\frac{1}{Z} = \\frac{R}{R^2+X^2} - j\\frac{X}{R^2+X^2}",
+          "symbols": [
+            { "symbol": "G", "meaning": "Conductance $R/(R^2+X^2)$", "unit": "S" },
+            { "symbol": "B", "meaning": "Susceptance $-X/(R^2+X^2)$", "unit": "S" }
+          ],
+          "unitsNote": "Capacitive reactance is negative ($X_C = -1/(\\omega C)$).",
+          "shortcutTip": "CIVIL mnemonic: In C, I leads V; in L, V leads I.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A series RL circuit has $R = 30\\ \\Omega$ and $X_L = 40\\ \\Omega$. Its conductance $G$ in siemens is",
+          "optionA": "$0.033\\text{ S}$",
+          "optionB": "$0.012\\text{ S}$",
+          "optionC": "$0.016\\text{ S}$",
+          "optionD": "$0.020\\text{ S}$",
+          "correctOption": "B",
+          "explanation": "$G = \\frac{R}{R^2 + X_L^2} = \\frac{30}{30^2 + 40^2} = \\frac{30}{2500} = 0.012\\text{ S}$.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u1-resonant-circuits": {
+      "conceptOverview": "**Resonance** occurs in an AC circuit containing both $L$ and $C$ when the net reactive power is zero (input voltage and current are in phase, unity power factor). Series resonance acts as a **voltage magnifier** (minimum $Z$), whereas parallel resonance acts as a **current magnifier** (maximum $Z$).",
+      "fundamentalsToAe": "1. **Series RLC Resonance:** $X_L = X_C \\Rightarrow \\omega_0 = \\frac{1}{\\sqrt{LC}}$, $f_0 = \\frac{1}{2\\pi\\sqrt{LC}}$. Impedance $Z_{\\min} = R$, current $I_{\\max} = V/R$. Voltage across $L$ and $C$ at resonance: $V_L = V_C = Q \\cdot V$.\n2. **Quality Factor ($Q$) & Bandwidth ($BW$):** $Q = \\frac{\\omega_0 L}{R} = \\frac{1}{\\omega_0 C R} = \\frac{1}{R}\\sqrt{\\frac{L}{C}}$. Bandwidth $\\Delta f = f_2 - f_1 = \\frac{f_0}{Q} = \\frac{R}{2\\pi L}$ (in Hz) or $\\Delta\\omega = R/L$ (rad/s). Resonant frequency is geometric mean of half-power frequencies: $f_0 = \\sqrt{f_1 f_2}$.\n3. **Parallel RLC Resonance (Ideal):** $Y = \\frac{1}{R} + j(\\omega C - \\frac{1}{\\omega L}) \\Rightarrow \\omega_0 = \\frac{1}{\\sqrt{LC}}$, $Q_p = \\frac{R}{\\omega_0 L} = \\omega_0 R C = R\\sqrt{\\frac{C}{L}}$, $Z_{\\max} = R$.\n4. **Practical Tank Circuit ($R_L$ in series with $L$, parallel with $C$):** Resonance $\\omega_0 = \\sqrt{\\frac{1}{LC} - \\frac{R_L^2}{L^2}}$; Dynamic impedance $Z_d = \\frac{L}{C R_L}$.",
+      "tamilExplanation": "**ஒத்திசைவு (Resonance):** $X_L = X_C$ ஆகும்போது மின்சுற்றின் Power Factor $1$ (Unity) ஆக இருக்கும். **Series Resonance**-இல் மின்மறுப்பு குறைந்தபட்சம் ($Z=R$) மற்றும் மின்னோட்டம் அதிகபட்சம்; இது மின்னழுத்தத்தை $Q$ மடங்கு உயர்த்தும் (Voltage Magnification). **Parallel Resonance**-இல் மின்மறுப்பு அதிகபட்சம் (Rejector Circuit) மற்றும் மின்னோட்டம் குறைந்தபட்சம்.",
+      "workingPrinciples": "At half-power frequencies $f_1, f_2$, current drops to $I_{\\max}/\\sqrt{2}$ (series) or voltage drops to $V_{\\max}/\\sqrt{2}$ (parallel), power drops to $P_{\\max}/2$, and phase angle is $\\pm 45^\\circ$.",
+      "applications": "RF tuning filters, series-resonant power converters, tuned amplifiers, and harmonic wave traps.",
+      "diagrams": [
+        {
+          "title": "Series vs Parallel Resonance Frequency Response",
+          "svg": "<svg viewBox='0 0 480 150' xmlns='http://www.w3.org/2000/svg'><line x1='35' y1='125' x2='220' y2='125' stroke='#64748b'/><line x1='35' y1='20' x2='35' y2='125' stroke='#64748b'/><path d='M40 120 Q105 112 128 28 Q151 112 215 120' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><line x1='65' y1='64' x2='190' y2='64' stroke='#b45309' stroke-dasharray='4,3'/><text x='128' y='140' text-anchor='middle' font-size='11' font-weight='bold'>f0</text><text x='128' y='22' text-anchor='middle' font-size='11' font-weight='bold' fill='#1d4ed8'>Series I(f) (Acceptor)</text><text x='128' y='58' text-anchor='middle' font-size='10' fill='#b45309'>0.707 Imax (BW = f2-f1)</text><line x1='265' y1='125' x2='455' y2='125' stroke='#64748b'/><line x1='265' y1='20' x2='265' y2='125' stroke='#64748b'/><path d='M270 35 Q335 45 360 115 Q385 45 450 35' fill='none' stroke='#15803d' stroke-width='2.5'/><text x='360' y='140' text-anchor='middle' font-size='11' font-weight='bold'>f0</text><text x='360' y='22' text-anchor='middle' font-size='11' font-weight='bold' fill='#15803d'>Parallel I(f) (Rejector)</text></svg>",
+          "caption": "Series resonance passes f0 with maximum current (Acceptor); Parallel resonance blocks f0 with minimum line current (Rejector)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Series vs Ideal Parallel Resonance",
+          "headers": ["Property at $f_0$", "Series RLC", "Parallel RLC"],
+          "rows": [
+            ["Impedance", "Minimum ($Z = R$)", "Maximum ($Z = R$)"],
+            ["Line Current", "Maximum ($V/R$)", "Minimum ($V/R$)"],
+            ["Quality Factor $Q$", "$\\frac{1}{R}\\sqrt{\\frac{L}{C}}$", "$R\\sqrt{\\frac{C}{L}}$"],
+            ["Magnification", "Voltage: $V_L = V_C = Q V$", "Current: $I_L = I_C = Q I$"],
+            ["Circuit Name", "Acceptor circuit", "Rejector circuit"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A series RLC circuit has $R = 10\\ \\Omega$, $L = 0.1\\text{ H}$, and $C = 10\\ \\mu\\text{F}$. Find resonant frequency $\\omega_0$, $Q$-factor, and bandwidth in Hz.",
+          "solution": "$\\omega_0 = \\frac{1}{\\sqrt{0.1 \\times 10^{-5}}} = 1000\\text{ rad/s}$ ($f_0 = 159.15\\text{ Hz}$). $Q = \\frac{\\omega_0 L}{R} = \\frac{1000 \\times 0.1}{10} = 10$. Bandwidth $\\Delta f = \\frac{R}{2\\pi L} = \\frac{10}{2\\pi(0.1)} \\approx 15.92\\text{ Hz}$.",
+          "answer": "$\\omega_0 = 1000\\text{ rad/s}$, $Q = 10$, $BW = 15.92\\text{ Hz}$"
+        }
+      ],
+      "examPoints": [
+        "In series RLC: below $f_0$ the circuit is **capacitive** (leading PF); above $f_0$ it is **inductive** (lagging PF).",
+        "In parallel RLC: below $f_0$ it is **inductive**; above $f_0$ it is **capacitive**.",
+        "Dynamic impedance of a practical tank circuit is $Z_d = \\frac{L}{CR}$ (purely resistive at resonance!).",
+        "Bandwidth of series RLC ($R/(2\\pi L)$) is **independent of $C$**!"
+      ],
+      "commonMistakes": [
+        "Mixing up $Q_{\\text{series}} = \\frac{1}{R}\\sqrt{L/C}$ with $Q_{\\text{parallel}} = R\\sqrt{C/L}$ (they are reciprocals in $R, L, C$!).",
+        "Using arithmetic mean $(f_1+f_2)/2$ instead of geometric mean $\\sqrt{f_1 f_2}$ for exact $f_0$."
+      ],
+      "quickRevisionNotes": "Series: $Z_{\\min}=R$, $Q=\\frac{1}{R}\\sqrt{L/C}$, $BW=\\frac{R}{2\\pi L}$, $f_0=\\sqrt{f_1f_2}$. Tank circuit: $Z_d = L/(CR)$.",
+      "formulas": [
+        {
+          "title": "Series Resonance Frequency, Q & Bandwidth",
+          "formulaLatex": "f_0 = \\frac{1}{2\\pi\\sqrt{LC}} = \\sqrt{f_1 f_2}, \\quad Q = \\frac{1}{R}\\sqrt{\\frac{L}{C}}, \\quad BW = \\frac{f_0}{Q} = \\frac{R}{2\\pi L}",
+          "symbols": [
+            { "symbol": "f_0", "meaning": "Resonant frequency", "unit": "Hz" },
+            { "symbol": "Q", "meaning": "Quality factor", "unit": "dimensionless" }
+          ],
+          "unitsNote": "Bandwidth in rad/s is $\\Delta\\omega = R/L$ (series) or $1/(RC)$ (parallel).",
+          "shortcutTip": "If $Q \\ge 10$, half-power frequencies are approximately $f_0 \\pm BW/2$.",
+          "isHighYield": true
+        },
+        {
+          "title": "Tank Circuit Dynamic Impedance",
+          "formulaLatex": "Z_d = \\frac{L}{C R_L}, \\qquad \\omega_0 = \\sqrt{\\frac{1}{LC} - \\frac{R_L^2}{L^2}}",
+          "symbols": [
+            { "symbol": "Z_d", "meaning": "Dynamic impedance at resonance", "unit": "Ω" },
+            { "symbol": "R_L", "meaning": "Coil resistance", "unit": "Ω" }
+          ],
+          "unitsNote": "No resonance is possible if $R_L \\ge \\sqrt{L/C}$.",
+          "shortcutTip": "At resonance, tank input current is minimum: $I_{\\min} = V / Z_d$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A coil of inductance $L$ and resistance $R_L$ is in parallel with a capacitor $C$. The dynamic impedance of this parallel resonant circuit is",
+          "optionA": "$\\frac{CR_L}{L}$",
+          "optionB": "$\\frac{L}{CR_L}$",
+          "optionC": "$\\frac{R_L}{LC}$",
+          "optionD": "$\\sqrt{\\frac{L}{C}}$",
+          "correctOption": "B",
+          "explanation": "At anti-resonance of a practical tank circuit, the dynamic impedance is purely resistive and equals $Z_d = \\frac{L}{C R_L}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u1-natural-forced-transient-response": {
+      "conceptOverview": "When a switch opens or closes in an $RL$, $RC$, or $RLC$ circuit, the total response consists of the **natural (homogeneous) response** due to stored energy and the **forced (steady-state) response** driven by the external source: $x(t) = x_n(t) + x_f(t)$.",
+      "fundamentalsToAe": "1. **Continuity Conditions at $t = 0^+$:** Inductor current cannot change instantaneously ($i_L(0^+) = i_L(0^-)$); capacitor voltage cannot change instantaneously ($v_C(0^+) = v_C(0^-)$). An uncharged $L$ acts as an **open circuit** at $t = 0^+$; an uncharged $C$ acts as a **short circuit** at $t = 0^+$.\n2. **First-Order Response:** $x(t) = x(\\infty) + [x(0^+) - x(\\infty)] e^{-t/\\tau}$, where $\\tau_{RL} = L/R_{th}$ and $\\tau_{RC} = R_{th} C$. After $5\\tau$, transient reaches $99.3\\%$ of final value.\n3. **Second-Order RLC Transients:** Characteristic equation $s^2 + 2\\alpha s + \\omega_0^2 = 0$, where $\\omega_0 = 1/\\sqrt{LC}$.\n   - **Series RLC:** $\\alpha = \\frac{R}{2L}$, damping ratio $\\zeta = \\frac{\\alpha}{\\omega_0} = \\frac{R}{2}\\sqrt{\\frac{C}{L}}$.\n   - **Parallel RLC:** $\\alpha = \\frac{1}{2RC}$, $\\zeta = \\frac{1}{2R}\\sqrt{\\frac{L}{C}}$.\n   - **Regimes:** $\\zeta > 1$ (Overdamped), $\\zeta = 1$ (Critically damped), $0 < \\zeta < 1$ (Underdamped oscillatory, $\\omega_d = \\omega_0\\sqrt{1-\\zeta^2}$).",
+      "tamilExplanation": "**Transient Response (நிலைமாறு துலங்கல்):** சுவிட்ச் இயக்கப்படும் கணத்தில் ($t=0^+$), மின்தூண்டி (Inductor) தன் வழியே செல்லும் மின்னோட்டத்தின் திடீர் மாற்றத்தை எதிர்க்கும் ($i_L(0^+) = i_L(0^-)$); மின்தேக்கி (Capacitor) மின்னழுத்த மாற்றத்தை எதிர்க்கும் ($v_C(0^+) = v_C(0^-)$). Time constant $\\tau = L/R$ (RL) மற்றும் $\\tau = RC$ (RC).",
+      "workingPrinciples": "Initial conditions are determined from the steady-state circuit at $t = 0^-$, whereas time constants and final values $x(\\infty)$ are evaluated from the post-switching circuit for $t > 0$.",
+      "applications": "Relay trip timing, RC snubbers, surge arresters, power supply soft-start, and circuit breaker recovery voltage transients.",
+      "diagrams": [
+        {
+          "title": "First-Order Step Charging & Discharging Curves",
+          "svg": "<svg viewBox='0 0 460 150' xmlns='http://www.w3.org/2000/svg'><line x1='40' y1='125' x2='420' y2='125' stroke='#64748b'/><line x1='40' y1='20' x2='40' y2='125' stroke='#64748b'/><line x1='40' y1='35' x2='400' y2='35' stroke='#94a3b8' stroke-dasharray='4,4'/><path d='M40 125 C90 55, 160 39, 390 36' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><path d='M40 35 C90 105, 160 121, 390 124' fill='none' stroke='#b45309' stroke-width='2.5'/><circle cx='105' cy='68' r='3.5' fill='#1d4ed8'/><text x='115' y='74' font-size='11' fill='#1d4ed8'>t = τ (63.2%)</text><text x='115' y='112' font-size='11' fill='#b45309'>Decay: 36.8% at t = τ</text><text x='48' y='30' font-size='11' fill='#526581'>Steady State x(∞)</text></svg>",
+          "caption": "At 1τ, rising step reaches 63.2% of final value; at 5τ, transient is >99% settled."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Initial ($t=0^+$) vs Final ($t=\\infty$) Element Equivalents (Zero Initial Energy)",
+          "headers": ["Element", "At $t = 0^+$ (Uncharged)", "At $t = \\infty$ (DC Steady State)"],
+          "rows": [
+            ["Inductor $L$", "Open Circuit ($i_L=0$)", "Short Circuit ($v_L=0$)"],
+            ["Capacitor $C$", "Short Circuit ($v_C=0$)", "Open Circuit ($i_C=0$)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A series RL circuit ($R = 10\\ \\Omega$, $L = 2\\text{ H}$) with zero initial current is connected to $50\\text{ V}$ DC at $t = 0$. Find $i(t)$ and $di/dt$ at $t = 0^+$.",
+          "solution": "$i(0^+) = 0$, $i(\\infty) = 50/10 = 5\\text{ A}$, $\\tau = L/R = 2/10 = 0.2\\text{ s}$. Thus $i(t) = 5(1 - e^{-5t})\\text{ A}$. At $t = 0^+$, $L\\frac{di}{dt}(0^+) = V = 50 \\implies \\frac{di}{dt}(0^+) = \\frac{50}{2} = 25\\text{ A/s}$.",
+          "answer": "$i(t) = 5(1 - e^{-5t})\\text{ A}$, $\\frac{di}{dt}(0^+) = 25\\text{ A/s}$"
+        }
+      ],
+      "examPoints": [
+        "Initial rate of change in RL: $\\frac{di}{dt}(0^+) = \\frac{v_L(0^+)}{L}$; in RC: $\\frac{dv}{dt}(0^+) = \\frac{i_C(0^+)}{C}$.",
+        "Critical resistance in series RLC is $R_c = 2\\sqrt{L/C}$; in parallel RLC, $R_c = \\frac{1}{2}\\sqrt{L/C}$.",
+        "Time constant is always computed using $R_{th}$ seen by $L$ or $C$ after switching with independent sources deactivated."
+      ],
+      "commonMistakes": [
+        "Calculating $\\tau$ using the pre-switching resistance instead of the post-switching $R_{th}$.",
+        "Assuming $\\frac{di}{dt}(0^+) = 0$ in an inductor (current is continuous, NOT its derivative!)."
+      ],
+      "quickRevisionNotes": "$x(t) = x(\\infty) + [x(0^+) - x(\\infty)]e^{-t/\\tau}$. $\\tau_{RL}=L/R_{th}$, $\\tau_{RC}=R_{th}C$. At $t=0^+$ (uncharged): L=open, C=short.",
+      "formulas": [
+        {
+          "title": "Universal First-Order Transient Equation",
+          "formulaLatex": "x(t) = x(\\infty) + [x(0^+) - x(\\infty)] e^{-t/\\tau}, \\quad \\tau_{RL} = \\frac{L}{R_{th}}, \\; \\tau_{RC} = R_{th} C",
+          "symbols": [
+            { "symbol": "\\tau", "meaning": "Time constant", "unit": "s" },
+            { "symbol": "x(0^+)", "meaning": "Initial value post-switching", "unit": "A or V" }
+          ],
+          "unitsNote": "Works for any voltage or current in any single-energy-storage linear circuit.",
+          "shortcutTip": "At $t = \\tau$, $e^{-1} \\approx 0.368$ (so charging reaches $63.2\\%$).",
+          "isHighYield": true
+        },
+        {
+          "title": "Series RLC Damping Ratio",
+          "formulaLatex": "\\zeta = \\frac{R}{2}\\sqrt{\\frac{C}{L}} = \\frac{1}{2Q}",
+          "symbols": [
+            { "symbol": "\\zeta", "meaning": "Damping ratio", "unit": "dimensionless" },
+            { "symbol": "Q", "meaning": "Series quality factor", "unit": "dimensionless" }
+          ],
+          "unitsNote": "$\\zeta > 1$ overdamped, $\\zeta = 1$ critically damped, $\\zeta < 1$ underdamped.",
+          "shortcutTip": "Notice $\\zeta = \\frac{1}{2Q}$ links Circuits Unit I directly with Control Systems Unit IV!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A $10\\ \\mu\\text{F}$ capacitor initially charged to $20\\text{ V}$ is discharged through a $100\\text{ k}\\Omega$ resistor. The time constant and initial discharge current are respectively",
+          "optionA": "$1\\text{ s}$ and $0.2\\text{ mA}$",
+          "optionB": "$0.1\\text{ s}$ and $2\\text{ mA}$",
+          "optionC": "$1\\text{ s}$ and $2\\text{ mA}$",
+          "optionD": "$10\\text{ s}$ and $0.2\\text{ mA}$",
+          "correctOption": "A",
+          "explanation": "$\\tau = RC = 100 \\times 10^3 \\times 10 \\times 10^{-6} = 1\\text{ s}$. Initial current $I(0^+) = V_0 / R = 20 / 10^5 = 0.2\\text{ mA}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u1-two-port-networks": {
+      "conceptOverview": "A **Two-Port Network** has two pairs of terminals (Port 1: $V_1, I_1$; Port 2: $V_2, I_2$, both currents entering) characterized by $2\\times 2$ parameter matrices: **$Z$ (open-circuit impedance)**, **$Y$ (short-circuit admittance)**, **$h$ (hybrid)**, **$g$ (inverse hybrid)**, and **$ABCD$ (transmission)** parameters.",
+      "fundamentalsToAe": "1. **Z-Parameters:** $V_1 = Z_{11}I_1 + Z_{12}I_2$, $V_2 = Z_{21}I_1 + Z_{22}I_2$ (measured by open-circuiting ports).\n2. **Y-Parameters:** $I_1 = Y_{11}V_1 + Y_{12}V_2$, $I_2 = Y_{21}V_1 + Y_{22}V_2$ ($[Y] = [Z]^{-1}$, measured by short-circuiting ports).\n3. **h-Parameters:** $V_1 = h_{11}I_1 + h_{12}V_2$, $I_2 = h_{21}I_1 + h_{22}V_2$ (widely used for BJT small-signal analysis).\n4. **ABCD (Transmission) Parameters:** $V_1 = A V_2 - B I_2$, $I_1 = C V_2 - D I_2$ (Note minus sign if $I_2$ leaves port 2: $V_1 = A V_2 + B I_2'$).\n5. **Reciprocity & Symmetry Conditions** (vital for TNPSC Code 400!):\n   - **Z / Y:** Reciprocal if $Z_{12}=Z_{21}$ ($Y_{12}=Y_{21}$); Symmetric if $Z_{11}=Z_{22}$ ($Y_{11}=Y_{22}$).\n   - **h / g:** Reciprocal if $\\Delta h = h_{11}h_{22}-h_{12}h_{21} = 1$ (Wait: $h_{12} = -h_{21}$ is reciprocity! $\\Delta h = 1$ is **symmetry**!).\n   - **ABCD:** Reciprocal if $AD - BC = 1$; Symmetric if $A = D$.\n6. **Interconnections:** Series $\\rightarrow$ add $[Z]$; Parallel $\\rightarrow$ add $[Y]$; Cascade $\\rightarrow$ multiply $[ABCD]$!",
+      "tamilExplanation": "**Two-Port Network:** உள்ளீடு (Port 1) மற்றும் வெளியீடு (Port 2) ஆகிய இரு முனைய ஜோடிகளைக் கொண்ட மின்சுற்றை $Z, Y, h, ABCD$ அளவுருக்கள் மூலம் எளிமையாகக் கணக்கிடலாம். **Series** இணைப்பில் $Z$ அணிகளும், **Parallel** இணைப்பில் $Y$ அணிகளும் கூட்டப்படும்; **Cascade** இணைப்பில் $ABCD$ அணிகள் பெருக்கப்படும்.",
+      "workingPrinciples": "For a T-network ($Z_a, Z_b$ arms, $Z_c$ shunt): $Z_{11}=Z_a+Z_c$, $Z_{22}=Z_b+Z_c$, $Z_{12}=Z_{21}=Z_c$. For a $\\pi$-network ($Y_a, Y_b$ shunt, $Y_c$ series): $Y_{11}=Y_a+Y_c$, $Y_{22}=Y_b+Y_c$, $Y_{12}=Y_{21}=-Y_c$.",
+      "applications": "Medium/long transmission line $ABCD$ modeling (Unit VI!), BJT $h$-parameter models (Unit VII!), and cascaded amplifier/filter analysis.",
+      "diagrams": [
+        {
+          "title": "Two-Port Interconnection Rules",
+          "blocks": [
+            { "label": "Series-Series", "detail": "[Z] = [Z₁] + [Z₂]" },
+            { "label": "Parallel-Parallel", "detail": "[Y] = [Y₁] + [Y₂]" },
+            { "label": "Cascade", "detail": "[T] = [T₁] × [T₂]" },
+            { "label": "Series-Parallel", "detail": "[h] = [h₁] + [h₂]" }
+          ],
+          "caption": "Match the interconnection topology to the parameter matrix that adds directly."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Symmetry & Reciprocity Conditions for All Two-Port Parameters",
+          "headers": ["Parameter", "Symmetry Condition", "Reciprocity Condition"],
+          "rows": [
+            ["$Z$-parameters", "$Z_{11} = Z_{22}$", "$Z_{12} = Z_{21}$"],
+            ["$Y$-parameters", "$Y_{11} = Y_{22}$", "$Y_{12} = Y_{21}$"],
+            ["$h$-parameters", "$\\Delta h = h_{11}h_{22} - h_{12}h_{21} = 1$", "$h_{12} = -h_{21}$"],
+            ["$g$-parameters", "$\\Delta g = g_{11}g_{22} - g_{12}g_{21} = 1$", "$g_{12} = -g_{21}$"],
+            ["$ABCD$-parameters", "$A = D$", "$AD - BC = 1$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $\\pi$-network has shunt admittances $Y_a = 0.5\\text{ S}$, $Y_b = 1\\text{ S}$ and series admittance $Y_c = 0.5\\text{ S}$. Find its $[Y]$ matrix.",
+          "solution": "$Y_{11} = Y_a + Y_c = 0.5 + 0.5 = 1\\text{ S}$; $Y_{22} = Y_b + Y_c = 1 + 0.5 = 1.5\\text{ S}$; $Y_{12} = Y_{21} = -Y_c = -0.5\\text{ S}$.",
+          "answer": "$[Y] = \\begin{bmatrix} 1 & -0.5 \\\\ -0.5 & 1.5 \\end{bmatrix}\\text{ S}$"
+        }
+      ],
+      "examPoints": [
+        "For $h$-parameters: **Reciprocity** is $h_{12} = -h_{21}$ (with minus sign!), and **Symmetry** is $\\Delta h = 1$.",
+        "For $ABCD$-parameters: $A$ & $D$ are dimensionless; $B$ has unit $\\Omega$; $C$ has unit $\\text{S}$ (mho).",
+        "Independent sources inside a two-port must be deactivated when computing two-port parameters (just like 2024 Q86!)."
+      ],
+      "commonMistakes": [
+        "Forgetting the minus sign in $Y_{12} = -Y_{\\text{series}}$ when writing $[Y]$ for a $\\pi$-network.",
+        "Confusing $h_{12} = -h_{21}$ (reciprocity) with $\\Delta h = 1$ (symmetry)."
+      ],
+      "quickRevisionNotes": "T-network $\\rightarrow$ Z-matrix directly; $\\pi$-network $\\rightarrow$ Y-matrix directly ($Y_{12} = -Y_c$). Cascade multiplies $[ABCD]$. $AD-BC=1$ (reciprocal), $A=D$ (symmetric).",
+      "formulas": [
+        {
+          "title": "ABCD Transmission Parameters",
+          "formulaLatex": "V_1 = A V_2 - B I_2, \\qquad I_1 = C V_2 - D I_2, \\qquad AD - BC = 1 \\text{ (reciprocal)}",
+          "symbols": [
+            { "symbol": "A, D", "meaning": "Dimensionless voltage/current ratios", "unit": "unitless" },
+            { "symbol": "B", "meaning": "Transfer impedance", "unit": "Ω" },
+            { "symbol": "C", "meaning": "Transfer admittance", "unit": "S" }
+          ],
+          "unitsNote": "If $I_2$ is defined leaving Port 2 (power systems), use $+B I_2$ and $+D I_2$.",
+          "shortcutTip": "Symmetric network has $A=D$; Lossless/reciprocal satisfies $AD-BC=1$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A two-port network is symmetrical and reciprocal in terms of $h$-parameters when",
+          "optionA": "$h_{11} = h_{22}$ and $h_{12} = h_{21}$",
+          "optionB": "$\\Delta h = 1$ and $h_{12} = -h_{21}$",
+          "optionC": "$\\Delta h = 1$ and $h_{12} = h_{21}$",
+          "optionD": "$h_{11}h_{22} = 1$ and $h_{12} = -h_{21}$",
+          "correctOption": "B",
+          "explanation": "For $h$-parameters, symmetry requires $\\Delta h = h_{11}h_{22} - h_{12}h_{21} = 1$ and reciprocity requires $h_{12} = -h_{21}$.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u1-three-phase-circuits-star-delta": {
+      "conceptOverview": "Balanced three-phase systems deliver constant instantaneous power using three equal-magnitude voltages displaced by $120^\\circ$. **Star (Y)** and **Delta ($\\Delta$)** transformations allow seamless conversion between configurations and solving complex bridge networks.",
+      "fundamentalsToAe": "1. **Star (Y) Connection:** $I_L = I_{ph}$, $V_L = \\sqrt{3}\\, V_{ph}$ ($V_L$ leads $V_{ph}$ by $30^\\circ$ for RYB phase sequence).\n2. **Delta ($\\Delta$) Connection:** $V_L = V_{ph}$, $I_L = \\sqrt{3}\\, I_{ph}$ ($I_L$ lags $I_{ph}$ by $30^\\circ$ for RYB phase sequence).\n3. **Star-Delta Transformation:**\n   - **Balanced ($Z_\\Delta = 3 Z_Y$):** $R_\\Delta = 3 R_Y$ (and $C_Y = 3 C_\\Delta$ since $X_C \\propto 1/C$!).\n   - **Unbalanced $\\Delta \\rightarrow Y$:** $Z_1 = \\frac{Z_{12} Z_{31}}{Z_{12} + Z_{23} + Z_{31}}$.\n   - **Unbalanced $Y \\rightarrow \\Delta$:** $Z_{12} = \\frac{Z_1 Z_2 + Z_2 Z_3 + Z_3 Z_1}{Z_3}$.\n4. **3-Phase Power:** For the same phase impedance $Z$, $\\Delta$-connected load draws **3 times** the power of a Y-connected load ($P_\\Delta = 3 P_Y$).",
+      "tamilExplanation": "**Star (Y)** இணைப்பில் $I_L = I_{ph}$ மற்றும் $V_L = \\sqrt{3} V_{ph}$. **Delta ($\\Delta$)** இணைப்பில் $V_L = V_{ph}$ மற்றும் $I_L = \\sqrt{3} I_{ph}$. சமச்சீர் (Balanced) சுற்றில் $Z_\\Delta = 3 Z_Y$. ஒரே மின்சுற்றை Star-லிருந்து Delta-வாக மாற்றினால் நுகரப்படும் திறன் (Power) $3$ மடங்கு அதிகரிக்கும்.",
+      "workingPrinciples": "In a balanced 3-phase system, the sum of instantaneous voltages, currents, and neutral current is zero ($V_R + V_Y + V_B = 0$, $I_N = 0$). Unbalanced 3-wire Y loads cause **neutral shift** ($V_{NO} = \\frac{\\sum Y_k V_k}{\\sum Y_k}$ by Millman's theorem).",
+      "applications": "Three-phase generation, transformer banks, induction motor Star-Delta starting ($I_{\\text{start},Y} = \\frac{1}{3} I_{\\text{start},\\Delta}$), and bridge reduction.",
+      "diagrams": [
+        {
+          "title": "Balanced Star (Y) vs Delta (Δ) Relationships",
+          "svg": "<svg viewBox='0 0 480 140' xmlns='http://www.w3.org/2000/svg'><rect x='15' y='15' width='205' height='110' rx='8' fill='#eff6ff' stroke='#1d4ed8'/><text x='117' y='36' text-anchor='middle' font-weight='bold' font-size='13' fill='#1e3a8a'>Star (Y) Network</text><line x1='117' y1='75' x2='117' y2='45' stroke='#1d4ed8' stroke-width='2.5'/><line x1='117' y1='75' x2='85' y2='100' stroke='#1d4ed8' stroke-width='2.5'/><line x1='117' y1='75' x2='149' y2='100' stroke='#1d4ed8' stroke-width='2.5'/><text x='117' y='118' text-anchor='middle' font-size='11'>VL = √3 Vph, IL = Iph</text><rect x='260' y='15' width='205' height='110' rx='8' fill='#eff6ff' stroke='#1d4ed8'/><text x='362' y='36' text-anchor='middle' font-weight='bold' font-size='13' fill='#1e3a8a'>Delta (Δ) Network</text><polygon points='362,48 325,100 399,100' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><text x='362' y='118' text-anchor='middle' font-size='11'>VL = Vph, IL = √3 Iph</text></svg>",
+          "caption": "ZΔ = 3 ZY for equal terminal impedance; Power in Δ = 3 × Power in Y for fixed phase impedance."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Balanced Star vs Delta Comparison",
+          "headers": ["Quantity", "Star (Y)", "Delta (Δ)"],
+          "rows": [
+            ["Voltage Relation", "$V_L = \\sqrt{3} V_{ph}$", "$V_L = V_{ph}$"],
+            ["Current Relation", "$I_L = I_{ph}$", "$I_L = \\sqrt{3} I_{ph}$"],
+            ["Neutral Point", "Available (3-phase 4-wire)", "Not available (3-wire)"],
+            ["Equal Terminal $Z$", "$Z_Y = Z_\\Delta / 3$", "$Z_\\Delta = 3 Z_Y$"],
+            ["Power with same $Z_{ph}$", "$P_Y = V_L^2 / Z_{ph} \\cos\\phi$", "$P_\\Delta = 3 P_Y$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Three $30\\ \\Omega$ resistors are connected in Delta across $400\\text{ V}$, 3-phase supply. Find the equivalent Star resistance per phase and line current.",
+          "solution": "$R_Y = R_\\Delta / 3 = 30 / 3 = 10\\ \\Omega$. Line current $I_L = \\frac{V_{ph,Y}}{R_Y} = \\frac{400/\\sqrt{3}}{10} = \\frac{40}{\\sqrt{3}} \\approx 23.09\\text{ A}$ (or in Delta, $I_{ph} = 400/30 = 13.33\\text{ A}$, $I_L = \\sqrt{3} \\times 13.33 = 23.09\\text{ A}$).",
+          "answer": "$R_Y = 10\\ \\Omega$, $I_L = 23.09\\text{ A}$"
+        }
+      ],
+      "examPoints": [
+        "For **capacitors** connected in Star/Delta: $C_Y = 3 C_\\Delta$ (opposite of resistors/inductors, because $X_C = \\frac{1}{\\omega C}$!).",
+        "Star-Delta starter reduces starting line current and starting torque of a 3-phase induction motor to **1/3rd** of DOL values.",
+        "If one phase of a balanced $\\Delta$-connected resistive load opens, total power drops to **1/2** ($50\\%$); if one line opens, power drops to **1/2** in $\\Delta$ (Wait: check carefully! One line open in $\\Delta$ leaves 1 branch across $V_L$ and 2 in series across $V_L$: $P = \\frac{V_L^2}{R} + \\frac{V_L^2}{2R} = 1.5 \\frac{V_L^2}{R} = 50\\%$ of $3\\frac{V_L^2}{R}$!)."
+      ],
+      "commonMistakes": [
+        "Writing $C_\\Delta = 3 C_Y$ instead of $C_Y = 3 C_\\Delta$ for capacitor banks!",
+        "Applying $Z_\\Delta = 3 Z_Y$ to unbalanced impedances."
+      ],
+      "quickRevisionNotes": "$Z_\\Delta = 3Z_Y$ (for R, L), but $C_Y = 3C_\\Delta$ (for C). One line open in $\\Delta$ $\\rightarrow$ power halves ($50\\%$); one phase open in Y (3-wire) $\\rightarrow$ power halves ($50\\%$).",
+      "formulas": [
+        {
+          "title": "Unbalanced Delta-to-Star & Star-to-Delta",
+          "formulaLatex": "Z_1 = \\frac{Z_{12}Z_{31}}{Z_{12}+Z_{23}+Z_{31}}, \\qquad Z_{12} = \\frac{Z_1 Z_2 + Z_2 Z_3 + Z_3 Z_1}{Z_3}",
+          "symbols": [
+            { "symbol": "Z_1", "meaning": "Star impedance at node 1", "unit": "Ω" },
+            { "symbol": "Z_{12}", "meaning": "Delta impedance between nodes 1 and 2", "unit": "Ω" }
+          ],
+          "unitsNote": "Numerator of $\\Delta\\to Y$ is product of adjacent $\\Delta$ arms.",
+          "shortcutTip": "If all equal: $Z_\\Delta = 3 Z_Y$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Three capacitors of $10\\ \\mu\\text{F}$ each are connected in Delta. What is the per-phase capacitance of the equivalent Star connection?",
+          "optionA": "$3.33\\ \\mu\\text{F}$",
+          "optionB": "$10\\ \\mu\\text{F}$",
+          "optionC": "$30\\ \\mu\\text{F}$",
+          "optionD": "$17.32\\ \\mu\\text{F}$",
+          "correctOption": "C",
+          "explanation": "Impedance satisfies $Z_Y = Z_\\Delta / 3$. Since $X_C = 1/(\\omega C)$, $\\frac{1}{\\omega C_Y} = \\frac{1}{3\\omega C_\\Delta} \\implies C_Y = 3 C_\\Delta = 3 \\times 10 = 30\\ \\mu\\text{F}$.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u1-real-reactive-power-power-factor": {
+      "conceptOverview": "In AC circuits, **Apparent Power ($S$)** is composed vectorially of **Real/Active Power ($P$)** doing useful work and **Reactive Power ($Q$)** sustaining magnetic/electric fields. The ratio $\\cos\\phi = P/S$ is the **Power Factor**.",
+      "fundamentalsToAe": "1. **Complex Power:** $\\mathbf{S} = \\mathbf{V}\\mathbf{I}^* = P + jQ$ (Volt-Amperes, VA). Notice the **conjugate** $\\mathbf{I}^*$! Thus inductive (lagging) loads have $+Q$ (absorb VARs), and capacitive (leading) loads have $-Q$ (deliver VARs).\n2. **Single-Phase & 3-Phase Balanced Power:**\n   - Active Power: $P = V I \\cos\\phi$ ($1\\phi$) or $\\sqrt{3} V_L I_L \\cos\\phi$ ($3\\phi$) [Watts, W].\n   - Reactive Power: $Q = V I \\sin\\phi$ ($1\\phi$) or $\\sqrt{3} V_L I_L \\sin\\phi$ ($3\\phi$) [VAR].\n   - Apparent Power: $S = \\sqrt{P^2 + Q^2}$ [VA].\n3. **Two-Wattmeter Method (Balanced/Unbalanced 3-wire):**\n   - $W_1 = V_L I_L \\cos(30^\\circ - \\phi)$, $W_2 = V_L I_L \\cos(30^\\circ + \\phi)$.\n   - Total Active Power $P = W_1 + W_2$; Total Reactive Power $Q = \\sqrt{3}(W_1 - W_2)$.\n   - Power Factor Angle: $\\tan\\phi = \\sqrt{3}\\frac{W_1 - W_2}{W_1 + W_2}$.\n4. **Power Factor Improvement:** Required kVAR of capacitor bank to raise PF from $\\cos\\phi_1$ to $\\cos\\phi_2$ is $Q_C = P(\\tan\\phi_1 - \\tan\\phi_2)$.",
+      "tamilExplanation": "**Real Power ($P$):** உண்மையான வேலை செய்யும் திறன் (Watts). **Reactive Power ($Q$):** காந்தப்புலத்தை உருவாக்கப் பயன்படும் திறன் (VAR). **Power Factor ($\\cos\\phi$):** $P/S$ விகிதம். **Two-Wattmeter முறையில்:** $\\cos\\phi = 0.5$ ($\\phi = 60^\\circ$) எனில் ஒரு வாட்மீட்டர் சுழி ($0$) காட்டும்; $\\cos\\phi < 0.5$ எனில் ஒரு வாட்மீட்டர் எதிர்மறை (Negative) அளவைக் காட்டும்.",
+      "workingPrinciples": "Low lagging power factor increases line current ($I = \\frac{P}{\\sqrt{3} V_L \\cos\\phi}$), causing higher $I^2R$ copper losses, poor voltage regulation, and larger kVA rating of alternators/transformers.",
+      "applications": "TNEB industrial tariff PF penalties, capacitor bank sizing, synchronous condensers, and 3-phase power metering.",
+      "diagrams": [
+        {
+          "title": "Power Triangle & Power Factor Correction",
+          "svg": "<svg viewBox='0 0 460 150' xmlns='http://www.w3.org/2000/svg'><polygon points='50,125 270,125 270,30' fill='#eff6ff' stroke='#1d4ed8' stroke-width='2'/><line x1='50' y1='125' x2='270' y2='75' stroke='#15803d' stroke-width='2.5'/><line x1='276' y1='30' x2='276' y2='75' stroke='#b45309' stroke-width='3'/><text x='160' y='142' text-anchor='middle' font-size='12' font-weight='bold'>P = S cosφ (Watts)</text><text x='285' y='56' font-size='11' font-weight='bold' fill='#b45309'>Qc = P(tanφ1 - tanφ2)</text><text x='285' y='105' font-size='11' fill='#15803d'>Q2 (after cap)</text><text x='140' y='68' font-size='12' font-weight='bold' fill='#1d4ed8'>S1 (kVA)</text></svg>",
+          "caption": "Adding shunt capacitors reduces reactive power Q without changing active load P, raising power factor from cosφ1 to cosφ2."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Two-Wattmeter Readings vs Power Factor (Lagging Load)",
+          "headers": ["Power Factor $\\cos\\phi$", "Angle $\\phi$", "Readings $W_1, W_2$"],
+          "rows": [
+            ["$1.0$ (Unity)", "$0^\\circ$", "$W_1 = W_2$ (Equal & positive)"],
+            ["$0.866$", "$30^\\circ$", "$W_1 = 2 W_2$ (Both positive)"],
+            ["$0.5$", "$60^\\circ$", "$W_2 = 0$, $W_1 = P$"],
+            ["$< 0.5$", "$> 60^\\circ$", "$W_2$ is negative (reverse coil needed)"],
+            ["$0$ (Pure L/C)", "$90^\\circ$", "$W_1 = -W_2$, $P = 0$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "In a two-wattmeter test on a 3-phase balanced motor, $W_1 = 12\\text{ kW}$ and $W_2 = 4\\text{ kW}$. Find total active power, reactive power, and power factor.",
+          "solution": "$P = W_1 + W_2 = 16\\text{ kW}$. $Q = \\sqrt{3}(12 - 4) = 8\\sqrt{3} \\approx 13.86\\text{ kVAR}$. $\\tan\\phi = \\frac{Q}{P} = \\frac{8\\sqrt{3}}{16} = \\frac{\\sqrt{3}}{2} = 0.866 \\implies \\phi = 40.89^\\circ \\implies \\cos\\phi = 0.756$.",
+          "answer": "$P = 16\\text{ kW}$, $Q = 13.86\\text{ kVAR}$, $\\text{pf} = 0.756$"
+        }
+      ],
+      "examPoints": [
+        "Complex power is $\\mathbf{S} = \\mathbf{V}\\mathbf{I}^*$ (NOT $\\mathbf{V}\\mathbf{I}$); using $\\mathbf{I}^*$ ensures lagging inductive loads give $+Q$.",
+        "For distorted/non-sinusoidal currents, true $\\text{PF} = \\frac{I_1}{I_{\\text{rms}}} \\cos\\phi_1$ (distortion factor $\\times$ displacement factor).",
+        "Two-wattmeter method measures true power for **both balanced and unbalanced** 3-wire loads, but $\\tan\\phi = \\sqrt{3}\\frac{W_1-W_2}{W_1+W_2}$ holds **only for balanced** loads."
+      ],
+      "commonMistakes": [
+        "Using $\\mathbf{S} = \\mathbf{V}\\mathbf{I}$ instead of $\\mathbf{V}\\mathbf{I}^*$, reversing the sign of reactive power $Q$.",
+        "Forgetting to subtract $W_2$ as a negative number when one wattmeter reads backwards ($\\text{PF} < 0.5$)."
+      ],
+      "quickRevisionNotes": "$\\mathbf{S} = \\mathbf{V}\\mathbf{I}^* = P + jQ$. Two-wattmeter: $P=W_1+W_2$, $Q=\\sqrt{3}(W_1-W_2)$. Cap sizing: $Q_c = P(\\tan\\phi_1 - \\tan\\phi_2)$.",
+      "formulas": [
+        {
+          "title": "Two-Wattmeter Power & PF Formula",
+          "formulaLatex": "P = W_1 + W_2, \\quad Q = \\sqrt{3}(W_1 - W_2), \\quad \\tan\\phi = \\sqrt{3}\\frac{W_1 - W_2}{W_1 + W_2}",
+          "symbols": [
+            { "symbol": "W_1, W_2", "meaning": "Wattmeter readings", "unit": "W" },
+            { "symbol": "\\phi", "meaning": "Phase angle between phase V and I", "unit": "rad or deg" }
+          ],
+          "unitsNote": "At $\\cos\\phi = 0.5$, one wattmeter reads zero; below $0.5$, one reads negative.",
+          "shortcutTip": "If $W_1 = 2 W_2$, immediately $\\tan\\phi = \\sqrt{3}(1/3) = 1/\\sqrt{3} \\Rightarrow \\phi = 30^\\circ, \\cos\\phi = 0.866$.",
+          "isHighYield": true
+        },
+        {
+          "title": "Capacitor Bank kVAR for PF Improvement",
+          "formulaLatex": "Q_C = P(\\tan\\phi_1 - \\tan\\phi_2)",
+          "symbols": [
+            { "symbol": "P", "meaning": "Active load power", "unit": "kW" },
+            { "symbol": "\\phi_1, \\phi_2", "meaning": "Initial and target PF angles", "unit": "deg" }
+          ],
+          "unitsNote": "Result $Q_C$ is in kVAR.",
+          "shortcutTip": "For $\\cos\\phi_1 = 0.8$ ($\\tan\\phi_1 = 0.75$) to unity ($\\tan\\phi_2 = 0$), $Q_C = 0.75 P$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In the two-wattmeter method of 3-phase power measurement, when the power factor of a balanced inductive load is $0.5$ lagging, the two wattmeters read",
+          "optionA": "Equal and positive values",
+          "optionB": "Equal and opposite values",
+          "optionC": "One reads total power and the other reads zero",
+          "optionD": "One reads twice the other",
+          "correctOption": "C",
+          "explanation": "At $\\cos\\phi = 0.5$, $\\phi = 60^\\circ$. Thus $W_2 = V_L I_L \\cos(30^\\circ + 60^\\circ) = V_L I_L \\cos 90^\\circ = 0$, while $W_1$ reads the total power $P$.",
+          "difficulty": "easy"
+        }
+      ]
+    }
+  }
+}

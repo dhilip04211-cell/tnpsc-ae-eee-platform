@@ -1,0 +1,649 @@
+{
+  "unitNumber": 3,
+  "topics": {
+    "u3-units-standards-characteristics-errors": {
+      "conceptOverview": "Accurate electrical measurement relies on traceable **SI standards**, well-defined **static and dynamic instrument characteristics** (accuracy, precision, sensitivity, resolution, linearity), and rigorous **error analysis** combining limiting and statistical (Gaussian) uncertainties.",
+      "fundamentalsToAe": "1. **SI Electrical Standards:** Ampere (defined via elementary charge $e$), Volt (Josephson effect), Ohm (Quantum Hall effect / $1\\text{ M}\\Omega$ standard), Primary vs Secondary vs Working standards.\n2. **Static Characteristics:**\n   - **Accuracy:** Closeness to true value; **Precision:** Repeatability/reproducibility (high precision does NOT guarantee high accuracy!).\n   - **Sensitivity:** $\\frac{\\Delta \\text{Output}}{\\Delta \\text{Input}}$; **Deflection Factor** $= 1/\\text{Sensitivity}$.\n   - **Resolution (Threshold/Dead zone):** Smallest detectable change.\n3. **Error Analysis:**\n   - **Limiting (Guarantee) Error:** If full-scale error is $\\pm \\epsilon_{fs}\\%$ on range $F$, at reading $X$, percentage limiting error $= \\pm \\epsilon_{fs} \\frac{F}{X}$ (larger at smaller readings!).\n   - **Combining Independent Errors:** Limiting errors add linearly ($|\\Delta Y/Y| = |\\Delta A/A| + |\\Delta B/B|$ for $Y=AB$ or $A/B$); Standard deviations add in quadrature ($\\sigma_Y = \\sqrt{\\sigma_A^2 + \\sigma_B^2}$).\n   - **Statistical Measures:** Mean $\\bar{x}$, Standard deviation $s = \\sqrt{\\frac{\\sum (x_i - \\bar{x})^2}{n-1}}$, Probable error $r = 0.6745\\,\\sigma$.",
+      "tamilExplanation": "**துல்லியம் (Accuracy)** என்பது உண்மையான மதிப்புக்கு எவ்வளவு நெருக்கமாக உள்ளது என்பதாகும்; **Precision** என்பது ஒரே அளவை மீண்டும் மீண்டும் எடுக்கும்போது எவ்வளவு ஒத்துப்போகிறது என்பதாகும். ஒரு கருவியில் Full-Scale பிழை $\\pm 1\\%$ என்றால், குறைந்த அளவுகளை அளக்கும்போது சதவீதப் பிழை அதிகமாகும் ($\\text{Error} \\propto \\frac{\\text{Full Scale}}{\\text{Reading}}$).",
+      "workingPrinciples": "Dynamic characteristics describe response to time-varying inputs: **Speed of response**, **Measuring lag**, **Fidelity**, and **Dynamic error**. Zero-order instruments (potentiometer) have no lag; first-order (thermocouple) exhibit exponential lag $\\tau$.",
+      "applications": "Meter selection (choosing range near full scale to minimize relative error), calibration labs, and instrumentation uncertainty budgets.",
+      "diagrams": [
+        {
+          "title": "Accuracy vs Precision Concept",
+          "blocks": [
+            { "label": "High Accuracy + High Precision", "detail": "Tightly clustered at true value" },
+            { "label": "Low Accuracy + High Precision", "detail": "Tightly clustered, systematic bias offset" },
+            { "label": "Limiting Error Scaling", "detail": "%Err = %FS × (Full Scale / Measured)" }
+          ],
+          "caption": "Always read an analog meter in the upper third of its scale to minimize % limiting error."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Types of Measurement Errors",
+          "headers": ["Error Category", "Cause", "Remedy"],
+          "rows": [
+            ["Gross Errors", "Human misreading, wrong range, calculation slip", "Careful observation, multiple readings"],
+            ["Systematic Errors", "Instrument calibration drift, loading effect, temperature", "Calibration, correction factor, high-impedance meter"],
+            ["Random (Residual) Errors", "Unpredictable noise, thermal agitation", "Statistical averaging ($\\sigma_{\\bar{x}} = \\sigma/\\sqrt{n}$)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $0\\text{--}300\\text{ V}$ voltmeter has a guaranteed accuracy of $\\pm 2\\%$ of full-scale deflection. Find the percentage limiting error when measuring $60\\text{ V}$.",
+          "solution": "Magnitude of full-scale error $\\Delta V = 0.02 \\times 300 = 6\\text{ V}$. At $60\\text{ V}$ reading, percentage limiting error $= \\pm\\frac{6}{60} \\times 100\\% = \\pm 10\\%$.",
+          "answer": "$\\pm 10\\%$"
+        }
+      ],
+      "examPoints": [
+        "Sensitivity of a DC voltmeter is expressed in **$\\Omega/\\text{V}$** ($S_{dc} = 1/I_{fsd}$); higher $\\Omega/\\text{V}$ reduces loading error.",
+        "If error is stated as **% of true value** (like 2024 Q137), do NOT scale by full scale; multiply directly by true value.",
+        "In a product/quotient $Y = A^m B^n$, limiting error is $m\\%_A + n\\%_B$, whereas Gaussian SD combines as $\\sqrt{(m\\%_A)^2 + (n\\%_B)^2}$."
+      ],
+      "commonMistakes": [
+        "Confusing '% of full scale' with '% of true value/reading'.",
+        "Subtracting errors in $A/B$ instead of adding absolute values for worst-case limiting error."
+      ],
+      "quickRevisionNotes": "$\\text{Limiting Error at }X = \\pm \\epsilon_{fs}\\frac{F}{X}$; Voltmeter sensitivity $= 1/I_{fsd}\\;(\\Omega/\\text{V})$; Probable error $= 0.6745\\sigma$.",
+      "formulas": [
+        {
+          "title": "Limiting Error & Voltmeter Sensitivity",
+          "formulaLatex": "\\%\\epsilon_X = \\pm \\left(\\%\\epsilon_{FS}\\right)\\frac{X_{FS}}{X}, \\qquad S_V = \\frac{1}{I_{fsd}} \\;(\\Omega/\\text{V})",
+          "symbols": [
+            { "symbol": "X_{FS}", "meaning": "Full-scale range", "unit": "V or A" },
+            { "symbol": "I_{fsd}", "meaning": "Full-scale deflection current", "unit": "A" }
+          ],
+          "unitsNote": "Total voltmeter resistance $R_v = S_V \\times V_{\\text{range}}$.",
+          "shortcutTip": "If a $100\\ \\mu\\text{A}$ movement is used as voltmeter, $S_V = 1/10^{-4} = 10\\text{ k}\\Omega/\\text{V}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A $0\\text{--}150\\text{ V}$ voltmeter has an accuracy of $\\pm 1\\%$ of full scale. The percentage limiting error when reading $75\\text{ V}$ is",
+          "optionA": "$\\pm 0.5\\%$",
+          "optionB": "$\\pm 1.0\\%$",
+          "optionC": "$\\pm 2.0\\%$",
+          "optionD": "$\\pm 4.0\\%$",
+          "correctOption": "C",
+          "explanation": "$\\%\\epsilon = 1\\% \\times (150 / 75) = \\pm 2.0\\%$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u3-indicating-instruments-v-i-p-pf-e": {
+      "conceptOverview": "Electromechanical indicating instruments rely on three torques: **Deflecting torque ($T_d$)**, **Controlling torque ($T_c$)** (spring/gravity), and **Damping torque ($T_D$)** (eddy-current, air-friction, or fluid-friction). Different mechanisms measure DC/AC current, voltage, power, PF, and energy.",
+      "fundamentalsToAe": "1. **PMMC (D'Arsonval):** $T_d = B I N A \\propto I_{avg}$. Linear scale, **DC only** (reads zero on pure AC!), eddy-current damping, lowest power loss, highest torque-to-weight ratio. Extended via **shunt** ($R_{sh} = \\frac{R_m}{m-1}$, $m=I/I_m$) and **multiplier** ($R_{se} = R_m(m-1)$, $m=V/V_m$).\n2. **Moving Iron (MI):** $T_d = \\frac{1}{2} I^2 \\frac{dL}{d\\theta} \\propto I_{\\text{rms}}^2$. **Both DC and AC**, non-uniform cramped scale ($\\theta \\propto I^2$), air-friction damping. Swamping resistance reduces temperature error; inductance causes frequency error on AC.\n3. **Electrodynamometer:** $T_d = I_1 I_2 \\cos\\phi \\frac{dM}{d\\theta}$. **Transfer instrument** (works identically on DC & AC RMS). Used as **Wattmeter** (fixed Current Coil, moving Pressure Coil; compensates pressure-coil inductance error via capacitor across part of series resistor).\n4. **Electrostatic Voltmeter:** $T_d = \\frac{1}{2} V^2 \\frac{dC}{d\\theta}$. Draws virtually zero DC current (infinite input resistance), **high-voltage DC & AC RMS**.\n5. **Induction Energy Meter:** Rotating Al disc driven by shunt (voltage, lags $90^\\circ$ via shading band) and series (current) electromagnets; braking magnet provides eddy-current braking proportional to speed ($N \\propto P$). Creeping prevented by drilling **two opposite holes** in the disc!",
+      "tamilExplanation": "**PMMC கருவி:** DC அளவீட்டிற்கு மட்டுமே பயன்படும்; அளவுகோல் (Scale) சீராக (Linear) இருக்கும். **Moving Iron (MI):** DC மற்றும் AC (RMS) இரண்டிற்கும் பயன்படும்; அளவுகோல் Cramped (நெருக்கமாக) இருக்கும் ($\\theta \\propto I^2$). **Electrodynamometer Wattmeter:** Current Coil நிலையானது (Fixed); Pressure Coil நகரும் (Moving). **Energy Meter**-இல் Creeping பிழையைத் தவிர்க்க அலுமினியத் தட்டில் இரு துளைகள் இடப்படும்.",
+      "workingPrinciples": "For DC + AC waveform $i(t) = I_0 + I_1\\sin\\omega t$: a **PMMC** reads **$I_0$** (average), whereas an **MI or Thermocouple or Electrodynamometer** reads **$\\sqrt{I_0^2 + I_1^2/2}$** (true RMS).",
+      "applications": "Panel ammeters/voltmeters, laboratory wattmeters, single/three-phase kWh induction meters, and power-factor meters (crossed-coil).",
+      "diagrams": [
+        {
+          "title": "Indicating Instrument Torque System",
+          "blocks": [
+            { "label": "Deflecting Td", "detail": "PMMC: ∝ Iavg | MI: ∝ Irms²" },
+            { "label": "Controlling Tc", "detail": "Spring: Tc = kθ (Linear)" },
+            { "label": "Damping TD", "detail": "Eddy (PMMC) | Air Friction (MI)" }
+          ],
+          "caption": "At steady deflection θ, Td = Tc; damping acts only during motion."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "PMMC vs Moving Iron vs Electrodynamometer",
+          "headers": ["Feature", "PMMC", "Moving Iron (MI)", "Electrodynamometer"],
+          "rows": [
+            ["Supply Type", "DC only (Average)", "DC & AC (RMS)", "DC & AC (Transfer / True RMS)"],
+            ["Scale Shape", "Uniform ($\\theta \\propto I$)", "Non-uniform ($\\theta \\propto I^2$)", "Non-uniform (V/A); Uniform (Wattmeter)"],
+            ["Damping", "Eddy current (Al former)", "Air friction", "Air friction"],
+            ["Power Consumption", "Lowest", "Moderate", "Highest"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $1\\text{ mA}$ PMMC meter of internal resistance $50\\ \\Omega$ is to be converted into a $0\\text{--}100\\text{ mA}$ ammeter. Find the shunt resistance.",
+          "solution": "$m = I / I_m = 100 / 1 = 100$. Shunt $R_{sh} = \\frac{R_m}{m - 1} = \\frac{50}{99} = 0.505\\ \\Omega$.",
+          "answer": "$0.505\\ \\Omega$"
+        }
+      ],
+      "examPoints": [
+        "Swamping resistance (made of **Manganin**, zero temp coeff) in series with PMMC coil minimizes **temperature error**.",
+        "In an induction energy meter, the shunt magnet flux must lag supply voltage by **exactly $90^\\circ$** (adjusted via shading rings / lag coil) for accurate reading at all power factors.",
+        "A **thermocouple** meter measures true RMS up to very high frequencies (MHz) independent of waveform!"
+      ],
+      "commonMistakes": [
+        "Thinking a PMMC meter reads RMS on AC (it reads **zero** on pure AC, or average on half/full-wave rectified DC!).",
+        "Swapping shunt and multiplier formulas ($R_{sh} = R_m/(m-1)$ vs $R_{se} = R_m(m-1)$)."
+      ],
+      "quickRevisionNotes": "PMMC = DC only, linear, eddy damping. MI = AC/DC, $\\theta\\propto I^2$, air damping. Dynamometer wattmeter = fixed CC, moving PC. Energy meter holes stop creeping.",
+      "formulas": [
+        {
+          "title": "Ammeter Shunt & Voltmeter Multiplier",
+          "formulaLatex": "R_{sh} = \\frac{R_m}{m - 1} \\;\\left(m=\\frac{I}{I_m}\\right), \\qquad R_{se} = R_m(m - 1) \\;\\left(m=\\frac{V}{V_m}\\right)",
+          "symbols": [
+            { "symbol": "R_m", "meaning": "Meter coil resistance", "unit": "Ω" },
+            { "symbol": "m", "meaning": "Range multiplication factor", "unit": "unitless" }
+          ],
+          "unitsNote": "Universal shunt (Ayrton shunt) avoids open-circuiting the meter during range switching.",
+          "shortcutTip": "Ammeter efficiency $= \\frac{I_{fsd}}{I_{fsd}^2 R_m} = \\frac{1}{I_{fsd} R_m}$ [A/W].",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "If a current $i(t) = 3 + 4\\sqrt{2}\\sin(\\omega t)$ A is passed through a PMMC ammeter and a Moving Iron (MI) ammeter in series, their respective readings are",
+          "optionA": "$3\\text{ A}$ and $5\\text{ A}$",
+          "optionB": "$5\\text{ A}$ and $3\\text{ A}$",
+          "optionC": "$3\\text{ A}$ and $7\\text{ A}$",
+          "optionD": "$7\\text{ A}$ and $5\\text{ A}$",
+          "correctOption": "A",
+          "explanation": "PMMC reads the DC average value $= 3\\text{ A}$. MI reads the true RMS value $= \\sqrt{3^2 + (4\\sqrt{2}/\\sqrt{2})^2} = \\sqrt{9 + 16} = 5\\text{ A}$.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u3-measurement-rlcf-bridges": {
+      "conceptOverview": "Bridge circuits measure passive parameters ($R, L, C$) and frequency ($f$) with extreme precision via **null deflection**, making the measurement independent of source voltage variations.",
+      "fundamentalsToAe": "1. **Resistance Classification & Methods:**\n   - **Low $R$ ($< 1\\ \\Omega$):** **Kelvin's Double Bridge** (eliminates lead/contact resistance error), Ammeter-Voltmeter, Potentiometer.\n   - **Medium $R$ ($1\\ \\Omega \\text{ to } 100\\text{ k}\\Omega$):** **Wheatstone Bridge** ($P/Q = R/S$ at balance), Ohmmeter.\n   - **High $R$ ($> 100\\text{ k}\\Omega$):** **Megger**, Loss-of-charge method, Direct-deflection with guard ring.\n2. **AC Bridges ($Z_1 Z_4 = Z_2 Z_3$ — Magnitude AND Phase angle must balance!):**\n   - **Maxwell's Inductance-Capacitance Bridge:** Medium-$Q$ coils ($1 < Q < 10$).\n   - **Hay's Bridge:** High-$Q$ coils ($Q > 10$).\n   - **Anderson's Bridge:** Very low-$Q$ coils ($Q < 1$); exact inductance measurement.\n   - **Owen's Bridge:** Incremental inductance.\n   - **Schering Bridge:** Capacitance and dissipation factor ($\\tan\\delta = \\omega C_4 R_4$) / dielectric loss of HV cables & bushings.\n   - **De Sauty's Bridge:** Pure/lossless capacitors.\n   - **Wien Bridge:** **Frequency** measurement ($f = \\frac{1}{2\\pi\\sqrt{R_1 R_2 C_1 C_2}}$, or $\\frac{1}{2\\pi R C}$ when equal).",
+      "tamilExplanation": "**மின்தடை அளவீடு:** குறைந்த மின்தடை ($<1\\ \\Omega$) $\\rightarrow$ **Kelvin Double Bridge**; நடுத்தர மின்தடை $\\rightarrow$ **Wheatstone Bridge**; மிக அதிக மின்தடை (Insulation) $\\rightarrow$ **Megger**. **AC பாலங்கள்:** நடுத்தர $Q$ சுருள் $\\rightarrow$ Maxwell; அதிக $Q$ ($>10$) $\\rightarrow$ Hay; மின்தேக்கி & Dielectric Loss $\\rightarrow$ **Schering Bridge**; அதிர்வெண் (Frequency) $\\rightarrow$ **Wien Bridge**.",
+      "workingPrinciples": "At null balance in any AC bridge, $|Z_1||Z_4| = |Z_2||Z_3|$ AND $\\theta_1 + \\theta_4 = \\theta_2 + \\theta_3$. Only **non-inductive** and **frequency-independent** ratio arms give clean sliding-balance equations.",
+      "applications": "Insulation resistance testing with Megger, HV cable $\\tan\\delta$ testing with Schering bridge, and winding resistance with Kelvin bridge.",
+      "diagrams": [
+        {
+          "title": "Bridge Selection Quick-Map",
+          "blocks": [
+            { "label": "Low R (<1 Ω)", "detail": "Kelvin Double Bridge" },
+            { "label": "Medium R", "detail": "Wheatstone Bridge" },
+            { "label": "High R (>100 kΩ)", "detail": "Megger / Loss of Charge" },
+            { "label": "L (Med / High Q)", "detail": "Maxwell (1<Q<10) / Hay (Q>10)" },
+            { "label": "C & tan δ / Freq", "detail": "Schering / Wien Bridge" }
+          ],
+          "caption": "AC Bridge balance requires both Z₁Z₄ = Z₂Z₃ magnitude and phase equality."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "AC Bridges Summary Table",
+          "headers": ["Bridge", "Measures", "Special Feature / Range"],
+          "rows": [
+            ["Maxwell L-C", "Self-Inductance $L$", "Medium $Q$ ($1 < Q < 10$); independent of $f$"],
+            ["Hay's Bridge", "Self-Inductance $L$", "High $Q$ ($Q > 10$); depends slightly on $f$"],
+            ["Anderson's Bridge", "Self-Inductance $L$", "Low $Q$ ($Q < 1$); modified Maxwell"],
+            ["Schering Bridge", "Capacitance $C$, $\\tan\\delta$", "HV insulation & dielectric loss testing"],
+            ["Wien Bridge", "Frequency $f$", "$f = \\frac{1}{2\\pi R C}$ (harmonic distortion sensitive)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "In a balanced Wien bridge with $R_1 = R_2 = 10\\text{ k}\\Omega$ and $C_1 = C_2 = 0.01\\ \\mu\\text{F}$, find the frequency.",
+          "solution": "$f = \\frac{1}{2\\pi R C} = \\frac{1}{2\\pi \\times 10^4 \\times 10^{-8}} = \\frac{10^4}{2\\pi} \\approx 1591.5\\text{ Hz}$.",
+          "answer": "$1591.5\\text{ Hz}$"
+        }
+      ],
+      "examPoints": [
+        "**Kelvin's Double Bridge** eliminates errors due to connecting lead and contact resistances.",
+        "Bridge measurement accuracy depends on **accuracy of bridge components** and **sensitivity of the null detector** (see 2024 Q129!).",
+        "Sliding balance error occurs when balancing $R$ and $L$ interact."
+      ],
+      "commonMistakes": [
+        "Mixing up Maxwell ($1 < Q < 10$) and Hay ($Q > 10$) Q-factor ranges."
+      ],
+      "quickRevisionNotes": "Low R: Kelvin Double; High R: Megger; Med-Q L: Maxwell; High-Q L: Hay; Low-Q L: Anderson; C & tan δ: Schering; Freq: Wien.",
+      "formulas": [
+        {
+          "title": "General AC Bridge Balance & Wien Frequency",
+          "formulaLatex": "Z_1 Z_4 = Z_2 Z_3, \\qquad \\theta_1 + \\theta_4 = \\theta_2 + \\theta_3, \\qquad f_{\\text{Wien}} = \\frac{1}{2\\pi\\sqrt{R_1 R_2 C_1 C_2}}",
+          "symbols": [
+            { "symbol": "Z_1\\dots Z_4", "meaning": "Four bridge arm impedances", "unit": "Ω" }
+          ],
+          "unitsNote": "Schering dissipation factor $D = \\tan\\delta = \\omega C_4 R_4$.",
+          "shortcutTip": "Opposite arms multiply! $Z_1 Z_4 = Z_2 Z_3$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which bridge is best suited for measuring the inductance of a high-$Q$ coil ($Q > 10$)?",
+          "optionA": "Maxwell's inductance-capacitance bridge",
+          "optionB": "Hay's bridge",
+          "optionC": "Anderson's bridge",
+          "optionD": "Schering bridge",
+          "correctOption": "B",
+          "explanation": "Hay's bridge places a resistor in series with the standard capacitor, making it ideal for high-$Q$ ($Q > 10$) coils because the resistance value needed stays small and practical.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u3-instrument-transformers": {
+      "conceptOverview": "**Instrument Transformers**—**Current Transformers (CTs)** and **Potential Transformers (PTs)**—step down high AC currents/voltages to standardized safe secondary levels ($5\\text{ A}$ or $1\\text{ A}$; $110\\text{ V}$) while providing galvanic isolation for meters and protective relays.",
+      "fundamentalsToAe": "1. **Current Transformer (CT):** Series-connected primary (1 or few thick turns); secondary rated at $5\\text{ A}$ or $1\\text{ A}$. **NEVER open-circuit a CT secondary** while primary carries current — entire primary MMF becomes magnetizing MMF, causing extreme core saturation, hazardous kV peak voltage, and overheating!\n2. **CT Errors:**\n   - **Actual Ratio:** $R = K_t + \\frac{I_c\\cos\\delta + I_m\\sin\\delta}{I_s}$ (where $K_t = N_s/N_p$ is turns ratio, $I_c$ core-loss, $I_m$ magnetizing current, $\\delta$ burden angle).\n   - **Percentage Ratio Error:** $\\%\\text{RE} = \\frac{K_n - R}{R} \\times 100\\%$.\n   - **Phase Angle Error ($\\theta$):** $\\theta \\approx \\frac{I_m\\cos\\delta - I_c\\sin\\delta}{K_t I_s}$ radians.\n   - **Turns Compensation:** Making $K_t$ slightly less than nominal $K_n$ reduces negative ratio error.\n3. **Potential Transformer (PT):** Parallel-connected primary; secondary rated $110\\text{ V}$. Errors arise from exciting current ($I_0$) and winding impedances ($R_p, X_p$).",
+      "tamilExplanation": "**மின்னோட்ட மின்மாற்றி (CT):** உயர் மின்னோட்டத்தை $5\\text{ A}$ அல்லது $1\\text{ A}$-ஆகக் குறைத்து அளக்கப் பயன்படும். **முக்கிய விதி:** முதன்மைச் சுருளில் மின்னோட்டம் பாயும்போது CT-இன் **Secondary-ஐ ஒருபோதும் திறந்து (Open) வைக்கக் கூடாது**; அவ்வாறு செய்தால் மிக அதிக மின்னழுத்தம் உருவாகி ஆபத்து ஏற்படும். **மின்னழுத்த மின்மாற்றி (PT):** உயர் மின்னழுத்தத்தை $110\\text{ V}$-ஆகக் குறைக்கும்.",
+      "workingPrinciples": "Ideally $R = K_n$ and $\\theta = 0$. Using high-permeability, low-loss silicon steel/mu-metal cores minimizes $I_m$ and $I_c$, reducing both ratio and phase-angle errors.",
+      "applications": "Substation kWh metering, overcurrent/differential/distance relay protection, and high-voltage busbar monitoring.",
+      "diagrams": [
+        {
+          "title": "CT & PT Standard Connections",
+          "blocks": [
+            { "label": "CT (Series)", "detail": "Few primary turns → 5A/1A secondary (Never open!)" },
+            { "label": "PT (Parallel)", "detail": "High-V primary → 110V secondary (Never short!)" },
+            { "label": "Turns Comp", "detail": "Kt < Kn offsets core exciting loss" }
+          ],
+          "caption": "CT operates nearly short-circuited; PT operates nearly open-circuited."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Current Transformer (CT) vs Potential Transformer (PT)",
+          "headers": ["Feature", "CT", "PT"],
+          "rows": [
+            ["Connection", "Primary in **series** with line", "Primary in **parallel** across line"],
+            ["Standard Secondary", "$5\\text{ A}$ or $1\\text{ A}$", "$110\\text{ V}$"],
+            ["Forbidden Condition", "**Never open-circuit** secondary", "**Never short-circuit** secondary"],
+            ["Flux Density", "Varies widely with primary current", "Nearly constant (fixed primary voltage)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $500/5\\text{ A}$ CT has actual transformation ratio $R = 101$ at rated current. Calculate percentage ratio error.",
+          "solution": "$K_n = 500/5 = 100$. $\\%\\text{RE} = \\frac{K_n - R}{R} \\times 100 = \\frac{100 - 101}{101} \\times 100 \\approx -0.99\\%$.",
+          "answer": "$-0.99\\%$"
+        }
+      ],
+      "examPoints": [
+        "Opening a live CT secondary creates dangerously high peak voltage due to steep flux flat-topping in saturation.",
+        "In a CT, ratio error depends primarily on the **core-loss component ($I_c$)**, while phase-angle error depends primarily on the **magnetizing component ($I_m$)** (for resistive burden, $\\delta=0$).",
+        "CT burden is specified in VA (e.g., $15\\text{ VA}$ at $5\\text{ A}$ $\\Rightarrow Z_{\\text{burden}} = 15/25 = 0.6\\ \\Omega$)."
+      ],
+      "commonMistakes": [
+        "Writing $\\frac{R - K_n}{R}$ instead of $\\frac{K_n - R}{R}$ for percentage ratio error (note: when $R > K_n$, measured secondary current is lower than ideal, so error is negative!)."
+      ],
+      "quickRevisionNotes": "CT: series, 5A/1A, NEVER open secondary; PT: parallel, 110V, NEVER short. $\\%\\text{RE} = \\frac{K_n-R}{R}\\times 100$.",
+      "formulas": [
+        {
+          "title": "CT Ratio Error & Phase Angle Error",
+          "formulaLatex": "R = K_t + \\frac{I_c\\cos\\delta + I_m\\sin\\delta}{I_s}, \\qquad \\%\\text{RE} = \\frac{K_n - R}{R}\\times 100\\%",
+          "symbols": [
+            { "symbol": "K_n", "meaning": "Nominal ratio ($I_{p,\\text{rated}}/I_{s,\\text{rated}}$)", "unit": "unitless" },
+            { "symbol": "I_c, I_m", "meaning": "Core-loss and magnetizing current", "unit": "A" }
+          ],
+          "unitsNote": "Burden impedance $Z_b = \\text{VA} / I_s^2$.",
+          "shortcutTip": "For pure resistive burden ($\\delta=0$), $R \\approx K_t + I_c/I_s$ and $\\theta \\approx I_m/(K_t I_s)$ rad.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "If the secondary of a live Current Transformer (CT) is accidentally open-circuited, it results in",
+          "optionA": "Zero secondary voltage",
+          "optionB": "Dangerously high induced secondary voltage and core overheating",
+          "optionC": "Short-circuit current in the primary line",
+          "optionD": "Improved accuracy of measurement",
+          "correctOption": "B",
+          "explanation": "With $I_s = 0$, there is no opposing secondary MMF, so the entire primary current acts as magnetizing current, driving the core into deep saturation and inducing dangerously high peak voltages.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u3-electronic-measuring-instruments": {
+      "conceptOverview": "Modern **Electronic Measuring Instruments** provide high input impedance (eliminating circuit loading), wide bandwidth, and digital processing—including **Digital Multimeters (DMMs)**, **True RMS meters**, **Spectrum Analyzers**, and **Power Quality Analyzers**.",
+      "fundamentalsToAe": "1. **Multimeters (Analog VOM vs DMM):** DMMs have $\\ge 10\\text{ M}\\Omega$ input impedance on DC/AC volts, dual-slope ADC for 50/60 Hz noise rejection, and $3\\frac{1}{2}$ or $4\\frac{1}{2}$ digit resolution ($3\\frac{1}{2}$ digits displays up to $1999$, resolution $= 1/2000$).\n2. **Average-Responding vs True RMS Meter:** Average-responding AC meters rectify the wave and scale by $1.11$ (valid ONLY for pure sine waves!). **True RMS meters** compute $\\sqrt{\\frac{1}{T}\\int v^2(t)\\,dt}$ thermally or digitally, reading accurately for PWM, square, triangular, and harmonic-distorted waveforms.\n3. **Spectrum Analyzer:** Plots signal **amplitude vs frequency** (frequency domain), measuring harmonic distortion (THD), spurs, and modulation sidebands (swept superheterodyne or FFT-based).\n4. **Power Quality (PQ) Analyzer:** Monitors voltage sags/swells, transients, flicker, unbalance, harmonics ($\\text{THD}_V, \\text{THD}_I$), and power factor in three-phase grids.",
+      "tamilExplanation": "**True RMS மீட்டர்:** சைன் அல்லாத (Non-sinusoidal — PWM, சதுர அலை) அலைகளுக்கும் சரியான RMS மதிப்பை அளவிடும். சாதாரண AC மீட்டர் சராசரியை $1.11$-ஆல் பெருக்கி சைன் அலைக்கு மட்டுமே சரியாகக் காட்டும். **Spectrum Analyzer** சமிக்ஞையை Frequency Domain-இல் காட்டும்; **Power Quality Analyzer** Harmonics, Sag, Swell ஆகியவற்றைக் கண்காணிக்கும்.",
+      "workingPrinciples": "Digital True RMS computation samples $v[n]$ at high rate ($f_s > 2 f_{\\max}$) and computes $\\sqrt{\\frac{1}{N}\\sum v[n]^2}$, capturing both DC offset (AC+DC mode) and high-order harmonics up to its crest-factor limit.",
+      "applications": "VFD/inverter output testing (True RMS!), harmonic audits per IEEE 519 (PQ analyzer), and RF/EMI diagnostics (Spectrum analyzer).",
+      "diagrams": [
+        {
+          "title": "Time Domain (DSO) vs Frequency Domain (Spectrum Analyzer)",
+          "blocks": [
+            { "label": "DMM (Dual-Slope)", "detail": "High Z (10 MΩ), rejects 50 Hz ripple" },
+            { "label": "True RMS Meter", "detail": "√(V₁²+V₂²+...) valid for distorted waves" },
+            { "label": "Spectrum Analyzer", "detail": "Amplitude vs Frequency (Harmonics, THD)" },
+            { "label": "PQ Analyzer", "detail": "Sags, Swells, Flicker, IEEE 519 THD" }
+          ],
+          "caption": "Match the electronic instrument to the domain and waveform characteristic."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Average-Responding AC Meter vs True RMS Meter",
+          "headers": ["Waveform", "True RMS Value", "Average-Responding Meter (×1.11)"],
+          "rows": [
+            ["Sine wave ($V_m$)", "$0.707 V_m$", "$0.707 V_m$ (Exact)"],
+            ["Square wave ($\\pm V_m$)", "$V_m$", "$1.11 V_m$ (+11% error!)"],
+            ["Triangular wave ($V_m$)", "$0.577 V_m$", "$0.555 V_m$ (-3.8% error!)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $3\\frac{1}{2}$-digit DMM is set to the $20\\text{ V}$ range. What is its maximum display count and voltage resolution?",
+          "solution": "$3\\frac{1}{2}$ digits has 3 full digits ($0\\text{--}9$) plus 1 half-digit ($0\\text{ or }1$), so maximum count is $1999$ ($2000$ counts). On $20\\text{ V}$ range ($19.99\\text{ V}$ max), resolution is $0.01\\text{ V} = 10\\text{ mV}$.",
+          "answer": "Max count $1999$, resolution $10\\text{ mV}$"
+        }
+      ],
+      "examPoints": [
+        "Total Harmonic Distortion $\\text{THD} = \\frac{\\sqrt{V_2^2 + V_3^2 + \\dots}}{V_1}$.",
+        "Crest Factor $= \\frac{V_{\\text{peak}}}{V_{\\text{rms}}}$; a True RMS meter specifies its maximum crest factor (typically 3 to 5)."
+      ],
+      "commonMistakes": [
+        "Using an average-responding multimeter to measure VFD/inverter PWM voltages."
+      ],
+      "quickRevisionNotes": "$3\\frac{1}{2}$ digit = max 1999. Avg-responding meter scales $|V|_{\\text{avg}}$ by $1.11$ (exact for sine only). Spectrum analyzer = Freq domain.",
+      "formulas": [
+        {
+          "title": "True RMS & Total Harmonic Distortion",
+          "formulaLatex": "V_{\\text{rms}} = \\sqrt{V_0^2 + V_1^2 + V_2^2 + \\cdots}, \\qquad \\text{THD} = \\frac{\\sqrt{\\sum_{n=2}^{\\infty} V_n^2}}{V_1}",
+          "symbols": [
+            { "symbol": "V_n", "meaning": "RMS magnitude of $n$-th harmonic", "unit": "V" }
+          ],
+          "unitsNote": "Each $V_n$ in the sum is an RMS value (for sine $V_{m,n}/\\sqrt{2}$).",
+          "shortcutTip": "If 3rd harmonic is 30% and 5th is 40% of fundamental, $\\text{THD} = \\sqrt{0.3^2+0.4^2} = 50\\%$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A $4\\frac{1}{2}$-digit digital multimeter on its $2\\text{ V}$ range can display up to $1.9999\\text{ V}$. Its resolution is",
+          "optionA": "$1\\text{ mV}$",
+          "optionB": "$0.1\\text{ mV}$",
+          "optionC": "$10\\text{ mV}$",
+          "optionD": "$0.01\\text{ mV}$",
+          "correctOption": "B",
+          "explanation": "The least significant digit steps by $0.0001\\text{ V} = 0.1\\text{ mV}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u3-recorders-oscilloscopes-displays": {
+      "conceptOverview": "**Recording Instruments** (X-Y, Magnetic, Digital Data Recorders) capture time/parametric trends permanently; **Oscilloscopes (CRO & DSO)** visualize fast electrical waveforms; and **LED/LCD displays** present numeric and graphical readouts.",
+      "fundamentalsToAe": "1. **Recorders:** **X-Y Recorder** plots one variable $y(t)$ against another $x(t)$ (e.g., $B$-$H$ loop, transistor $I$-$V$ curves) via two independent servo channels. **Magnetic Recorders** use FM/direct/digital tape/disk for wide-bandwidth telemetry. **Digital Data Recorders** sample and log to non-volatile memory.\n2. **CRO & Lissajous Figures:** Applying $f_x$ to X-plates and $f_y$ to Y-plates yields Lissajous patterns: $\\frac{f_y}{f_x} = \\frac{\\text{Horizontal tangencies}}{\\text{Vertical tangencies}}$. Phase shift between equal frequencies: $\\sin\\theta = \\frac{y_0}{y_{\\max}}$ (0°/180° = straight line; 90° with equal amplitudes = circle).\n3. **Digital Storage Oscilloscope (DSO):** Captures waveform via ADC into RAM, enabling **pre-trigger viewing**, single-shot transient capture, FFT math, and freeze-frame storage. Minimum sampling rate should satisfy $f_s \\ge 2 f_{\\max}$ (practically $5\\times$ to $10\\times f_{\\max}$).\n4. **LED vs LCD Displays:** **LED** is active/emissive (forward-biased p-n junction, higher power, bright in dark); **LCD** is passive/transmissive or reflective (nematic liquid crystal rotates polarized light, ultra-low power $\\mu\\text{W}$, requires backlight in dark).",
+      "tamilExplanation": "**CRO & Lissajous வடிவங்கள்:** இரு சம அதிர்வெண் கொண்ட அலைகளின் கட்ட வேறுபாட்டை ($\\sin\\theta = y_0/y_{\\max}$) மற்றும் அதிர்வெண் விகிதத்தை ($\\frac{f_y}{f_x} = \\frac{\\text{கிடைமட்ட தொடுகோடுகள்}}{\\text{செங்குத்து தொடுகோடுகள்}}$) அறியப் பயன்படும். **DSO** சிக்னலை ADC மூலம் சேமிப்பதால் **Pre-trigger** நிகழ்வுகளையும் பார்க்கலாம். **LCD** மிகக் குறைந்த மின்சாரத்தை நுகரும் Passive display ஆகும்.",
+      "workingPrinciples": "In a CRO, a sawtooth sweep voltage drives the horizontal deflection plates so the beam traces $y(t)$ vs time. A delay line in the vertical channel allows viewing the leading edge of a triggering pulse.",
+      "applications": "Power-electronic switching transient capture (DSO), transformer hysteresis loop plotting (X-Y recorder), and panel/smart-meter readouts (LCD).",
+      "diagrams": [
+        {
+          "title": "Lissajous Phase Shift & DSO Signal Chain",
+          "blocks": [
+            { "label": "Input Signal", "detail": "Attenuator + Preamp" },
+            { "label": "Sample & Hold + ADC", "detail": "Digitize at fs ≥ 2 fmax" },
+            { "label": "Acquisition Memory", "detail": "Stores pre- & post-trigger" },
+            { "label": "DSP / LCD Display", "detail": "Waveform, FFT, Measurements" }
+          ],
+          "caption": "DSO architecture enables single-shot and pre-trigger transient analysis."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "LED vs LCD Display Comparison",
+          "headers": ["Parameter", "LED Display", "LCD Display"],
+          "rows": [
+            ["Light Principle", "Emissive (electroluminescence)", "Passive (modulates ambient/backlight)"],
+            ["Power Consumption", "High (mA per segment)", "Ultra-low ($\\mu\\text{A}$, voltage-driven)"],
+            ["Drive Signal", "DC current", "AC square wave (prevents DC plating degradation)"],
+            ["Dark Visibility", "Self-luminous", "Needs external backlight"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A Lissajous ellipse on a CRO has vertical intercept $y_0 = 2\\text{ cm}$ and maximum vertical deflection $y_{\\max} = 4\\text{ cm}$. Find the phase angle between the two equal-frequency sinusoids.",
+          "solution": "$\\sin\\theta = \\frac{y_0}{y_{\\max}} = \\frac{2}{4} = 0.5 \\implies \\theta = 30^\\circ$ (or $150^\\circ$ depending on major-axis tilt).",
+          "answer": "$30^\\circ$ (or $150^\\circ$)"
+        }
+      ],
+      "examPoints": [
+        "Lissajous frequency ratio: $\\frac{f_y}{f_x} = \\frac{\\text{Number of horizontal tangent intersections}}{\\text{Number of vertical tangent intersections}}$.",
+        "LCD segments must be driven with **zero-DC AC signals** to avoid electrochemical damage to the liquid crystal."
+      ],
+      "commonMistakes": [
+        "Inverting $f_y/f_x$ in the Lissajous tangency rule."
+      ],
+      "quickRevisionNotes": "Lissajous: $\\sin\\theta = y_0/y_{\\max}$; $f_y/f_x = N_{\\text{horiz tang}}/N_{\\text{vert tang}}$. DSO = pre-trigger + memory. LCD = passive, lowest power.",
+      "formulas": [
+        {
+          "title": "Lissajous Phase & Frequency Relations",
+          "formulaLatex": "\\sin\\theta = \\frac{y_0}{y_{\\max}}, \\qquad \\frac{f_y}{f_x} = \\frac{\\text{Number of loops cut by horizontal line}}{\\text{Number of loops cut by vertical line}}",
+          "symbols": [
+            { "symbol": "y_0", "meaning": "Y-axis intercept of ellipse", "unit": "div" },
+            { "symbol": "y_{\\max}", "meaning": "Peak Y-deflection from center", "unit": "div" }
+          ],
+          "unitsNote": "Valid when both X and Y inputs are pure sinusoids.",
+          "shortcutTip": "Tilt in 1st–3rd quadrant $\\Rightarrow 0^\\circ < \\theta < 90^\\circ$; 2nd–4th quadrant $\\Rightarrow 90^\\circ < \\theta < 180^\\circ$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A CRO displays a Lissajous figure where a horizontal line cuts $3$ loops and a vertical line cuts $2$ loops. If the horizontal input frequency $f_x = 1\\text{ kHz}$, the vertical input frequency $f_y$ is",
+          "optionA": "$667\\text{ Hz}$",
+          "optionB": "$1.5\\text{ kHz}$",
+          "optionC": "$3\\text{ kHz}$",
+          "optionD": "$2\\text{ kHz}$",
+          "correctOption": "B",
+          "explanation": "$f_y / f_x = 3 / 2 \\implies f_y = 1.5 \\times 1\\text{ kHz} = 1.5\\text{ kHz}$.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u3-transducers-non-electrical-quantities": {
+      "conceptOverview": "**Transducers** convert non-electrical physical quantities (**Temperature, Pressure, Flow-rate, Displacement, Acceleration, Noise level**) into proportional electrical signals ($R, L, C$, voltage, current, or charge).",
+      "fundamentalsToAe": "1. **Active vs Passive Transducers:** **Active** (self-generating, no external power: Thermocouple, Piezoelectric, Photovoltaic, Tachogenerator); **Passive** (need external excitation: RTD, Thermistor, Strain Gauge, LVDT, Capacitive).\n2. **Temperature:** **RTD** (Platinum Pt100, positive temp coeff $+0.00385/^\\circ\\text{C}$, linear, $-200\\text{ to }850^\\circ\\text{C}$); **Thermistor** (NTC semiconductor, huge sensitivity, nonlinear); **Thermocouple** (Seebeck effect, widest range up to $2300^\\circ\\text{C}$, self-generating).\n3. **Displacement & Force:** **Strain Gauge** ($\\frac{\\Delta R}{R} = G_f \\varepsilon$, gauge factor $G_f = 1 + 2\\nu + \\frac{\\Delta\\rho/\\rho}{\\varepsilon} \\approx 2$ for metals, $>100$ for semiconductor!); **LVDT** (1 primary + 2 series-opposing secondaries, zero residual ideally, linear displacement); **Capacitive** ($C = \\varepsilon A/d$).\n4. **Pressure, Flow, Acceleration & Noise:** **Bourdon tube + LVDT / Piezoresistive** (pressure); **Electromagnetic flowmeter** ($e = B D v$, conductive fluids, no moving parts!), **Orifice/Venturi + DP**, **Ultrasonic/Turbine** (flow); **Piezoelectric accelerometer** (dynamic acceleration/vibration, charge output $Q = d \\cdot F$, NOT for steady DC!); **Condenser/Piezoelectric microphone + A-weighted dB meter** (noise level).",
+      "tamilExplanation": "**Active Transducer (சுய ஆற்றல்):** வெளி மின்சாரம் தேவையில்லை (எ.கா: Thermocouple, Piezoelectric). **Passive Transducer:** வெளி மின்சாரம் தேவை (எ.கா: RTD, Thermistor, Strain Gauge, LVDT). **LVDT** நேர்கோட்டு இடப்பெயர்ச்சியை அளக்கும்; **Electromagnetic Flowmeter** ஃபாரடே விதிப்படி கடத்தும் திரவங்களின் வேகத்தை அளக்கும்.",
+      "workingPrinciples": "In an **LVDT**, at null center position, $e_{s1} = e_{s2} \\implies e_o = 0$. Moving the magnetic core toward $S_1$ produces output in-phase; moving toward $S_2$ produces $180^\\circ$ out-of-phase output (phase-sensitive demodulator detects direction).",
+      "applications": "Power plant boiler temperature (K/J thermocouples, Pt100 RTD), turbine vibration (piezo accelerometer), cooling water flow (EM flowmeter), and transformer substation noise audit (dBA).",
+      "diagrams": [
+        {
+          "title": "Transducer Classification Matrix",
+          "blocks": [
+            { "label": "Temperature", "detail": "RTD (PTC) | Thermistor (NTC) | Thermocouple" },
+            { "label": "Displacement", "detail": "LVDT (Inductive) | Strain Gauge | Capacitive" },
+            { "label": "Flow / Pressure", "detail": "EM Flowmeter (e=BDv) | Bourdon / Piezo" },
+            { "label": "Accel / Noise", "detail": "Piezo Accelerometer | dBA Sound Meter" }
+          ],
+          "caption": "Active (self-generating): Thermocouple, Piezoelectric, PV, EM Flowmeter."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "RTD vs Thermistor vs Thermocouple",
+          "headers": ["Property", "RTD (Pt100)", "Thermistor (NTC)", "Thermocouple"],
+          "rows": [
+            ["Type", "Passive (Resistance)", "Passive (Resistance)", "Active (Seebeck Voltage)"],
+            ["Temp Coefficient", "Positive (Linear)", "Negative (Highly Nonlinear)", "Positive ($\\mu\\text{V}/^\\circ\\text{C}$)"],
+            ["Temp Range", "$-200^\\circ\\text{C}$ to $850^\\circ\\text{C}$", "$-100^\\circ\\text{C}$ to $300^\\circ\\text{C}$", "$-270^\\circ\\text{C}$ to $2300^\\circ\\text{C}$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A strain gauge with $R = 120\\ \\Omega$ and gauge factor $G_f = 2.0$ undergoes a strain of $500\\ \\mu\\varepsilon$ ($500\\times 10^{-6}$). Find $\\Delta R$.",
+          "solution": "$\\Delta R = G_f \\cdot \\varepsilon \\cdot R = 2.0 \\times 500\\times 10^{-6} \\times 120 = 0.12\\ \\Omega$.",
+          "answer": "$\\Delta R = 0.12\\ \\Omega$"
+        }
+      ],
+      "examPoints": [
+        "**Piezoelectric** transducers work ONLY for **dynamic** (changing) pressure/force/acceleration—never static DC!",
+        "**Electromagnetic flowmeter** requires the fluid to have minimum electrical conductivity (fails for pure hydrocarbons/distilled water) and its output is independent of viscosity/density.",
+        "Gauge factor of a metal foil strain gauge $\\approx 2$; Poisson's ratio contribution alone is $1+2\\nu \\approx 1.6$."
+      ],
+      "commonMistakes": [
+        "Calling a Strain Gauge or Thermistor an active transducer (they are **passive**!)."
+      ],
+      "quickRevisionNotes": "Active = Thermocouple, Piezo. Strain gauge $\\Delta R/R = G_f \\varepsilon$. EM flowmeter $e = BDv$ (conductive liquids). LVDT = two opposing secondaries.",
+      "formulas": [
+        {
+          "title": "Strain Gauge Factor & Gauge Equation",
+          "formulaLatex": "G_f = \\frac{\\Delta R / R}{\\Delta L / L} = 1 + 2\\nu + \\frac{\\Delta\\rho / \\rho}{\\varepsilon}",
+          "symbols": [
+            { "symbol": "G_f", "meaning": "Gauge factor", "unit": "unitless" },
+            { "symbol": "\\nu", "meaning": "Poisson's ratio", "unit": "unitless" },
+            { "symbol": "\\varepsilon", "meaning": "Mechanical strain $\\Delta L/L$", "unit": "unitless" }
+          ],
+          "unitsNote": "Quarter-bridge output $V_o \\approx \\frac{V_s}{4} G_f \\varepsilon$.",
+          "shortcutTip": "Semiconductor strain gauges achieve $G_f \\approx 100\\text{--}175$ via the large piezoresistive term $\\Delta\\rho/\\rho$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which of the following transducers is an ACTIVE (self-generating) transducer?",
+          "optionA": "LVDT",
+          "optionB": "Thermistor",
+          "optionC": "Thermocouple",
+          "optionD": "Resistance Temperature Detector (RTD)",
+          "correctOption": "C",
+          "explanation": "A thermocouple generates a Seebeck EMF directly from a temperature difference without any external excitation power, making it an active transducer.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u3-das-adc-dac-data-transmission": {
+      "conceptOverview": "**Data Acquisition Systems (DAS)** condition analog sensor outputs, multiplex channels, sample-and-hold, and digitize them via **A/D Converters** for digital processing or telemetry, while **D/A Converters** reconstruct analog control signals.",
+      "fundamentalsToAe": "1. **DAS Signal Chain:** Transducer $\\rightarrow$ Signal Conditioner (Instrumentation Amp) $\\rightarrow$ Analog Multiplexer $\\rightarrow$ Sample & Hold (S/H) $\\rightarrow$ ADC $\\rightarrow$ Microprocessor.\n2. **DAC Topologies:**\n   - **Binary Weighted Resistor DAC:** Needs $n$ resistors spanning $R, 2R, \\dots, 2^{n-1}R$ (impractical large spread for $n > 6$).\n   - **$R\\text{--}2R$ Ladder DAC:** Uses only TWO resistor values ($R$ and $2R$), easy IC fabrication, constant input impedance.\n   - **Resolution:** $\\text{LSB} = \\frac{V_{\\text{ref}}}{2^n}$; Full-scale output $= V_{\\text{ref}}\\left(1 - \\frac{1}{2^n}\\right)$.\n3. **ADC Topologies (Speed vs Accuracy!):**\n   - **Flash (Parallel) ADC:** Fastest (1 clock cycle!), requires **$2^n - 1$ comparators** (expensive for $> 8$ bits).\n   - **Successive Approximation Register (SAR) ADC:** Medium-fast, **$n$ clock cycles** for $n$-bit conversion (independent of input voltage!).\n   - **Dual-Slope Integrating ADC:** Slowest ($\\le 2^{n+1}$ clocks), **best noise immunity** (integrates out 50/60 Hz AC hum), used in DMMs.\n   - **Counter/Ramp ADC:** Up to $2^n - 1$ clocks ($T_{\\max} = (2^n - 1) T_{\\text{clk}}$).\n4. **Data Transmission:** $4\\text{--}20\\text{ mA}$ current loop (immune to line resistance drop, live-zero fault detection at $<4\\text{ mA}$!), RS-232, RS-485 (differential, long distance), and HART/Modbus.",
+      "tamilExplanation": "**ADC வகைகள் (வேகம் மற்றும் துல்லியம்):** **Flash ADC** மிக வேகமானது ($2^n - 1$ ஒப்பீட்டாளர்கள் தேவை). **SAR ADC** $n$ கடிகார சுழற்சிகளில் ($n$ clock cycles) மாற்றும். **Dual-Slope ADC** மெதுவானது ஆனால் 50 Hz இரைச்சலைத் தடுப்பதால் DMM-களில் பயன்படும். தொழிற்சாலைகளில் **$4\\text{--}20\\text{ mA}$ Current Loop** நீண்ட தூரத் தரவுப் பரிமாற்றத்திற்குப் பயன்படும்.",
+      "workingPrinciples": "A Sample-and-Hold circuit keeps the analog input constant during ADC conversion; aperture time and droop rate limit the maximum input signal frequency.",
+      "applications": "SCADA RTU analog telemetry, digital multimeters, microprocessor closed-loop control, and industrial $4\\text{--}20\\text{ mA}$ transmitters.",
+      "diagrams": [
+        {
+          "title": "ADC Comparison: Speed vs Hardware Complexity",
+          "blocks": [
+            { "label": "Flash ADC", "detail": "Fastest (1 clk), 2ⁿ − 1 Comparators" },
+            { "label": "SAR ADC", "detail": "n clks fixed, 1 Comparator + DAC" },
+            { "label": "Counter Ramp", "detail": "Max (2ⁿ − 1) clks" },
+            { "label": "Dual-Slope", "detail": "Slowest, best 50Hz noise rejection" }
+          ],
+          "caption": "Flash is fastest; Dual-slope is most accurate against power-line interference."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "ADC Types Key Formulas",
+          "headers": ["ADC Type", "Conversion Time ($n$ bits)", "Key Characteristics"],
+          "rows": [
+            ["Flash (Parallel)", "$1 \\cdot T_{\\text{clk}}$", "$2^n - 1$ comparators; highest speed"],
+            ["SAR", "$n \\cdot T_{\\text{clk}}$", "Constant time regardless of $V_{in}$"],
+            ["Counter Ramp", "Max $(2^n - 1) T_{\\text{clk}}$", "Time proportional to $V_{in}$ (see 2024 Q122!)"],
+            ["Dual-Slope", "Up to $2^{n+1} T_{\\text{clk}}$", "Independent of $R, C$ and $f_{\\text{clk}}$ drift!"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "How many comparators are needed for an $8$-bit Flash ADC, and how many clock cycles for an $8$-bit SAR ADC?",
+          "solution": "Flash ADC comparators $= 2^8 - 1 = 255$. SAR ADC conversion takes $n = 8$ clock cycles.",
+          "answer": "$255$ comparators (Flash); $8$ clock cycles (SAR)"
+        }
+      ],
+      "examPoints": [
+        "Dual-slope ADC accuracy is **independent of clock frequency and RC component tolerances**.",
+        "In a $4\\text{--}20\\text{ mA}$ loop, $0\\text{ mA}$ indicates a broken wire/transmitter fault (live zero $= 4\\text{ mA}$).",
+        "Quantization error of an ideal $n$-bit ADC is $\\pm \\frac{1}{2}\\text{ LSB} = \\pm \\frac{V_{\\text{ref}}}{2^{n+1}}$."
+      ],
+      "commonMistakes": [
+        "Saying Flash ADC uses $2^n$ comparators instead of $2^n - 1$.",
+        "Confusing $n$ clocks (SAR) with $2^n - 1$ clocks (Counter Ramp)."
+      ],
+      "quickRevisionNotes": "Flash: $2^n-1$ comparators, 1 clk. SAR: $n$ clks. Dual-slope: best noise rejection (DMM). $4\\text{--}20\\text{ mA}$ loop = live zero.",
+      "formulas": [
+        {
+          "title": "ADC/DAC Resolution & Conversion Time",
+          "formulaLatex": "\\text{Resolution} = \\frac{V_{FS}}{2^n - 1} \\approx \\frac{V_{\\text{ref}}}{2^n}, \\qquad T_{\\text{SAR}} = n T_{\\text{clk}}, \\qquad N_{\\text{comp,Flash}} = 2^n - 1",
+          "symbols": [
+            { "symbol": "n", "meaning": "Number of bits", "unit": "bits" },
+            { "symbol": "T_{\\text{clk}}", "meaning": "Clock period", "unit": "s" }
+          ],
+          "unitsNote": "Dynamic range $\\text{SNR}_{\\text{dB}} \\approx 6.02n + 1.76\\text{ dB}$ for full-scale sine.",
+          "shortcutTip": "Each extra bit adds $\\approx 6\\text{ dB}$ of SNR.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which ADC architecture offers the highest immunity to $50\\text{ Hz}$ power-line noise in digital multimeters?",
+          "optionA": "Flash ADC",
+          "optionB": "Successive Approximation ADC",
+          "optionC": "Dual-Slope Integrating ADC",
+          "optionD": "Tracking ADC",
+          "correctOption": "C",
+          "explanation": "By choosing the integration period $T_1$ as an integer multiple of $20\\text{ ms}$ ($1/50\\text{ Hz}$), the dual-slope ADC integrates $50\\text{ Hz}$ sinusoidal noise to zero.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u3-plc-and-smart-meters": {
+      "conceptOverview": "**Programmable Logic Controllers (PLCs)** are rugged industrial digital computers executing deterministic real-time control via cyclic scans, while **Smart Meters** enable bidirectional digital energy measurement, load profiling, and Advanced Metering Infrastructure (AMI) communication in modern grids.",
+      "fundamentalsToAe": "1. **PLC Architecture:** Power supply, CPU + Memory, Opto-isolated Input Modules, Output Modules (Relay/Triac/Transistor), Programming Terminal.\n2. **PLC Scan Cycle (Sequential 4 Steps):** (1) Input Scan (read field inputs into input image table) $\\rightarrow$ (2) Program Execution (solve Ladder Logic top-to-bottom, left-to-right) $\\rightarrow$ (3) Diagnostics/Housekeeping $\\rightarrow$ (4) Output Scan (update physical outputs). Total scan time $\\approx 1\\text{--}20\\text{ ms}$.\n3. **PLC Programming Languages (IEC 61131-3):** **Ladder Diagram (LD)** (most common, mimics relay logic: XIC `-| |-`, XIO `-|/|-`, OTE `-( )-`, TON/TOF timers, CTU/CTD counters), Function Block Diagram (FBD), Structured Text (ST), Instruction List (IL), Sequential Function Chart (SFC).\n4. **Smart Meters & AMI:** Digital sampling of $v(t), i(t)$ via ADC + DSP multiplier $\\rightarrow$ computes active (kWh), reactive (kVARh), apparent (kVAh), MD, ToD (Time-of-Day) tariffs, bidirectional **net metering** (rooftop solar!), remote connect/disconnect, tamper detection, and two-way RF/PLC/Cellular communication with MDMS.",
+      "tamilExplanation": "**PLC (Programmable Logic Controller):** தொழிற்சாலைகளில் ரிலே லாஜிக்கிற்கு பதிலாகப் பயன்படும் கணினி. இதன் **Scan Cycle**: Input Scan $\\rightarrow$ Program Execute $\\rightarrow$ Output Update. **Smart Meter:** இருதிசை (Bidirectional) மின் அளவீடு, Time-of-Day கட்டணம் மற்றும் தொலைதூரத் தரவுப் பரிமாற்றம் (AMI) வசதி கொண்ட நவீன மின் மீட்டர்.",
+      "workingPrinciples": "Opto-couplers isolate PLC logic from $230\\text{ V}$ AC / $24\\text{ V}$ DC field noise. In Smart Meters, instantaneous power $p(t) = v(t)\\cdot i(t)$ is accumulated digitally, eliminating mechanical disc friction and creep.",
+      "applications": "Substation interlocks, motor Star-Delta/conveyor automation, TNEB smart-grid AMI metering, and rooftop solar net-metering.",
+      "diagrams": [
+        {
+          "title": "PLC Cyclic Scan & Smart Meter AMI Architecture",
+          "blocks": [
+            { "label": "1. Input Scan", "detail": "Read sensors → Input Image" },
+            { "label": "2. Ladder Logic", "detail": "Execute rungs top → bottom" },
+            { "label": "3. Diagnostics", "detail": "Comms & Watchdog" },
+            { "label": "4. Output Update", "detail": "Image → Actuators/Relays" }
+          ],
+          "caption": "PLC outputs update together at the end of the scan cycle (buffered I/O)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Electromechanical Meter vs Smart Meter",
+          "headers": ["Feature", "Induction kWh Meter", "Smart Meter (AMI)"],
+          "rows": [
+            ["Measurement", "Eddy-current rotating disc", "Digital V & I sampling + DSP"],
+            ["Communication", "Manual reading only", "Two-way AMI (RF Mesh / Cellular / PLCC)"],
+            ["Solar Net Metering", "Needs separate import/export meters", "Built-in bidirectional Import/Export registers"],
+            ["Tariff & Control", "Flat kWh only", "ToD tariffs, MD, remote connect/disconnect"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A PLC has $0.5\\text{ ms}$ input scan, $2.2\\text{ ms}$ program execution, $0.8\\text{ ms}$ diagnostics, and $0.5\\text{ ms}$ output scan. What is the maximum Nyquist input pulse frequency it can reliably detect?",
+          "solution": "Total scan time $T_{\\text{scan}} = 0.5 + 2.2 + 0.8 + 0.5 = 4.0\\text{ ms}$, giving scan rate $f_{\\text{scan}} = 250\\text{ Hz}$. Maximum reliable pulse frequency $= f_{\\text{scan}}/2 = 125\\text{ Hz}$ (or minimum pulse width $> 4\\text{ ms}$).",
+          "answer": "$T_{\\text{scan}} = 4\\text{ ms}$, max frequency $= 125\\text{ Hz}$"
+        }
+      ],
+      "examPoints": [
+        "IEC 61131-3 defines the **5 standard PLC programming languages** (LD, FBD, ST, IL, SFC).",
+        "A **Watchdog Timer** inside a PLC resets/faults the CPU if the scan cycle hangs beyond its timeout.",
+        "Smart meters support **Net Metering** (import minus export) and **Time-of-Use (ToU)** billing."
+      ],
+      "commonMistakes": [
+        "Assuming PLC physical outputs change immediately mid-program (standard PLCs update physical outputs only during the Output Scan at the end of the cycle!)."
+      ],
+      "quickRevisionNotes": "PLC Scan: Input $\\rightarrow$ Program $\\rightarrow$ Diagnostics $\\rightarrow$ Output. Opto-isolators protect I/O. Smart Meter: bidirectional AMI, ToD, net metering.",
+      "formulas": [
+        {
+          "title": "Digital Smart Meter Energy Accumulation",
+          "formulaLatex": "E = \\sum_{k=1}^{N} v[k]\\, i[k]\\, \\Delta t, \\qquad T_{\\text{scan}} = T_{\\text{in}} + T_{\\text{prog}} + T_{\\text{diag}} + T_{\\text{out}}",
+          "symbols": [
+            { "symbol": "\\Delta t", "meaning": "Sampling interval ($1/f_s$)", "unit": "s" },
+            { "symbol": "T_{\\text{scan}}", "meaning": "PLC total scan cycle time", "unit": "ms" }
+          ],
+          "unitsNote": "Input pulse width must exceed $T_{\\text{scan}}$ so it is never missed between scans.",
+          "shortcutTip": "Ladder `TON` = On-Delay Timer; `TOF` = Off-Delay Timer; `RTO` = Retentive Timer.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a Programmable Logic Controller (PLC), what is the correct sequence of operations in one standard scan cycle?",
+          "optionA": "Execute program → Read inputs → Update outputs",
+          "optionB": "Read inputs → Execute program → Update outputs",
+          "optionC": "Update outputs → Read inputs → Execute program",
+          "optionD": "Read inputs → Update outputs → Execute program",
+          "correctOption": "B",
+          "explanation": "A PLC first scans all physical inputs into the input image table, executes the user ladder program top-to-bottom, and then updates physical outputs from the output image table.",
+          "difficulty": "easy"
+        }
+      ]
+    }
+  }
+}

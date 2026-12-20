@@ -1,0 +1,776 @@
+{
+  "unitNumber": 6,
+  "topics": {
+    "u6-sld-and-per-unit-quantities": {
+      "conceptOverview": "A **Single Line Diagram (SLD)** represents a balanced 3-phase power network with standardized symbols for generators, transformers, busbars, breakers, and transmission lines. **Per-Unit (p.u.) normalization** removes voltage-level discontinuities across transformers by expressing every quantity relative to a chosen base.",
+      "fundamentalsToAe": "1. **Per-Unit Definition:** $\\text{Quantity}_{\\text{pu}} = \\frac{\\text{Actual Quantity}}{\\text{Base Quantity}}$. Base impedance $Z_{\\text{base}} = \\frac{(\\text{kV}_{\\text{base}})^2}{\\text{MVA}_{\\text{base}}}$ (exact same formula for $1\\phi$ and $3\\phi$ when using line-to-line $\\text{kV}_L$ and 3-phase $\\text{MVA}_{3\\phi}$!).\n2. **Change of Base Formula:** $Z_{\\text{pu,new}} = Z_{\\text{pu,old}} \\left(\\frac{\\text{kV}_{\\text{old}}}{\\text{kV}_{\\text{new}}}\\right)^2 \\left(\\frac{\\text{MVA}_{\\text{new}}}{\\text{MVA}_{\\text{old}}}\\right)$.\n3. **Transformer p.u. Advantage:** The p.u. impedance of a transformer is **identical** whether referred to the HV or LV side!\n4. **Reactance vs Impedance Diagram:** Reactance diagram omits static loads, line resistance, shunt charging capacitance, and transformer magnetizing branch (used for fault analysis).",
+      "tamilExplanation": "**Single Line Diagram (SLD):** மூன்று-கட்ட மின் அமைப்பை ஒற்றைக் கோட்டின் மூலம் எளிமையாகக் காட்டும் வரைபடம். **Per-Unit (p.u.) முறை:** மின்மாற்றிகளின் (Transformer) இரு பக்கங்களிலும் வெவ்வேறு மின்னழுத்தங்கள் இருந்தாலும், $Z_{\\text{pu}}$ மதிப்பு இரு பக்கத்திற்கும் சமமாக இருக்கும் ($Z_{\\text{base}} = \\frac{\\text{kV}^2}{\\text{MVA}}$).",
+      "workingPrinciples": "Select a common $\\text{MVA}_{\\text{base}}$ across the entire grid; voltage base transforms across each transformer according to its nominal turns ratio.",
+      "applications": "Fault MVA calculations, Y-bus/Z-bus load flow studies, and generator-transformer protection coordination.",
+      "diagrams": [
+        {
+          "title": "Per-Unit Base Transformation Across Transformers",
+          "blocks": [
+            { "label": "Choose Common MVA_base", "detail": "Constant across whole system" },
+            { "label": "Zone kV_base", "detail": "Scales by Transformer Ratio (N₂/N₁)" },
+            { "label": "Z_base = kV² / MVA", "detail": "Convert all X, Z to common base" }
+          ],
+          "caption": "Per-unit impedance eliminates √3 factors and turns-ratio conversions."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Impedance Diagram vs Reactance Diagram",
+          "headers": ["Component", "Impedance Diagram", "Reactance Diagram (Faults)"],
+          "rows": [
+            ["Line Resistance & Shunt $C$", "Included", "Omitted ($R \\ll X$)"],
+            ["Transformer Magnetizing Branch", "Included", "Omitted"],
+            ["Static Loads", "Included", "Omitted (only rotating machines kept)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $20\\text{ MVA}$, $11\\text{ kV}$ generator has $X_d'' = 0.15\\text{ pu}$. Find its p.u. reactance on a $100\\text{ MVA}$, $11\\text{ kV}$ base.",
+          "solution": "$X_{\\text{pu,new}} = 0.15 \\times \\left(\\frac{11}{11}\\right)^2 \\times \\left(\\frac{100}{20}\\right) = 0.15 \\times 5 = 0.75\\text{ pu}$.",
+          "answer": "$0.75\\text{ pu}$"
+        }
+      ],
+      "examPoints": [
+        "Per-unit impedance is directly proportional to $\\text{MVA}_{\\text{base}}$ and inversely proportional to $\\text{kV}_{\\text{base}}^2$.",
+        "Wait for the trap: $Z_{\\text{pu}}$ is dimensionless, and $I_{\\text{base}} = \\frac{\\text{MVA}_b \\times 10^3}{\\sqrt{3}\\,\\text{kV}_b}$."
+      ],
+      "commonMistakes": [
+        "Inverting the $\\text{kV}$ ratio in Change of Base ($\\text{kV}_{\\text{old}}/\\text{kV}_{\\text{new}}$ is squared in numerator, NOT $\\text{kV}_{\\text{new}}/\\text{kV}_{\\text{old}}$!)."
+      ],
+      "quickRevisionNotes": "$Z_{\\text{base}} = \\frac{\\text{kV}_b^2}{\\text{MVA}_b}$, $Z_{\\text{pu,new}} = Z_{\\text{pu,old}} (\\frac{\\text{kV}_{\\text{old}}}{\\text{kV}_{\\text{new}}})^2 (\\frac{\\text{MVA}_{\\text{new}}}{\\text{MVA}_{\\text{old}}})$.",
+      "formulas": [
+        {
+          "title": "Per-Unit Base & Base Change",
+          "formulaLatex": "Z_{\\text{base}} = \\frac{\\text{kV}_b^2}{\\text{MVA}_b}, \\qquad Z_{\\text{pu,new}} = Z_{\\text{pu,old}}\\left(\\frac{\\text{kV}_{\\text{old}}}{\\text{kV}_{\\text{new}}}\\right)^2\\left(\\frac{\\text{MVA}_{\\text{new}}}{\\text{MVA}_{\\text{old}}}\\right)",
+          "symbols": [
+            { "symbol": "\\text{kV}_b", "meaning": "Line-to-line base voltage", "unit": "kV" },
+            { "symbol": "\\text{MVA}_b", "meaning": "3-phase base apparent power", "unit": "MVA" }
+          ],
+          "unitsNote": "Note $\\text{kV}^2/\\text{MVA} = \\Omega$ directly (no $10^3$ factor needed!).",
+          "shortcutTip": "Per-unit reactance of a transformer is identical on HV and LV sides.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A $50\\text{ MVA}$, $13.2\\text{ kV}$ alternator has $0.2\\text{ pu}$ reactance. On a base of $100\\text{ MVA}$, $13.2\\text{ kV}$, the new per-unit reactance is",
+          "optionA": "$0.1\\text{ pu}$",
+          "optionB": "$0.4\\text{ pu}$",
+          "optionC": "$0.2\\text{ pu}$",
+          "optionD": "$0.8\\text{ pu}$",
+          "correctOption": "B",
+          "explanation": "$X_{\\text{pu,new}} = 0.2 \\times (13.2/13.2)^2 \\times (100/50) = 0.4\\text{ pu}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u6-power-generation-stations-economic-factors": {
+      "conceptOverview": "Electrical bulk power comes from **Hydro**, **Thermal (Coal/Gas)**, and **Nuclear** stations, supported by **Pumped Storage** (peaking) and **Cogeneration** (combined heat & power). Station economics rely on **Load Factor, Diversity Factor, Demand Factor**, and **Economic Load Dispatch**.",
+      "fundamentalsToAe": "1. **Power Plants:**\n   - **Hydro:** $P = 9.81\\, Q\\, H\\, \\eta$ [kW] ($Q$ in $\\text{m}^3/\\text{s}$, $H$ head in m); Pelton (high head), Francis (medium head), Kaplan (low head). **Surge tank** relieves penstock water hammer! Lowest running cost.\n   - **Thermal (Rankine Cycle):** Boiler $\\to$ Superheater $\\to$ **Economizer** (heats feedwater using flue gas!) $\\to$ **Air preheater** $\\to$ Turbine $\\to$ Condenser. Overall efficiency $\\approx 30\\%\\text{--}40\\%$ (condenser loses most latent heat!).\n   - **Nuclear (Fission):** Fuel ($U^{235}, Pu^{239}$), **Moderator** (Graphite, Heavy Water $D_2O$, Light Water — slows fast neutrons), **Control Rods** (**Cadmium/Boron** — absorbs neutrons), **Coolant** (Water, Liquid Sodium, $CO_2$).\n   - **Pumped Storage & Cogeneration:** Pumped storage pumps water uphill during off-peak and generates during peak (net energy consumer, $\\eta_{\\text{cycle}} \\approx 70\\%$, improves load factor!). Cogeneration (CHP) simultaneously yields electricity + process steam ($\\eta_{\\text{overall}} \\approx 75\\%\\text{--}85\\%$).",
+      "tamilExplanation": "**Hydro மின்நிலையம்:** **Surge Tank** Penstock குழாயில் ஏற்படும் Water Hammer அழுத்தத்தைக் குறைக்கும். **Thermal மின்நிலையம்:** **Economizer** புகை வாயு வெப்பத்தால் நீரைச் சூடாக்கி செயல்திறனை உயர்த்தும். **Nuclear Reactor:** **Moderator** (D₂O/Graphite) நியூட்ரான்களை மெதுவாக்கும்; **Cadmium/Boron Control Rods** அதிக நியூட்ரான்களை உறிஞ்சி அணுப்பிளவைக் கட்டுப்படுத்தும். **Diversity Factor** எப்போதும் $1$-ஐ விட அதிகம் ($>1$); **Load Factor** எப்போதும் $\\le 1$.",
+      "workingPrinciples": "**Economic Load Dispatch (Equal Incremental Cost Criterion):** Neglecting losses, total generation cost is minimized when $\\frac{dC_1}{dP_1} = \\frac{dC_2}{dP_2} = \\lambda$. With transmission losses, $\\text{PF}_i \\frac{dC_i}{dP_i} = \\lambda$, where Penalty Factor $L_i = \\frac{1}{1 - \\partial P_L/\\partial P_i}$.",
+      "applications": "TNEB thermal/hydro/nuclear merit-order dispatch, peak-load management with Kadamparai pumped-storage, and industrial cogeneration.",
+      "diagrams": [
+        {
+          "title": "Load Curve Factors & Economic Dispatch",
+          "blocks": [
+            { "label": "Demand Factor", "detail": "Max Demand / Connected Load (≤ 1)" },
+            { "label": "Diversity Factor", "detail": "Σ(Ind Max Demands) / Group MD (> 1!)" },
+            { "label": "Load Factor", "detail": "Avg Load / Max Demand (≤ 1)" },
+            { "label": "Equal λ Dispatch", "detail": "dC₁/dP₁ = dC₂/dP₂ = λ" }
+          ],
+          "caption": "Higher Load Factor & higher Diversity Factor lower per-unit cost of generation!"
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Base Load vs Peak Load Power Plants",
+          "headers": ["Plant Type", "Capital Cost", "Running (Fuel) Cost", "Typical Grid Role"],
+          "rows": [
+            ["Nuclear & Run-of-River Hydro", "High", "Lowest", "**Base load** (continuous 24/7)"],
+            ["Coal Thermal", "Moderate", "Moderate", "**Base / Intermediate load**"],
+            ["Gas Turbine / Diesel / Pumped Storage", "Low–Moderate", "Highest / Off-peak pump", "**Peak load** (fast startup)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A power station has maximum demand $100\\text{ MW}$ and annual load factor $60\\%$. Calculate annual energy generated in MWh.",
+          "solution": "Average Load $= 0.60 \\times 100 = 60\\text{ MW}$. Annual energy $= 60\\text{ MW} \\times 8760\\text{ h} = 525,600\\text{ MWh}$ ($525.6\\text{ MU}$).",
+          "answer": "$525,600\\text{ MWh}$"
+        }
+      ],
+      "examPoints": [
+        "**Diversity Factor** is ALWAYS **$> 1$** (higher diversity reduces required plant capacity and cost!).",
+        "**Plant Capacity Factor** $= \\frac{\\text{Average Load}}{\\text{Plant Capacity}}$; **Plant Use Factor** $= \\frac{\\text{Energy Generated}}{\\text{Plant Capacity} \\times \\text{Hours actually operated}}$.",
+        "**Spinning Reserve** = generating capacity connected to bus and ready to take load immediately."
+      ],
+      "commonMistakes": [
+        "Confusing **Diversity Factor** ($> 1$) with **Coincidence Factor** ($= 1/\\text{DF} < 1$)."
+      ],
+      "quickRevisionNotes": "DF $>1$, LF $\\le 1$. Thermal: Economizer heats feedwater. Nuclear: Moderator slows neutrons; Cd/Boron absorbs. Equal $\\lambda$: $dC_i/dP_i = \\lambda$.",
+      "formulas": [
+        {
+          "title": "Power Plant Economic & Hydro Power Formulas",
+          "formulaLatex": "\\text{LF} = \\frac{\\text{Avg Load}}{\\text{Max Demand}}, \\quad \\text{DF} = \\frac{\\sum \\text{Ind. MD}}{\\text{Station MD}} > 1, \\quad P_{\\text{hydro}} = 9.81\\, Q\\, H\\, \\eta\\;(\\text{kW})",
+          "symbols": [
+            { "symbol": "Q", "meaning": "Water discharge", "unit": "m³/s" },
+            { "symbol": "H", "meaning": "Effective head", "unit": "m" }
+          ],
+          "unitsNote": "1 year = $8760\\text{ hours}$.",
+          "shortcutTip": "Reserve Capacity $= \\text{Plant Capacity} - \\text{Max Demand}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a nuclear power plant, the primary function of a moderator (such as heavy water or graphite) is to",
+          "optionA": "Absorb excess neutrons to shut down the reactor",
+          "optionB": "Slow down fast-moving neutrons to thermal energies",
+          "optionC": "Transfer heat from reactor core to steam generator",
+          "optionD": "Shield operating personnel from gamma radiation",
+          "correctOption": "B",
+          "explanation": "A moderator slows fast fission neutrons down to thermal speeds so they can efficiently sustain fission in $U^{235}$. (Control rods absorb neutrons; coolant transfers heat.)",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u6-transmission-lines-cables-hvdc": {
+      "conceptOverview": "Overhead transmission lines are modeled by distributed $R, L, C, G$ into **Short ($<80\\text{ km}$)**, **Medium ($80\\text{--}240\\text{ km}$, Nominal T/$\\pi$)**, and **Long ($>240\\text{ km}$)** models. **Underground Cables** require insulation grading, and **HVDC** excels for bulk long-distance and asynchronous grid ties.",
+      "fundamentalsToAe": "1. **Line Parameters & Phenomena:**\n   - **GMR ($r' = 0.7788 r$)** eliminates internal flux term: $L = 2\\times 10^{-7} \\ln\\left(\\frac{D_{eq}}{r'}\\right)\\text{ H/m}$, $C = \\frac{2\\pi\\varepsilon_0}{\\ln(D_{eq}/r)}\\text{ F/m}$ ($D_{eq} = (D_{12}D_{23}D_{31})^{1/3}$).\n   - **Skin Effect:** AC current crowds toward conductor surface ($R_{ac} > R_{dc}$); increases with $f, \\sigma, \\mu_r$, and conductor cross-section.\n   - **Ferranti Effect:** At light/no-load on medium/long lines, receiving-end voltage $V_R > V_S$ due to line charging current flowing through inductive reactance ($V_S - V_R \\approx -\\frac{\\omega^2 L C l^2}{2} V_R$).\n   - **Corona:** Ionization of air when surface gradient exceeds $30\\text{ kV/cm}$ peak ($21.2\\text{ kV/cm}$ rms); causes power loss $P_c \\propto (f+25)(V - V_d)^2$, ozone, and radio interference. Reduced by **bundled conductors**!\n2. **ABCD Models & SIL:**\n   - **Short Line:** $A=D=1$, $B=Z$, $C=0$. **Medium $\\pi$:** $A=D=1+\\frac{YZ}{2}$, $B=Z$, $C=Y(1+\\frac{YZ}{4})$.\n   - **Lossless Surge Impedance & SIL:** $Z_c = \\sqrt{L/C}$ ($\\approx 400\\ \\Omega$ overhead, $\\approx 40\\ \\Omega$ UG cable!); $\\text{SIL} = \\frac{V_L^2}{Z_c}$ [MW] (flat voltage profile!).\n3. **Underground Cables:** Insulation resistance $R_{\\text{ins}} = \\frac{\\rho}{2\\pi l}\\ln(R/r)$ (inversely proportional to length $l$!); **Capacitance & Intersheath Grading** equalize dielectric stress.\n4. **HVDC Transmission:** Economical beyond **break-even distance** ($\\approx 600\\text{--}800\\text{ km}$ overhead, $50\\text{ km}$ submarine); **no skin effect, no charging current, no stability distance limit, asynchronous link**, bipolar $\\pm V$ uses 2 conductors (vs 3 AC).",
+      "tamilExplanation": "**Ferranti Effect:** சுமை இல்லாத (No-load) நீண்ட மின் கம்பிகளில், Charging current காரணமாக Receiving End மின்னழுத்தம் ($V_R$) Sending End ($V_S$)-ஐ விட அதிகமாக இருக்கும்; இதைக் குறைக்க Shunt Reactor இணைக்கப்படும். **Surge Impedance Loading (SIL) = $V_L^2 / Z_c$** நிலையில் மின்னழுத்த சுயவிவரம் சமமாக இருக்கும். **HVDC** அமைப்பில் Skin effect மற்றும் Charging current இழப்புகள் இல்லை.",
+      "workingPrinciples": "In a lossless line, when load equals SIL, reactive power generated by shunt capacitance ($V^2\\omega C$) exactly balances reactive power absorbed by series inductance ($I^2\\omega L$).",
+      "applications": "400/765 kV EHV AC transmission, $\\pm 800\\text{ kV}$ HVDC corridors (e.g., Raigarh–Pugalur!), and urban 11/33 kV XLPE underground cables.",
+      "diagrams": [
+        {
+          "title": "Transmission Line Models & Surge Impedance Loading",
+          "blocks": [
+            { "label": "Short (<80 km)", "detail": "C neglected; A=D=1, B=Z, C=0" },
+            { "label": "Medium (80–240 km)", "detail": "Nominal T / π; A=D=1+YZ/2" },
+            { "label": "Long (>240 km)", "detail": "Distributed; Zc = √(L/C), SIL = V²/Zc" },
+            { "label": "HVDC Link", "detail": "2 conductors, no charging I, async tie" }
+          ],
+          "caption": "Below SIL → VR > VS (Ferranti); Above SIL → VR < VS (inductive drop)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "HVAC vs HVDC Transmission",
+          "headers": ["Feature", "HVAC (3-Phase)", "HVDC (Bipolar)"],
+          "rows": [
+            ["Conductors Needed", "3 (or 6 double circuit)", "2 ($+V_d, -V_d$)"],
+            ["Skin & Charging Current", "Present (limits UG cable length)", "**Absent** (only steady DC resistance)"],
+            ["Asynchronous Grids", "Not possible directly", "**Connects 50 Hz & 60 Hz / out-of-step grids**"],
+            ["Terminal Cost", "Lower (transformers only)", "Higher (converter/inverter stations)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $400\\text{ kV}$ lossless overhead line has surge impedance $Z_c = 400\\ \\Omega$. Find its Surge Impedance Loading (SIL).",
+          "solution": "$\\text{SIL} = \\frac{V_L^2}{Z_c} = \\frac{400^2}{400} = 400\\text{ MW}$.",
+          "answer": "$400\\text{ MW}$"
+        }
+      ],
+      "examPoints": [
+        "Bundled conductors reduce line inductance $L$, increase capacitance $C$, **increase SIL**, and raise corona inception voltage!",
+        "Insulation resistance of an underground cable is **inversely proportional** to its length ($R_{\\text{ins}} \\propto 1/l$).",
+        "If horizontal conductors $(d, d, 2d)$ are rearranged to equilateral triangle $(d, d, d)$, $D_{eq}$ decreases $\\Rightarrow$ **$L$ decreases and $C$ increases** (see 2025 Q39!)."
+      ],
+      "commonMistakes": [
+        "Thinking $R_{\\text{ins}}$ of a cable increases with length (leakage areas are in parallel, so $R_{\\text{ins}}$ **decreases** as $1/l$ while capacitance increases as $l$!)."
+      ],
+      "quickRevisionNotes": "$GMR = 0.7788r$. $Z_c = \\sqrt{L/C} \\approx 400\\ \\Omega$. $\\text{SIL} = V_L^2/Z_c$. Ferranti ($V_R > V_S$) cured by shunt reactors. Cable $R_{\\text{ins}} \\propto 1/l$.",
+      "formulas": [
+        {
+          "title": "GMR, Surge Impedance & SIL",
+          "formulaLatex": "r' = 0.7788\\, r, \\qquad Z_c = \\sqrt{\\frac{L}{C}}, \\qquad \\text{SIL} = \\frac{V_L^2}{Z_c}",
+          "symbols": [
+            { "symbol": "Z_c", "meaning": "Surge (characteristic) impedance", "unit": "Ω" },
+            { "symbol": "V_L", "meaning": "Line-to-line voltage", "unit": "kV" }
+          ],
+          "unitsNote": "$\\text{kV}^2 / \\Omega = \\text{MW}$ directly!",
+          "shortcutTip": "Optimal cable core radius for minimum max stress is $r = R/e$ ($R/r = 2.718$).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "The Ferranti effect on a long overhead transmission line under no-load conditions is primarily caused by",
+          "optionA": "Corona loss",
+          "optionB": "Line charging capacitance current flowing through line inductance",
+          "optionC": "Skin effect in conductors",
+          "optionD": "High earth resistance",
+          "correctOption": "B",
+          "explanation": "At no-load, leading capacitive charging current flowing through the series inductive reactance causes receiving-end voltage $V_R$ to exceed sending-end voltage $V_S$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u6-mechanical-design-sag-insulators": {
+      "conceptOverview": "Mechanical design ensures overhead conductors stay safely above ground (**Sag & Tension**) under wind/ice loading while **Suspension Insulators** maintain adequate flashover clearance and uniform voltage distribution (**String Efficiency**).",
+      "fundamentalsToAe": "1. **Sag & Tension (Parabolic Approximation):**\n   - **Level Supports:** $S = \\frac{w l^2}{8 T}$, where $w$ = total weight/unit length (N/m or kg/m), $l$ = span (m), $T$ = horizontal tension.\n   - **Wind & Ice Loading:** $w_t = \\sqrt{(w + w_{\\text{ice}})^2 + w_{\\text{wind}}^2}$ (slant sag, vertical component $= S \\cos\\theta$).\n   - **Unequal Supports (level difference $h$):** Distance from lower support to lowest point $x_1 = \\frac{l}{2} - \\frac{T h}{w l}$; sag from lower support $S_1 = \\frac{w x_1^2}{2 T}$.\n2. **Insulators & String Efficiency:**\n   - **Pin-type** ($\\le 33\\text{ kV}$), **Suspension / Strain** ($> 33\\text{ kV}$, $11\\text{ kV}$ per disc!).\n   - Because of **shunt capacitance $C_1$** between each metal cap/link and grounded tower ($K = C_1/C$ where $C$ is mutual disc capacitance), voltage distribution is **non-uniform**: **disc nearest the line conductor bears maximum voltage stress**!\n   - **String Efficiency:** $\\eta = \\frac{\\text{Total string voltage } V}{n \\times V_n} \\times 100\\%$ ($V_n$ = voltage across bottom/line-end unit).\n   - **Methods to Improve String Efficiency:** (i) **Longest cross-arms** (reduces $K = C_1/C$), (ii) **Grading of units** (different capacitances), (iii) **Static Shielding / Guard Ring** (cancels $C_1$ charging current via capacitance to line!).",
+      "tamilExplanation": "**Sag (தொய்வு):** இரு சம உயரக் கோபுரங்களுக்கு இடையே $S = \\frac{w l^2}{8 T}$. கோடையில் வெப்பம் அதிகரிப்பதால் Sag அதிகரிக்கும் (Tension குறையும்). **Suspension Insulator:** Tower-க்கும் Disc-க்கும் இடையேயான Shunt capacitance காரணமாக **மின்கம்பிக்கு (Line conductor) மிக அருகில் உள்ள கீழ் Disc-இல் அதிகபட்ச மின்னழுத்த அழுத்தம்** ஏற்படும். **Guard Ring** பயன்படுத்துவதால் String Efficiency அதிகரிக்கும்.",
+      "workingPrinciples": "For a 3-disc string with $K = C_1/C$: $V_2 = V_1(1 + K)$ and $V_3 = V_1(1 + 3K + K^2)$, where $V_1$ is top (cross-arm) disc and $V_3$ is bottom (conductor) disc.",
+      "applications": "110 kV / 230 kV / 400 kV tower sag-tension stringing charts and suspension/tension insulator string design.",
+      "diagrams": [
+        {
+          "title": "Sag Geometry & Suspension String Voltage Distribution",
+          "blocks": [
+            { "label": "Sag (Level Span)", "detail": "S = w l² / (8 T)" },
+            { "label": "Disc Stress Order", "detail": "V_line > ... > V_top (Worst at bottom!)" },
+            { "label": "String Efficiency", "detail": "η = V_total / (n × V_line-disc)" },
+            { "label": "Improve η", "detail": "Guard Ring | Longer Cross-arm | Grading" }
+          ],
+          "caption": "With a Guard Ring tuned to ideal capacitance, η approaches 100%."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Insulator Types by Voltage & Role",
+          "headers": ["Insulator Type", "Typical Voltage", "Application"],
+          "rows": [
+            ["Pin Type", "Up to $33\\text{ kV}$", "Straight-run distribution poles"],
+            ["Suspension Type", "$> 33\\text{ kV}$ ($\\sim 11\\text{ kV/disc}$)", "EHV transmission towers"],
+            ["Strain Type", "Dead-ends / Sharp turns / River crossings", "Takes full horizontal line tension"],
+            ["Shackle Type", "LV ($< 11\\text{ kV}$)", "Low-voltage distribution dead-ends/angles"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A 3-unit suspension string has $K = C_1/C = 0.2$ and line-to-earth voltage $33\\text{ kV}$ ($\\text{phase} = 19.05\\text{ kV}$). Find string efficiency.",
+          "solution": "$V_1$ (top), $V_2 = (1 + 0.2)V_1 = 1.2 V_1$, $V_3 = (1 + 3(0.2) + 0.04)V_1 = 1.64 V_1$. Total $V = (1 + 1.2 + 1.64)V_1 = 3.84 V_1$. $\\eta = \\frac{3.84 V_1}{3 \\times 1.64 V_1} \\times 100\\% = 78.05\\%$.",
+          "answer": "$78.05\\%$"
+        }
+      ],
+      "examPoints": [
+        "Notice: on DC supply, shunt capacitances play **no role** after steady state $\\Rightarrow$ string efficiency under DC is **$100\\%$**!",
+        "The unit **nearest to the power conductor** always carries the **maximum voltage** and fails first.",
+        "If span $l$ doubles at constant tension $T$ and weight $w$, sag quadruples ($S \\propto l^2$)."
+      ],
+      "commonMistakes": [
+        "Dividing by top disc voltage $V_1$ instead of **bottom (conductor-end) disc voltage $V_n$** in the string efficiency formula!"
+      ],
+      "quickRevisionNotes": "$S = \\frac{wl^2}{8T}$. Bottom disc (nearest conductor) has max voltage. $\\eta = \\frac{V}{n V_n}$. Guard ring boosts $\\eta$. DC string efficiency = $100\\%$.",
+      "formulas": [
+        {
+          "title": "Transmission Line Sag & String Efficiency",
+          "formulaLatex": "S = \\frac{w l^2}{8 T}, \\qquad \\eta = \\frac{V}{n\\, V_n} \\times 100\\%, \\qquad V_2 = (1+K)V_1, \\; V_3 = (1+3K+K^2)V_1",
+          "symbols": [
+            { "symbol": "w", "meaning": "Resultant weight per unit length", "unit": "N/m or kg/m" },
+            { "symbol": "K", "meaning": "Pin-to-earth / mutual capacitance $C_1/C$", "unit": "unitless" }
+          ],
+          "unitsNote": "Ensure $w$ and $T$ are in consistent force units (both N or both kgf).",
+          "shortcutTip": "If $K = 0$ (no earth capacitance), $\\eta = 100\\%$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a string of suspension insulators supporting an AC overhead transmission conductor, the maximum voltage stress appears across the unit",
+          "optionA": "Nearest to the cross-arm (tower)",
+          "optionB": "In the middle of the string",
+          "optionC": "Nearest to the line conductor",
+          "optionD": "All units share equal voltage",
+          "correctOption": "C",
+          "explanation": "Shunt charging currents to earth accumulate toward the conductor end, so the bottom disc nearest the line conductor carries maximum current and maximum voltage.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u6-zbus-ybus-load-flow-compensation": {
+      "conceptOverview": "**$Y_{\\text{bus}}$ and $Z_{\\text{bus}}$** represent network topology algebraically for **Load Flow Studies** (solving nonlinear power-mismatch equations via **Gauss-Seidel, Newton-Raphson, or Fast Decoupled** methods). **Shunt and Series Compensation** control voltage profile and power transfer capability.",
+      "fundamentalsToAe": "1. **$Y_{\\text{bus}}$ vs $Z_{\\text{bus}}$:** $Y_{\\text{bus}}$ is **sparse** (easy to form by inspection: $Y_{ii} = \\sum y_{ik}$, $Y_{ij} = -y_{ij}$), ideal for **Load Flow**; $Z_{\\text{bus}} = Y_{\\text{bus}}^{-1}$ is **full** (dense), ideal for **Short-Circuit Fault Studies** ($I_f = V_f/Z_{kk}$).\n2. **Bus Classification (3 Types, 4 Vars: $P, Q, |V|, \\delta$):**\n   - **Slack (Swing) Bus:** $|V|, \\delta$ specified ($1.0\\angle 0^\\circ$); supplies losses ($P, Q$ unknown). Only 1 slack bus.\n   - **PV (Generator / Voltage-Controlled) Bus:** $P, |V|$ specified ($Q, \\delta$ unknown). Switches to PQ if $Q$ hits generator limits!\n   - **PQ (Load) Bus:** $P, Q$ specified ($|V|, \\delta$ unknown). Majority of buses (~80%).\n3. **Load Flow Methods:**\n   - **Gauss-Seidel (GS):** Linear convergence, $O(N)$ per iter, memory-light, slow for large grids (needs acceleration factor $\\alpha \\approx 1.4\\text{--}1.6$).\n   - **Newton-Raphson (NR):** **Quadratic convergence**, independent of system size ($3\\text{--}5$ iters!), Jacobian size $(2N - 2 - M)\\times(2N - 2 - M)$ (where $M$ = PV buses).\n   - **Fast Decoupled (FDLF):** Exploits $P\\text{-}\\delta$ and $Q\\text{-}|V|$ decoupling ($X/R \\gg 1$); fastest per iteration.\n4. **Compensation:** **Shunt Capacitor** boosts voltage & PF (supplies VARs); **Shunt Reactor** absorbs VARs to cure no-load **Ferranti voltage rise**; **Series Capacitor** cancels line $X_L$, increasing **$P_{\\max}$ and transient stability**.",
+      "tamilExplanation": "**$Y_{\\text{bus}}$** ஒரு Sparse (அதிக சுழிகள் கொண்ட) அணி — Load Flow-க்கு உதவும்; **$Z_{\\text{bus}}$** ஒரு Full அணி — Fault கணக்கீடுகளுக்கு உதவும். **Slack Bus:** $|V|, \\delta$ கொடுக்கப்பட்டிருக்கும்; **PV Bus:** $P, |V|$ கொடுக்கப்படும்; **PQ Bus:** $P, Q$ கொடுக்கப்படும். **Newton-Raphson** முறை மிக விரைவான **Quadratic Convergence** கொண்டது.",
+      "workingPrinciples": "In EHV lines where $X \\gg R$, active power flow $P \\approx \\frac{V_1 V_2}{X}\\sin\\delta$ couples strongly to **phase angle $\\delta$**, while reactive power flow $Q$ couples strongly to **voltage magnitude $|V|$**.",
+      "applications": "Grid planning, contingency security assessment, STATCOM/SVC/TCSC sizing, and voltage collapse prevention.",
+      "diagrams": [
+        {
+          "title": "Bus Types & Compensation Roles",
+          "blocks": [
+            { "label": "Slack Bus (1)", "detail": "Known: |V|, δ | Find: P, Q (losses)" },
+            { "label": "PV Bus (Gen)", "detail": "Known: P, |V| | Find: Q, δ" },
+            { "label": "PQ Bus (Load)", "detail": "Known: P, Q | Find: |V|, δ" },
+            { "label": "Series vs Shunt", "detail": "Series Cap ↑Pmax | Shunt Cap/Reactor ±V" }
+          ],
+          "caption": "NR Jacobian size = (2N − 2 − M) × (2N − 2 − M) for N total buses and M PV buses."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Gauss-Seidel vs Newton-Raphson vs Fast Decoupled Load Flow",
+          "headers": ["Method", "Convergence Rate", "Iterations vs Grid Size", "Best Use"],
+          "rows": [
+            ["Gauss-Seidel", "Linear (slow)", "Increases linearly with $N$", "Small systems, simple coding"],
+            ["Newton-Raphson", "**Quadratic** (fast)", "Nearly constant ($3\\text{--}5$ iters)", "Large/ill-conditioned systems"],
+            ["Fast Decoupled", "Linear/Geometric", "More iters than NR, but **much faster per iter**", "Real-time contingency / high $X/R$ grids"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $10$-bus power system has $1$ slack bus, $3$ PV buses, and $6$ PQ buses. What is the dimension of the Newton-Raphson Jacobian matrix?",
+          "solution": "$P$-equations $= N - 1 = 9$. $Q$-equations $= N - 1 - M = 10 - 1 - 3 = 6$ (PQ buses only). Total Jacobian order $= 9 + 6 = 15 \\times 15$.",
+          "answer": "$15 \\times 15$"
+        }
+      ],
+      "examPoints": [
+        "Slack bus absorbs real & reactive power **losses** because total $P_{\\text{loss}}$ is unknown prior to solution.",
+        "If a PV bus exceeds $Q_{\\max}$ or $Q_{\\min}$, it is switched to a **PQ bus** clamped at that $Q$ limit.",
+        "Series capacitor compensation is prone to **Sub-Synchronous Resonance (SSR)** with turbine shafts if over-compensated."
+      ],
+      "commonMistakes": [
+        "Writing Jacobian size as $2N \\times 2N$ (must subtract $2$ for the Slack bus and $M$ for PV buses' known $|V|$!)."
+      ],
+      "quickRevisionNotes": "Ybus = sparse (load flow); Zbus = full (faults). Slack: $|V|,\\delta$; PV: $P,|V|$; PQ: $P,Q$. NR = quadratic convergence, Jacobian $(2N-2-M)$.",
+      "formulas": [
+        {
+          "title": "Jacobian Size & Degree of Series Compensation",
+          "formulaLatex": "\\text{Size}(J) = (2N - 2 - M) \\times (2N - 2 - M), \\qquad k_{\\text{se}} = \\frac{X_C}{X_L}, \\qquad P_{\\max} = \\frac{V_1 V_2}{X_L(1 - k_{\\text{se}})}",
+          "symbols": [
+            { "symbol": "N", "meaning": "Total number of buses", "unit": "count" },
+            { "symbol": "M", "meaning": "Number of PV (generator) buses", "unit": "count" }
+          ],
+          "unitsNote": "Practical series compensation $k_{\\text{se}} \\approx 30\\%\\text{--}70\\%$.",
+          "shortcutTip": "If $k_{\\text{se}} = 50\\%$, net reactance halves and $P_{\\max}$ **doubles**!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a load flow study of a $20$-bus power system containing $1$ slack bus and $4$ PV (generator) buses, the size of the Newton-Raphson Jacobian matrix is",
+          "optionA": "$40 \\times 40$",
+          "optionB": "$38 \\times 38$",
+          "optionC": "$34 \\times 34$",
+          "optionD": "$30 \\times 30$",
+          "correctOption": "C",
+          "explanation": "Order $= 2N - 2 - M = 2(20) - 2 - 4 = 34$, so size is $34 \\times 34$.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u6-symmetrical-unsymmetrical-faults": {
+      "conceptOverview": "**Fault Analysis** determines short-circuit currents for sizing **circuit breakers** and setting **protective relays**. Balanced **3-phase faults** are analyzed per-phase, while unbalanced **L-G, L-L, and L-L-G faults** are solved using Fortescue's **Symmetrical Components ($+, -, 0$ sequences)**.",
+      "fundamentalsToAe": "1. **Symmetrical Faults (3-Phase):** $\\text{SC MVA} = \\frac{\\text{Base MVA}}{X_{\\text{pu,eq}}}$. Current-limiting **reactors** limit fault MVA. Alternator reactance stages: **Subtransient ($X_d''$)** $<$ **Transient ($X_d'$)** $<$ **Synchronous ($X_d$)** (so initial fault current using $X_d''$ is largest!).\n2. **Symmetrical Components:** Operator $a = 1\\angle 120^\\circ$ ($1 + a + a^2 = 0$). Unbalanced phasors decompose into Positive ($I_1$), Negative ($I_2$), and Zero ($I_0 = \\frac{1}{3}(I_a+I_b+I_c)$) sequences.\n   - **Zero Sequence $I_0$** exists **ONLY when ground/neutral return path exists** (Y-grounded lets $I_0$ flow; ungrounded Y or $\\Delta$ blocks $I_0$ in lines while circulating inside $\\Delta$!).\n3. **Unsymmetrical Fault Sequence Networks (at fault point with pre-fault $E = 1.0\\text{ pu}$):**\n   - **L-G Fault:** Sequence networks in **Series** $\\Rightarrow I_{a1}=I_{a2}=I_{a0} = \\frac{E}{Z_1+Z_2+Z_0+3Z_f}$, $I_f = 3 I_{a1}$.\n   - **L-L Fault:** $+,-$ networks in **Parallel** (No $Z_0$!) $\\Rightarrow I_{a1} = -I_{a2} = \\frac{E}{Z_1+Z_2+Z_f}$, $I_f = \\sqrt{3}|I_{a1}|$.\n   - **L-L-G Fault:** $+, -, 0$ networks in **Parallel** $\\Rightarrow Z_{\\text{eq}} = Z_1 + (Z_2 \\parallel (Z_0 + 3Z_f))$.",
+      "tamilExplanation": "**Fault Analysis:** மிக அதிகமாக ஏற்படும் பழுது **L-G (Line-to-Ground)** (~70%); மிகவும் கடுமையான பழுது **3-Phase Fault** (ஆனால் ~5% மட்டுமே). **Symmetrical Components:** L-G fault-இல் $+, -, 0$ வலைப்பின்னல்கள் **தொடர் (Series)** இணைப்பில் இருக்கும்; L-L-இல் **Parallel**-இல் ($Z_0$ இல்லை); L-L-G-இல் மூன்றும் **Parallel**-இல் இருக்கும். $I_0$ பாய **Neutral Grounding** அவசியம்!",
+      "workingPrinciples": "If a solidly grounded generator has $Z_0 < Z_1$, a bolted **L-G fault current can exceed the 3-phase fault current**! Adding a neutral grounding reactor $X_n$ inserts $3 X_n$ into $Z_0$ to limit L-G fault current.",
+      "applications": "Circuit breaker interrupting MVA rating, earth-fault relay pickup settings, and transformer vector-group zero-sequence blocking.",
+      "diagrams": [
+        {
+          "title": "Fault Types & Sequence Network Connections",
+          "blocks": [
+            { "label": "3-Phase (LLL)", "detail": "Z₁ only | If = E/Z₁ (Most severe)" },
+            { "label": "L-G (~70% freq)", "detail": "Z₁, Z₂, Z₀ in Series | If = 3E/(Z₁+Z₂+Z₀)" },
+            { "label": "L-L", "detail": "Z₁, Z₂ in Parallel (No Z₀!)" },
+            { "label": "L-L-G", "detail": "Z₁ + (Z₂ || Z₀)" }
+          ],
+          "caption": "Fault frequency: L-G (70%) > L-L (15%) > L-L-G (10%) > 3-Phase (5%)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Zero-Sequence Flow Through Transformer Connections",
+          "headers": ["Transformer Winding", "Zero-Sequence Path on Line?", "Reason"],
+          "rows": [
+            ["Grounded Y – Grounded Y", "Yes (passes through)", "Both neutrals grounded"],
+            ["Grounded Y – $\\Delta$", "Yes on Y side; blocked on $\\Delta$ line", "$I_0$ circulates inside $\\Delta$ loop!"],
+            ["Ungrounded Y – Y", "No (open circuit)", "No neutral path to ground"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A generator ($E = 1.0\\text{ pu}$) has $X_1 = 0.2\\text{ pu}$, $X_2 = 0.2\\text{ pu}$, $X_0 = 0.05\\text{ pu}$ (solidly grounded). Compare 3-phase and bolted L-G fault currents in p.u.",
+          "solution": "3-phase: $I_{3\\phi} = \\frac{1.0}{0.2} = 5.0\\text{ pu}$. Bolted L-G: $I_{LG} = \\frac{3 \\times 1.0}{0.2 + 0.2 + 0.05} = \\frac{3}{0.45} = 6.67\\text{ pu}$ (exceeds 3-phase fault!).",
+          "answer": "$I_{3\\phi} = 5.0\\text{ pu}$, $I_{LG} = 6.67\\text{ pu}$"
+        }
+      ],
+      "examPoints": [
+        "Most common fault on overhead lines: **Single Line-to-Ground (L-G)** (~70%); most severe usually: **3-phase** (unless $Z_0$ is very small on L-G).",
+        "Neutral impedance $Z_n$ appears multiplied by **$3$** ($3Z_n$) in the zero-sequence network!",
+        "For an unloaded/balanced generator, negative-sequence and zero-sequence generated EMFs are **zero**."
+      ],
+      "commonMistakes": [
+        "Forgetting the factor of **$3$** in $I_{LG} = 3 I_{a1}$ or in $3 Z_n$ and $3 Z_f$!"
+      ],
+      "quickRevisionNotes": "L-G: Series ($3Z_f$). L-L: Parallel $+,-$ (no $Z_0$). L-L-G: $Z_1 + (Z_2 \\parallel Z_0)$. $Z_n$ becomes $3Z_n$ in $Z_0$. SC MVA $= \\text{MVA}_b / X_{\\text{pu}}$.",
+      "formulas": [
+        {
+          "title": "Fault Currents & Short-Circuit MVA",
+          "formulaLatex": "I_{LG} = \\frac{3E}{Z_1 + Z_2 + Z_0 + 3Z_f}, \\quad I_{LL} = \\frac{\\sqrt{3}E}{Z_1 + Z_2 + Z_f}, \\quad \\text{MVA}_{SC} = \\frac{\\text{MVA}_b}{X_{\\text{pu,th}}}",
+          "symbols": [
+            { "symbol": "Z_1, Z_2, Z_0", "meaning": "Positive, negative, zero-sequence Thevenin impedances", "unit": "pu" }
+          ],
+          "unitsNote": "Always check if transformer neutral is solidly grounded or isolated.",
+          "shortcutTip": "If $Z_1 = Z_2 = Z_0 = X$ (no $Z_f$), $I_{LG} = I_{3\\phi}$!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a synchronous generator with neutral grounded through a reactance $X_n$, the zero-sequence network includes an equivalent impedance of",
+          "optionA": "$X_0 + X_n$",
+          "optionB": "$X_0 + 3X_n$",
+          "optionC": "$X_0 + X_n/3$",
+          "optionD": "$3X_0 + X_n$",
+          "correctOption": "B",
+          "explanation": "Since total neutral current is $I_n = 3 I_{a0}$, the voltage drop $I_n X_n = 3 I_{a0} X_n$ appears as $3 X_n$ in the per-phase zero-sequence network.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u6-power-system-stability-equal-area": {
+      "conceptOverview": "**Power System Stability** is the ability of interconnected synchronous machines to remain in **synchronism** after small perturbations (**Steady-State Stability**) or severe faults/switching (**Transient Stability**), governed by the nonlinear **Swing Equation** and **Equal Area Criterion**.",
+      "fundamentalsToAe": "1. **Steady-State Stability Limit (SSSL):** $P_{\\max} = \\frac{E V}{X}$, occurs at $\\delta = 90^\\circ$. Improved by parallel lines, **series capacitors**, higher system voltage, and fast AVR!\n2. **Swing Equation:** $M\\frac{d^2\\delta}{dt^2} = P_m - P_e = P_m - P_{\\max}\\sin\\delta$, where angular momentum $M = \\frac{G H}{180 f}$ [MJ·s/elec.deg] or $\\frac{G H}{\\pi f}$ [MJ·s/elec.rad]. ($H$ = inertia constant in MJ/MVA).\n3. **Equal Area Criterion (Single-Machine Infinite Bus):** System remains transiently stable iff **Decelerating Area ($A_2$) $\\ge$ Accelerating Area ($A_1$)**.\n   - **Critical Clearing Angle ($\\delta_{cr}$)** for sudden 3-phase fault cleared by isolating line ($P_{m} = P_{\\max2}\\sin\\delta_{\\max}$, $\\delta_{\\max} = \\pi - \\sin^{-1}(P_m/P_{\\max2})$):\n     $\\cos\\delta_{cr} = \\frac{P_m(\\delta_{\\max} - \\delta_0) + P_{\\max2}\\cos\\delta_{\\max} - P_{\\max1}\\cos\\delta_0}{P_{\\max2} - P_{\\max1}}$ (where $P_{\\max1} = 0$ during bolted 3-phase fault at generator terminals!).\n   - **Critical Clearing Time ($t_{cr}$):** Faster circuit breakers/relays reduce $t_{cr}$ and boost transient stability!",
+      "tamilExplanation": "**நிலையான நிலைப்புத்தன்மை (Steady-State):** சிறிய மாற்றங்களுக்குப் பின் அமைப்பு சமநிலைக்குத் திரும்புவது ($P_{\\max} = EV/X$ at $\\delta=90^\\circ$). **Transient Stability:** பெரிய Fault ஏற்பட்ட பின் மீண்டும் Synchronism-க்குத் திரும்புவது. **Equal Area Criterion:** முடுக்கும் பரப்பு (**$A_1$**) மற்றும் மந்தப்படுத்தும் பரப்பு (**$A_2$**) சமமாக இருக்கும் ($A_1 = A_2$) வரை அமைப்பு நிலையாக இருக்கும். Circuit Breaker வேகமாகச் செயல்பட்டால் Stability அதிகரிக்கும்.",
+      "workingPrinciples": "During a fault, electrical output $P_e$ drops while mechanical turbine input $P_m$ stays briefly constant, accelerating the rotor ($\\delta$ increases, storing kinetic energy $A_1$). After fault clearing, $P_e > P_m$ decelerates the rotor ($A_2$).",
+      "applications": "Breaker clearing-time specs (2–3 cycles for 400 kV!), auto-reclosing, fast valving, and braking resistors.",
+      "diagrams": [
+        {
+          "title": "Equal Area Criterion (Accelerating A₁ vs Decelerating A₂)",
+          "svg": "<svg viewBox='0 0 460 150' xmlns='http://www.w3.org/2000/svg'><line x1='35' y1='125' x2='430' y2='125' stroke='#64748b'/><line x1='35' y1='15' x2='35' y2='125' stroke='#64748b'/><path d='M35 125 Q180 -10 325 125' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><line x1='35' y1='75' x2='380' y2='75' stroke='#142238' stroke-dasharray='4,4'/><path d='M85 75 L155 75 L155 125 L85 125 Z' fill='rgba(185,28,28,0.18)'/><path d='M155 75 L155 32 Q210 18 275 75 Z' fill='rgba(21,128,61,0.2)'/><text x='120' y='105' text-anchor='middle' font-size='11' font-weight='bold' fill='#b91c1c'>A1</text><text x='205' y='58' text-anchor='middle' font-size='11' font-weight='bold' fill='#15803d'>A2</text><text x='85' y='139' text-anchor='middle' font-size='10'>δ0</text><text x='155' y='139' text-anchor='middle' font-size='10'>δcr</text><text x='275' y='139' text-anchor='middle' font-size='10'>δmax</text><text x='390' y='78' font-size='11'>Pm</text></svg>",
+          "caption": "Transient stability holds as long as available decelerating area A2 >= accelerating area A1."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Steady-State vs Dynamic vs Transient Stability",
+          "headers": ["Stability Type", "Disturbance Size", "Primary Improving Measures"],
+          "rows": [
+            ["Steady-State", "Small gradual load shifts", "Lower $X$ (parallel lines, series cap), higher $E, V$"],
+            ["Dynamic", "Small disturbances with AVR/PSS", "Power System Stabilizer (PSS) damping"],
+            ["Transient", "Severe 3$\\phi$ fault / line trip", "**High-speed CBs**, fast excitation, high $H$, single-pole reclosing"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $100\\text{ MVA}$, $50\\text{ Hz}$ generator has inertia constant $H = 5\\text{ MJ/MVA}$. Find its angular momentum $M$ in MJ·s/elec.deg.",
+          "solution": "$M = \\frac{G H}{180 f} = \\frac{100 \\times 5}{180 \\times 50} = \\frac{500}{9000} = 0.0556\\text{ MJ}\\cdot\\text{s/elec.deg}$.",
+          "answer": "$0.0556\\text{ MJ}\\cdot\\text{s/elec.deg}$"
+        }
+      ],
+      "examPoints": [
+        "Critical clearing angle for sudden switching from zero-fault ($P_{\\max1}=0$) to post-fault $P_{\\max2}$: $\\cos\\delta_{cr} = \\frac{P_m(\\delta_{\\max} - \\delta_0)}{P_{\\max2}} + \\cos\\delta_{\\max}$.",
+        "If two machines with inertia $H_1, H_2$ swing coherently, $H_{\\text{eq}} = H_1 + H_2$; if they swing against each other, $H_{\\text{eq}} = \\frac{H_1 H_2}{H_1 + H_2}$ (on common MVA base).",
+        "Increasing excitation or decreasing reactance increases $P_{\\max}$ (2024 Q43!)."
+      ],
+      "commonMistakes": [
+        "Using $180f$ when $\\delta$ is in radians instead of degrees ($\\pi f$ is for radians; $180 f$ is for degrees!)."
+      ],
+      "quickRevisionNotes": "Swing: $M\\ddot{\\delta} = P_m - P_e$. $M = GH/(180f)$ [deg]. Equal Area: $A_1 = A_2$. Best transient fix = fast breaker clearing + auto-reclosure.",
+      "formulas": [
+        {
+          "title": "Swing Equation & Kinetic Energy",
+          "formulaLatex": "\\frac{G H}{180 f}\\frac{d^2\\delta}{dt^2} = P_m - P_{\\max}\\sin\\delta, \\qquad \\text{KE} = G \\cdot H \\;(\\text{MJ})",
+          "symbols": [
+            { "symbol": "G", "meaning": "Machine MVA rating", "unit": "MVA" },
+            { "symbol": "H", "meaning": "Inertia constant", "unit": "MJ/MVA (s)" }
+          ],
+          "unitsNote": "Initial acceleration at $t=0^+$ when fault drops $P_e$ to 0 is $\\alpha = \\frac{P_m}{M}$.",
+          "shortcutTip": "If $P_e=0$ during fault, $t_{cr} = \\sqrt{\\frac{2 M (\\delta_{cr} - \\delta_0)}{P_m}}$!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "The Equal Area Criterion is used in power system analysis to determine",
+          "optionA": "Bus voltage magnitudes in load flow",
+          "optionB": "Subtransient fault currents",
+          "optionC": "Transient stability of a synchronous machine connected to an infinite bus",
+          "optionD": "Economic load dispatch among thermal units",
+          "correctOption": "C",
+          "explanation": "Equal Area Criterion compares accelerating area $A_1$ and decelerating area $A_2$ on the $P$-$\\delta$ curve to assess transient stability without solving the swing equation numerically.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u6-voltage-frequency-control-transients": {
+      "conceptOverview": "Power system stability requires independent control of **Frequency via Active Power ($P\\text{-}f$ / ALFC)** and **Voltage via Reactive Power ($Q\\text{-}V$ / AVR)**, while insulation coordination protects equipment against **Lightning and Switching Transients (Travelling Waves)**.",
+      "fundamentalsToAe": "1. **ALFC ($P\\text{-}f$ Loop):** Speed governor with droop $R = -\\frac{\\Delta f}{\\Delta P}$ (typically $4\\%\\text{--}5\\%$); Area Control Error $\\text{ACE} = \\Delta P_{\\text{tie}} + B\\,\\Delta f$; Integral controller drives steady-state frequency error $\\Delta f_{ss} \\to 0$.\n2. **AVR ($Q\\text{-}V$ Loop):** Much faster than ALFC ($\\sim 0.1\\text{ s}$ vs $\\sim 5\\text{ s}$); regulates exciter field to hold bus voltage constant.\n3. **Travelling Waves & Transients:**\n   - Surge velocity $v = \\frac{1}{\\sqrt{LC}}$ ($\\approx 3\\times 10^8\\text{ m/s}$ overhead, $\\approx 1.5\\times 10^8\\text{ m/s}$ UG cable).\n   - Reflection & Refraction Coefficients at junction from $Z_1$ to $Z_2$: $\\rho_v = \\frac{Z_2 - Z_1}{Z_2 + Z_1}$, $\\tau_v = \\frac{2 Z_2}{Z_2 + Z_1}$ ($1 + \\rho_v = \\tau_v$).\n   - **Open-ended line ($Z_2 = \\infty$):** $\\rho_v = +1$, **Voltage doubles ($2V$), Current = $0$**!\n   - **Short-circuited line ($Z_2 = 0$):** $\\rho_v = -1$, **Voltage = $0$, Current doubles ($2I$)**!\n   - **Surge Arrester (ZnO):** Non-linear resistor clips lightning/switching overvoltages safely to ground.",
+      "tamilExplanation": "**ALFC ($P\\text{-}f$):** மின்அதிர்வெண்ணை ($50\\text{ Hz}$) கட்டுப்படுத்த Governor-ஐ இயக்கும்; **AVR ($Q\\text{-}V$):** மின்னழுத்தத்தைக் கட்டுப்படுத்த Excitation-ஐ இயக்கும். **Travelling Waves:** திறந்த முனை (Open end) மின்கம்பியில் அலை மோதும்போது மின்னழுத்தம் **இரட்டிப்பாகும் ($2V$)**; குறுக்குச் சுற்று முனையில் மின்னோட்டம் **இரட்டிப்பாகும் ($2I$)**.",
+      "workingPrinciples": "At a junction connecting an overhead line ($Z_1 = 400\\ \\Omega$) to an underground cable ($Z_2 = 40\\ \\Omega$), $\\tau_v = \\frac{2(40)}{440} = 0.18$ (attenuates voltage entering cable, though a cable still needs surge arresters against repeated reflections).",
+      "applications": "Grid 50 Hz frequency regulation (ABT/AGC), ZnO lightning arresters, and substation BIL insulation coordination.",
+      "diagrams": [
+        {
+          "title": "Travelling Wave Reflection at Terminations",
+          "blocks": [
+            { "label": "Open End (Z₂ = ∞)", "detail": "V_total = 2V | I_total = 0 (ρv = +1)" },
+            { "label": "Matched End (Z₂ = Z₁)", "detail": "V_total = V | No reflection (ρv = 0)" },
+            { "label": "Shorted End (Z₂ = 0)", "detail": "V_total = 0 | I_total = 2I (ρv = −1)" }
+          ],
+          "caption": "Refracted voltage wave into Z₂ is always (2 Z₂ / (Z₁ + Z₂)) × V_incident."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "ALFC vs AVR Control Loops",
+          "headers": ["Control Loop", "Controlled Variable", "Actuator", "Response Time"],
+          "rows": [
+            ["ALFC (LFC)", "Frequency $f$ & Tie-line $P$", "Turbine Steam/Hydro Valve (Governor)", "Slow ($\\sim$seconds)"],
+            ["AVR", "Terminal Voltage $|V|$ & $Q$", "Generator Exciter Field", "Fast ($\\sim$tens of ms)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $200\\text{ kV}$ surge travels along a $400\\ \\Omega$ overhead line into a $40\\ \\Omega$ underground cable. Find the voltage transmitted into the cable.",
+          "solution": "$V_t = V_i \\frac{2 Z_2}{Z_1 + Z_2} = 200 \\times \\frac{2 \\times 40}{400 + 40} = 200 \\times \\frac{80}{440} = 36.36\\text{ kV}$.",
+          "answer": "$36.36\\text{ kV}$"
+        }
+      ],
+      "examPoints": [
+        "Lightning surges have steep fronts ($1.2/50\\ \\mu\\text{s}$ standard impulse wave) and are independent of system voltage, whereas **switching surges** are proportional to system voltage and dominate insulation design above **$400\\text{ kV}$**!",
+        "At a **bifurcation** (line $Z_1$ splitting into two lines $Z_2, Z_3$ in parallel), replace $Z_2$ with $Z_2 \\parallel Z_3$ in the refraction formula."
+      ],
+      "commonMistakes": [
+        "Using $\\frac{Z_1 - Z_2}{Z_1 + Z_2}$ instead of $\\frac{Z_2 - Z_1}{Z_2 + Z_1}$ for voltage reflection coefficient $\\rho_v$!"
+      ],
+      "quickRevisionNotes": "ALFC = $P\\text{-}f$ (slow); AVR = $Q\\text{-}V$ (fast). $\\tau_v = \\frac{2Z_2}{Z_1+Z_2}$, $\\rho_v = \\frac{Z_2-Z_1}{Z_2+Z_1}$. Open end: $V=2V_i$. Switching surges dominate $>400\\text{ kV}$.",
+      "formulas": [
+        {
+          "title": "Travelling Wave Reflection, Transmission & Droop",
+          "formulaLatex": "\\rho_v = \\frac{Z_2 - Z_1}{Z_2 + Z_1}, \\qquad \\tau_v = \\frac{2 Z_2}{Z_2 + Z_1}, \\qquad R = -\\frac{\\Delta f}{\\Delta P}",
+          "symbols": [
+            { "symbol": "Z_1, Z_2", "meaning": "Surge impedances of incident & receiving lines", "unit": "Ω" },
+            { "symbol": "R", "meaning": "Governor speed-droop regulation", "unit": "Hz/MW or p.u." }
+          ],
+          "unitsNote": "Note $\\tau_v = 1 + \\rho_v$ always.",
+          "shortcutTip": "Current reflection coefficient $\\rho_i = -\\rho_v = \\frac{Z_1 - Z_2}{Z_1 + Z_2}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "When a travelling voltage wave of magnitude $V$ reaches an open-circuited end of a lossless transmission line, the total voltage at the open end rises to",
+          "optionA": "$0$",
+          "optionB": "$0.5 V$",
+          "optionC": "$V$",
+          "optionD": "$2 V$",
+          "correctOption": "D",
+          "explanation": "At an open end ($Z_2 = \\infty$), $\\rho_v = +1$, so reflected wave $+V$ adds to incident wave $V$ to give $2V$ (while current drops to zero).",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u6-circuit-breakers-and-relays": {
+      "conceptOverview": "**Protective Relays** detect abnormal faults and issue trip signals to **Circuit Breakers (CBs)**, which extinguish the high-energy arc at a **current zero** using air blast, $\\text{SF}_6$, vacuum, or oil.",
+      "fundamentalsToAe": "1. **Circuit Breakers:**\n   - **Breaking Capacity (Symmetrical):** $\\sqrt{3} V_L I_b$; **Making Capacity (Asymmetrical Peak):** $2.55 \\times I_b$ ($\\sqrt{2}\\times 1.8 = 2.55$!).\n   - **Restriking Voltage & RRRV:** $v_r(t) = V_m(1 - \\cos\\frac{t}{\\sqrt{LC}})$; Peak $= 2 V_m$; $\\text{RRRV}_{\\max} = \\frac{V_m}{\\sqrt{LC}}$. **Current chopping** occurs mostly in **Air Blast & Vacuum CBs** when interrupting small inductive currents (cured by **resistance switching**: critical $R_c = \\frac{1}{2}\\sqrt{L/C}$!).\n   - **CB Media:** **Vacuum CB** ($11\\text{--}33\\text{ kV}$, fastest dielectric recovery, maintenance-free); **$\\text{SF}_6$ CB** ($33\\text{--}765\\text{ kV}$, electronegative gas absorbs free electrons!).\n2. **Protective Relays:**\n   - **Overcurrent:** Instantaneous, Definite-Time, **IDMT** ($t = \\frac{0.14}{\\text{PSM}^{0.02}-1} \\times \\text{TMS}$), Directional ($I\\cos(\\theta - \\tau)$).\n   - **Distance Relays ($Z, R, X$ plane):** **Impedance** (circle centered at origin, non-directional), **Reactance** ($X < X_{\\text{set}}$, **best for short lines** & immune to arc resistance!), **Mho (Admittance)** (circle passing through origin, **inherently directional, best for long EHV lines** & least affected by power swings!).\n   - **Differential & Carrier:** Merz-Price differential (internal faults only); Carrier-current pilot relaying (compares phase angles at both line ends for instantaneous 100% line protection!).",
+      "tamilExplanation": "**Circuit Breaker:** Making Capacity = **$2.55 \\times$ Symmetrical Breaking Capacity**. **Current Chopping** Air-blast மற்றும் Vacuum CB-களில் சிறிய மின்தூண்டல் மின்னோட்டத்தைத் துண்டிக்கும்போது ஏற்படும் (இதை **Resistance Switching** மூலம் தடுக்கலாம்). **Distance Relays:** சிறிய மின்கம்பிக்கு **Reactance Relay**; நீண்ட EHV மின்கம்பிக்கு **Mho Relay** (இது இயல்பாகவே Directional ஆகும்).",
+      "workingPrinciples": "In an $R\\text{-}X$ diagram, a Mho relay's circular characteristic passes through the origin $(0,0)$, ensuring it trips only for forward faults inside the circle and ignores reverse faults.",
+      "applications": "Substation feeder IDMT overcurrent protection, 230/400 kV 3-zone Mho distance relays, and $\\text{SF}_6$ GIS breakers.",
+      "diagrams": [
+        {
+          "title": "Distance Relays on R-X Plane",
+          "blocks": [
+            { "label": "Reactance Relay", "detail": "Horizontal line X = K (Short lines, arc-R immune)" },
+            { "label": "Impedance Relay", "detail": "Circle at origin (Medium lines, needs dir unit)" },
+            { "label": "Mho Relay", "detail": "Circle through origin (Long EHV lines, inherently dir)" }
+          ],
+          "caption": "Short line → Reactance; Medium line → Impedance; Long line → Mho."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Circuit Breaker Technologies",
+          "headers": ["CB Type", "Voltage Range", "Arc Extinction Medium & Key Advantage"],
+          "rows": [
+            ["Vacuum (VCB)", "$11\\text{--}33\\text{ kV}$", "High vacuum ($10^{-6}$ torr); compact, rapid dielectric recovery"],
+            ["$\\text{SF}_6$ Breaker", "$33\\text{--}765\\text{ kV}$", "Electronegative $\\text{SF}_6$ gas; high dielectric strength & quiet"],
+            ["Air Blast (ABCB)", "$132\\text{--}400\\text{ kV}$", "High-pressure air; high-speed auto-reclosing (prone to chopping)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $33\\text{ kV}$ circuit breaker has symmetrical breaking current $25\\text{ kA}$. Calculate its breaking MVA and making current.",
+          "solution": "Breaking capacity $= \\sqrt{3} \\times 33 \\times 25 = 1428.9\\text{ MVA}$. Making capacity $= 2.55 \\times 25 = 63.75\\text{ kA}$ (peak).",
+          "answer": "$1428.9\\text{ MVA}$, $63.75\\text{ kA}$"
+        }
+      ],
+      "examPoints": [
+        "Making Capacity $= 2.55 \\times$ Symmetrical Breaking Capacity (note: Making is **peak**, Breaking is **RMS**!).",
+        "Critical damping resistance across CB contacts to prevent restriking: $R_c = 0.5\\sqrt{L/C}$.",
+        "**Mho relay** is inherently directional and preferred for **long lines**; **Reactance relay** is preferred for **short lines**."
+      ],
+      "commonMistakes": [
+        "Using $1.8$ instead of $2.55$ ($\\sqrt{2}\\times 1.8$) for the making-to-breaking capacity ratio."
+      ],
+      "quickRevisionNotes": "Making $= 2.55 \\times$ Breaking. $R_c = \\frac{1}{2}\\sqrt{L/C}$. Distance: Short $\\to$ Reactance, Med $\\to$ Impedance, Long $\\to$ Mho. VCB for 11–33 kV; SF6 for EHV.",
+      "formulas": [
+        {
+          "title": "CB Capacities & Critical Resistance Switching",
+          "formulaLatex": "I_{\\text{making}} = 2.55\\, I_{\\text{breaking,sym}}, \\qquad \\text{RRRV}_{\\max} = \\frac{V_m}{\\sqrt{LC}}, \\qquad R_{\\text{crit}} = \\frac{1}{2}\\sqrt{\\frac{L}{C}}",
+          "symbols": [
+            { "symbol": "V_m", "meaning": "Peak recovery phase voltage", "unit": "V" },
+            { "symbol": "L, C", "meaning": "System inductance & stray capacitance to earth", "unit": "H, F" }
+          ],
+          "unitsNote": "Peak restriking voltage $= 2 V_m$ (undamped).",
+          "shortcutTip": "PSM (Plug Setting Multiplier) $= \\frac{\\text{Fault current in relay coil}}{\\text{Pickup current}}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which distance relay is inherently directional and best suited for the protection of long EHV transmission lines?",
+          "optionA": "Reactance relay",
+          "optionB": "Plain impedance relay",
+          "optionC": "Mho (admittance) relay",
+          "optionD": "Buchholz relay",
+          "correctOption": "C",
+          "explanation": "A Mho relay's characteristic circle passes through the origin of the $R$-$X$ plane, making it inherently directional and least affected by power swings on long EHV lines.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u6-equipment-protection": {
+      "conceptOverview": "Dedicated differential and specialized **Equipment Protection** schemes protect **Transformers, Generators, Motors, Busbars, and Transmission Lines** against internal short circuits, incipient gas faults, earth faults, single-phasing, and mechanical failures.",
+      "fundamentalsToAe": "1. **Transformer Protection:**\n   - **Buchholz Relay:** Gas-actuated mechanical relay placed in pipe between **main tank and conservator** (for oil-immersed transformers $>500\\text{ kVA}$); detects slow incipient faults (alarm) and severe internal arcs (trip)!\n   - **Percentage (Biased) Differential (Merz-Price):** Restraining coil carries $(I_1+I_2)/2$ (compensates CT ratio mismatch & CT saturation, 2024 Q44 & 2025 Q22!). **CT connections are opposite to transformer windings**: for a **Y-$\\Delta$** power transformer, connect CTs in **$\\Delta$-Y** to compensate $30^\\circ$ phase shift and trap $I_0$!\n   - **Magnetizing Inrush Protection:** Inrush current contains large **2nd harmonic**; harmonic-restraint differential relay blocks false tripping!\n2. **Generator Protection:** Biased differential (stator phase faults), **Restricted Earth Fault (REF)**, **Negative-Sequence ($I_2$) relay** (protects rotor against unbalanced load heating!), **Reverse Power relay** (prevents motoring if prime mover fails!), and Rotor Earth Fault.\n3. **Motor Protection:** Thermal overload ($I^2t$), **Single-phasing / Negative-sequence preventer**, Locked-rotor, Under-voltage.\n4. **Busbar Protection:** High-impedance / Biased differential zone protection (requires high-accuracy CTs + Check zone).\n5. **Transmission Line Protection:** 3-Zone Distance (Zone 1: $80\\%$ instantaneous; Zone 2: $100\\% + 20\\%$ next line with $0.3\\text{ s}$ delay; Zone 3: backup), Carrier/Line Differential.",
+      "tamilExplanation": "**Buchholz Relay:** மின்மாற்றியின் Tank-க்கும் Conservator-க்கும் இடையே பொருத்தப்படும் வாயு-இயக்க (Gas-actuated) பாதுகாப்பு ரிலே. **Y-$\\Delta$ மின்மாற்றிக்கு** Differential பாதுகாப்பு CT-க்கள் **$\\Delta$-Y** முறையில் இணைக்கப்படும். **2nd Harmonic Restraint** Magnetizing Inrush-இல் தவறான Trip-ஐத் தடுக்கும். மின்னாக்கியில் (Generator) **Reverse Power Relay** Motoring-ஐத் தடுக்கும்.",
+      "workingPrinciples": "Differential relays compare current entering and leaving the protected zone ($I_{\\text{op}} = |I_1 - I_2|$); external through-faults produce $I_{\\text{op}} \\approx 0$ while polarizing the restraining coil ($I_{\\text{res}} = (I_1+I_2)/2$).",
+      "applications": "Substation power transformers, hydro/thermal alternators, HV induction motors, and 3-zone line distance protection.",
+      "diagrams": [
+        {
+          "title": "Equipment Protection Quick Reference",
+          "blocks": [
+            { "label": "Transformer", "detail": "Buchholz + Biased Diff (Δ-Y CTs + 2nd Harm)" },
+            { "label": "Generator", "detail": "Stator Diff + REF + Reverse Power + Neg Seq" },
+            { "label": "Motor", "detail": "Thermal Overload + Single-Phasing + Stalled Rotor" },
+            { "label": "Busbar / Line", "detail": "High-Z Bus Diff | 3-Zone Distance (80%/120%)" }
+          ],
+          "caption": "Match each fault mechanism to its primary protective relay."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Transformer Inrush vs Internal Fault",
+          "headers": ["Condition", "Dominant Harmonic", "Differential Relay Action"],
+          "rows": [
+            ["Magnetizing Inrush (Energization)", "**2nd Harmonic** ($100\\text{ Hz}$)", "Restrained (blocked from tripping)"],
+            ["Over-excitation (High $V/f$)", "**5th Harmonic** ($250\\text{ Hz}$)", "Restrained / V-Hz alarm"],
+            ["Internal Winding Fault", "Fundamental ($50\\text{ Hz}$)", "**Immediate Trip**"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $3\\phi$ $\\Delta$-Y ($11/132\\text{ kV}$) power transformer uses biased differential protection. How must the primary and secondary CTs be connected?",
+          "solution": "CTs on the $\\Delta$ ($11\\text{ kV}$) side must be connected in **Star (Y)**, and CTs on the Y ($132\\text{ kV}$) side must be connected in **Delta ($\\Delta$)**, neutralizing the $30^\\circ$ phase shift and blocking zero-sequence current.",
+          "answer": "Y on $11\\text{ kV}$ ($\\Delta$) side; $\\Delta$ on $132\\text{ kV}$ (Y) side"
+        }
+      ],
+      "examPoints": [
+        "**Buchholz relay** works ONLY on **oil-immersed** transformers with a conservator tank (cannot detect faults outside the tank!).",
+        "Zone-1 of a distance relay is set to **$80\\%\\text{--}85\\%$** of protected line length (never $100\\%$ because of CT/PT accuracy tolerances!).",
+        "**Negative-sequence ($I_2$) relay** protects alternators & motors from rotor overheating due to unbalanced loading or single-phasing."
+      ],
+      "commonMistakes": [
+        "Connecting Y-Y CTs for a Y-$\\Delta$ transformer differential scheme (creates $30^\\circ$ mismatch and false tripping!)."
+      ],
+      "quickRevisionNotes": "Buchholz = oil transformer internal gas. Y-Δ tx $\\to$ Δ-Y CTs. Inrush = 2nd harmonic restraint. Gen motoring $\\to$ Reverse power relay. Zone 1 = 80%.",
+      "formulas": [
+        {
+          "title": "Biased Differential Relay Operating Criterion",
+          "formulaLatex": "|\\vec{I}_1 - \\vec{I}_2| > k \\left(\\frac{|\\vec{I}_1| + |\\vec{I}_2|}{2}\\right) + I_{0,\\text{min}}",
+          "symbols": [
+            { "symbol": "k", "meaning": "Percentage bias slope (typically $15\\%\\text{--}40\\%$)", "unit": "p.u." },
+            { "symbol": "I_1, I_2", "meaning": "CT secondary currents entering/leaving zone", "unit": "A" }
+          ],
+          "unitsNote": "Slope $k$ overcomes CT saturation and tap-changer mismatch during heavy external faults.",
+          "shortcutTip": "CT connection is ALWAYS the opposite of the transformer winding connection.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In differential protection of a power transformer, harmonic restraint is provided using which harmonic to prevent mal-operation during magnetizing inrush?",
+          "optionA": "2nd harmonic",
+          "optionB": "3rd harmonic",
+          "optionC": "5th harmonic",
+          "optionD": "7th harmonic",
+          "correctOption": "A",
+          "explanation": "Transformer magnetizing inrush current is asymmetric and rich in **2nd harmonic** ($100\\text{ Hz}$), which is extracted to restrain the differential relay during energization.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u6-distribution-deregulation-energy-audit": {
+      "conceptOverview": "**AC and DC Distribution** networks (radial, ring-main, interconnected) supply end consumers within statutory voltage limits ($\\pm 6\\%$ LT). **Deregulation** unbundles generation, transmission, and distribution into competitive markets, while **Energy Conservation & Energy Auditing** systematically reduce technical/commercial losses.",
+      "fundamentalsToAe": "1. **Distribution Topologies:** **Radial** (cheapest, single feed, reliability lowest); **Ring-Main** (closed loop fed at one/more points — any section isolated without outage!); **Interconnected** (highest reliability, multiple substations).\n   - **DC Distributor Calculations:** Point-loaded vs Uniformly loaded ($i$ A/m, length $l$): Fed at one end $\\Delta V = \\frac{1}{2} I_{\\text{total}} R_{\\text{total}}$; Fed at both ends equally $\\Delta V_{\\max} = \\frac{1}{8} I_{\\text{total}} R_{\\text{total}}$ (at midpoint — **4 times lower voltage drop**!).\n   - **Kelvin's Law:** Most economical conductor area occurs when **annual capital interest & depreciation = annual cost of $I^2R$ energy losses**.\n2. **Deregulation & Restructuring:** Unbundling into **GENCO, TRANSCO, DISCOM, ISO/SO** (System Operator), Open Access, Power Exchanges, Wheeling charges, and Availability Based Tariff (ABT: Fixed + Variable + UI/DSM frequency-linked charge!).\n3. **Energy Conservation & Auditing (EC Act 2001, BEE):** Walk-through vs Detailed Energy Audit; **Simple Payback Period** $= \\frac{\\text{Capital Investment}}{\\text{Annual Net Savings}}$; **Return on Investment (ROI)**, **Specific Energy Consumption (SEC)**, replacing inefficient motors with IE3/IE4 + VFDs, LED lighting, and power-factor correction.",
+      "tamilExplanation": "**Distribution:** இரு முனைகளிலும் (Both ends) சம மின்னழுத்தத்துடன் ஊட்டப்படும் சீரான (Uniformly loaded) விநியோகக் கம்பியில் அதிகபட்ச மின்னழுத்த வீழ்ச்சி $\\frac{1}{8}IR$ (ஒரு முனை எனில் $\\frac{1}{2}IR$ — அதாவது 4 மடங்கு அதிகம்!). **Kelvin's Law:** ஆண்டு தேய்மானம் & வட்டி = ஆண்டு $I^2R$ இழப்புச் செலவு. **Energy Audit (EC Act 2001):** ஆற்றல் விரயத்தைக் கண்டறிந்து குறைக்கும் முறையான ஆய்வு.",
+      "workingPrinciples": "Feeding a uniform distributor from both ends cuts maximum voltage drop to $1/4$th and copper volume needed for the same drop to $1/4$th.",
+      "applications": "11 kV/415 V DISCOM urban ring-mains, industrial BEE energy audits, and open-access power trading.",
+      "diagrams": [
+        {
+          "title": "Distributor Voltage Drop & Power Market Unbundling",
+          "blocks": [
+            { "label": "Uniform Fed 1-End", "detail": "ΔVmax = ½ I·R (at far end)" },
+            { "label": "Uniform Fed Both Ends", "detail": "ΔVmax = ⅛ I·R (at midpoint — 4× better!)" },
+            { "label": "Deregulated Grid", "detail": "GENCO → TRANSCO (Open Access) → DISCOM" },
+            { "label": "Energy Audit", "detail": "Payback = Investment / Annual Savings" }
+          ],
+          "caption": "2-wire vs 3-phase AC/DC distribution and BEE energy audit fundamentals."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Radial vs Ring-Main vs Interconnected Distribution",
+          "headers": ["System", "Reliability", "Voltage Drop", "Cost"],
+          "rows": [
+            ["Radial", "Lowest (fault cuts downstream load)", "Highest", "Lowest"],
+            ["Ring-Main", "High (alternate path around ring)", "Moderate", "Moderate"],
+            ["Interconnected", "Highest (multi-substation feeds)", "Lowest", "Highest"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "An energy-efficiency VFD retrofit costs ₹2,00,000 and saves $10,000\\text{ kWh/year}$ at ₹8/kWh. Find the simple payback period.",
+          "solution": "Annual savings $= 10,000 \\times 8 = ₹80,000/\\text{yr}$. Simple Payback $= \\frac{2,00,000}{80,000} = 2.5\\text{ years}$.",
+          "answer": "$2.5\\text{ years}$"
+        }
+      ],
+      "examPoints": [
+        "By **Kelvin's Law**, economic conductor cross-section makes **variable annual energy loss cost = annual fixed charge on conductor capital**.",
+        "For equal power, voltage, and loss over distance $l$: **2-wire DC** needs less copper than 1-phase AC; **3-phase 3-wire AC** at UPF needs $0.5\\times$ copper of 1-phase 2-wire AC (with mid-point grounded DC as reference!).",
+        "Statutory LT supply voltage tolerance under Indian Electricity Rules is **$\\pm 6\\%$** (frequency tolerance $\\pm 3\\%$ or IEGC band $49.90\\text{--}50.05\\text{ Hz}$)."
+      ],
+      "commonMistakes": [
+        "Using $\\frac{1}{4} I R$ instead of $\\frac{1}{8} I R$ for a uniformly loaded distributor fed at both ends at equal voltages."
+      ],
+      "quickRevisionNotes": "Uniform distributor: 1-end $= \\frac{1}{2}IR$, both-ends $= \\frac{1}{8}IR$. Kelvin's law: Capital interest = $I^2R$ loss cost. Payback = CapEx / Annual Savings.",
+      "formulas": [
+        {
+          "title": "Distributor Voltage Drop & Energy Audit Payback",
+          "formulaLatex": "\\Delta V_{\\text{1-end}} = \\frac{1}{2} I R, \\qquad \\Delta V_{\\text{both-ends}} = \\frac{1}{8} I R, \\qquad \\text{Payback} = \\frac{\\text{Capital Cost}}{\\text{Annual Savings}}",
+          "symbols": [
+            { "symbol": "I", "meaning": "Total uniform load current ($i \\cdot l$)", "unit": "A" },
+            { "symbol": "R", "meaning": "Total go-and-return loop resistance ($r \\cdot l$)", "unit": "Ω" }
+          ],
+          "unitsNote": "Remember $R$ is total loop resistance (2× single conductor for 2-wire DC!).",
+          "shortcutTip": "If end voltages differ ($V_A \\neq V_B$), point of minimum potential is found where $I_{\\text{from }A} = I_{\\text{from }B}$ splits.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A uniformly loaded DC distributor of total current $I$ and total loop resistance $R$ is fed at both ends at equal voltage. The maximum voltage drop occurs at the midpoint and equals",
+          "optionA": "$\\frac{1}{2} I R$",
+          "optionB": "$\\frac{1}{4} I R$",
+          "optionC": "$\\frac{1}{8} I R$",
+          "optionD": "$I R$",
+          "correctOption": "C",
+          "explanation": "Each end supplies $I/2$ over half the distributor ($R/2$), with average current $I/4$, giving midpoint voltage drop $= \\frac{I}{4} \\times \\frac{R}{2} = \\frac{1}{8} I R$.",
+          "difficulty": "easy"
+        }
+      ]
+    }
+  }
+}

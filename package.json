@@ -1,0 +1,24 @@
+{
+  "name": "tnpsc-ae-eee-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TNPSC / TNEB Assistant Engineer (Electrical & Electronics Engineering - Code 400) Learning & Examination Platform",
+  "type": "module",
+  "scripts": {
+    "dev": "node server/index.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "db:init": "node db/init_db.js"
+  },
+  "dependencies": {
+    "katex": "^0.16.11",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.6"
+  }
+}

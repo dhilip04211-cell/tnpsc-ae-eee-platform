@@ -1,0 +1,646 @@
+{
+  "unitNumber": 7,
+  "topics": {
+    "u7-semiconductor-devices-pn-bjt-fet-zener-photo": {
+      "conceptOverview": "Solid-state electronics builds on **PN junction diodes**, **Zener diodes**, **Photodiodes/LEDs**, **Bipolar Junction Transistors (BJTs)**, and **Field-Effect Transistors (JFET/MOSFET)**. Understanding barrier potentials, current-gain relations, and bias operating regions is core to Code 400.",
+      "fundamentalsToAe": "1. **PN Junction Diode:** Built-in barrier $V_0 \\approx 0.7\\text{ V}$ (Si), $0.3\\text{ V}$ (Ge). Reverse saturation current $I_0$ roughly **doubles every $10^\\circ\\text{C}$** rise. Depletion width $W \\propto \\sqrt{V_0 + V_R}$ (wider on lightly doped side!). Transition capacitance $C_T$ dominates in reverse bias; Diffusion capacitance $C_D$ dominates in forward bias.\n2. **Zener Diode & Photodiode:** **Zener** operates in **reverse breakdown** (Zener $< 5\\text{ V}$ negative temp coeff; Avalanche $> 6\\text{ V}$ positive temp coeff) for voltage regulation. **Photodiode** operates in **reverse bias** ($I \\propto$ light intensity); Solar cell operates in **4th quadrant (unbiased)**.\n3. **BJT (NPN / PNP):** Active mode = EB forward-biased, CB reverse-biased. $I_E = I_C + I_B$, $I_C = \\beta I_B + (1+\\beta)I_{CBO}$, $\\beta = \\frac{\\alpha}{1-\\alpha}$, $\\alpha = \\frac{\\beta}{1+\\beta}$ (2024 Q178!). **CE** gives high voltage & current gain (180° phase shift); **CC (Emitter Follower)** gives highest $Z_{\\text{in}}$ and $A_v \\approx 1$ (buffer); **CB** gives highest bandwidth and highest output resistance.\n4. **FET (JFET & MOSFET):** Voltage-controlled unipolar (majority-carrier only!) device with $Z_{\\text{in}} \\approx 10^9\\text{--}10^{12}\\ \\Omega$ and zero thermal runaway at high current. JFET drain current $I_D = I_{DSS}\\left(1 - \\frac{V_{GS}}{V_P}\\right)^2$; Transconductance $g_m = g_{m0}\\left(1 - \\frac{V_{GS}}{V_P}\\right)$.",
+      "tamilExplanation": "**PN சந்தி டையோடு:** சிலிக்கான் $0.7\\text{ V}$, ஜெர்மானியம் $0.3\\text{ V}$. **Zener Diode** எப்போதும் **Reverse Bias Breakdown** பகுதியில் மின்னழுத்த ஒழுங்குபடுத்தியாகச் செயல்படும். **Photodiode** Reverse Bias-இல் ஒளி அளவை மின்னோட்டமாக மாற்றும். **BJT:** $\\beta = \\frac{\\alpha}{1-\\alpha}$. **FET** என்பது Voltage-controlled device (மிக அதிக உள்ளீட்டு மின்மறுப்பு கொண்டது).",
+      "workingPrinciples": "In a BJT, majority carriers injected from the heavily doped emitter diffuse across the ultra-thin base and are swept into the collector by the reverse-biased CB depletion field.",
+      "applications": "Zener shunt regulators, opto-isolators (LED + Photodiode), CE amplifiers, CC impedance buffers, and CMOS/MOSFET switching.",
+      "diagrams": [
+        {
+          "title": "BJT Configurations & Semiconductor Operating Modes",
+          "blocks": [
+            { "label": "CE (Common Emitter)", "detail": "High Av & Ai, 180° phase shift" },
+            { "label": "CC (Emitter Follower)", "detail": "Av ≈ 1, High Zin, Low Zout (Buffer)" },
+            { "label": "CB (Common Base)", "detail": "Ai < 1, Highest fT & Rout, No phase shift" },
+            { "label": "MOSFET / JFET", "detail": "Voltage-controlled, Unipolar, Zero Ig" }
+          ],
+          "caption": "Always verify BJT mode: Active (BE Fwd, BC Rev), Saturation (Both Fwd), Cutoff (Both Rev)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "BJT vs FET Comparison",
+          "headers": ["Property", "BJT", "JFET / MOSFET"],
+          "rows": [
+            ["Carrier Type", "Bipolar (electrons + holes)", "Unipolar (majority carriers only)"],
+            ["Control Variable", "Current-controlled ($I_B$)", "Voltage-controlled ($V_{GS}$ / $V_{GS}-V_T$)"],
+            ["Input Impedance", "Low–Moderate ($\\sim\\text{k}\\Omega$)", "Extremely High ($> 10^9\\ \\Omega$)"],
+            ["Thermal Stability", "Prone to thermal runaway", "Negative temp coeff of $I_D$ at high $I$ (no runaway)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A BJT has $\\alpha_{dc} = 0.98$ and $I_B = 100\\ \\mu\\text{A}$ (neglecting $I_{CBO}$). Find $\\beta_{dc}$, $I_C$, and $I_E$.",
+          "solution": "$\\beta_{dc} = \\frac{0.98}{1 - 0.98} = 49$. $I_C = \\beta_{dc} I_B = 49 \\times 100\\ \\mu\\text{A} = 4.9\\text{ mA}$. $I_E = I_C + I_B = 5.0\\text{ mA}$ (2024 Q178!).",
+          "answer": "$\\beta_{dc} = 49$, $I_C = 4.9\\text{ mA}$, $I_E = 5.0\\text{ mA}$"
+        }
+      ],
+      "examPoints": [
+        "Zener breakdown ($<5\\text{ V}$) has **negative** temperature coefficient; Avalanche breakdown ($>6\\text{ V}$) has **positive** temperature coefficient ($\\approx 5.5\\text{ V}$ has nearly zero TC!).",
+        "CB output resistance is highest ($>100\\text{ k}\\Omega$, see 2025 Q134!), while CC has lowest output resistance.",
+        "Early effect (base-width modulation) increases $\\alpha$ and reduces output resistance $r_o$ in a BJT."
+      ],
+      "commonMistakes": [
+        "Assuming a photodiode operates in forward bias (photodiodes run in **reverse bias** for linear speed and sensitivity!)."
+      ],
+      "quickRevisionNotes": "Si $V_\\gamma=0.7\\text{ V}$. $\\beta=\\frac{\\alpha}{1-\\alpha}$. Zener = reverse breakdown. Photodiode = reverse bias. FET = unipolar, voltage-controlled, $I_D = I_{DSS}(1-V_{GS}/V_P)^2$.",
+      "formulas": [
+        {
+          "title": "BJT Current Gains & JFET Shockley Equation",
+          "formulaLatex": "\\beta = \\frac{\\alpha}{1 - \\alpha}, \\qquad I_C = \\beta I_B + (1+\\beta)I_{CBO}, \\qquad I_D = I_{DSS}\\left(1 - \\frac{V_{GS}}{V_P}\\right)^2",
+          "symbols": [
+            { "symbol": "\\alpha, \\beta", "meaning": "CB and CE DC current gains", "unit": "unitless" },
+            { "symbol": "V_P", "meaning": "JFET pinch-off voltage", "unit": "V" }
+          ],
+          "unitsNote": "$I_{CEO} = (1 + \\beta) I_{CBO}$.",
+          "shortcutTip": "If $\\alpha = 0.99$, $\\beta = 99$ immediately!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "If a BJT has a common-base current gain $\\alpha = 0.99$, its common-emitter current gain $\\beta$ is",
+          "optionA": "$100$",
+          "optionB": "$99$",
+          "optionC": "$98$",
+          "optionD": "$101$",
+          "correctOption": "B",
+          "explanation": "$\\beta = \\frac{\\alpha}{1 - \\alpha} = \\frac{0.99}{0.01} = 99$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u7-rectifiers-regulators-multipliers": {
+      "conceptOverview": "**Rectifier Circuits** (Half-wave, Center-tap Full-wave, Bridge) convert AC to pulsating DC; capacitor/LC **filters** smooth ripple; **Voltage Regulators** (Zener, 78xx/79xx series) hold $V_o$ constant; and **Voltage Multipliers** (Doubler, Tripler, Cockcroft-Walton) generate high DC voltages without bulky step-up transformers.",
+      "fundamentalsToAe": "1. **Rectifier Performance (Purely Resistive Load):**\n   - **Half-Wave:** $V_{dc} = \\frac{V_m}{\\pi}$, $V_{\\text{rms}} = \\frac{V_m}{2}$, **Ripple Factor $\\gamma = 1.21$**, Max $\\eta = 40.6\\%$, $\\text{PIV} = V_m$, Ripple freq $= f$.\n   - **Full-Wave (Center-Tap):** $V_{dc} = \\frac{2 V_m}{\\pi}$, $V_{\\text{rms}} = \\frac{V_m}{\\sqrt{2}}$, **Ripple Factor $\\gamma = 0.482$**, Max $\\eta = 81.2\\%$, **$\\text{PIV} = 2 V_m$** (2024 Q179!), Ripple freq $= 2f$.\n   - **Full-Wave Bridge:** Same $V_{dc}, \\gamma, \\eta$ as Center-Tap, but **$\\text{PIV} = V_m$**, higher TUF ($0.812$), uses 4 diodes (2 conduct per half-cycle).\n2. **Capacitor-Input Filter:** Approximate DC voltage $V_{dc} \\approx V_m - \\frac{I_{dc}}{4 f C}$ (full-wave, 2024 Q176!); RMS ripple factor $\\gamma \\approx \\frac{1}{4\\sqrt{3} f C R_L}$ (full-wave) vs $\\frac{1}{2\\sqrt{3} f C R_L}$ (half-wave).\n3. **Zener Shunt Regulator:** Output ripple attenuation $V_{r,o} = V_{r,in} \\frac{r_z \\parallel R_L}{R_s + (r_z \\parallel R_L)}$ (2024 Q177!). Line & load regulation maintained as long as $I_{Z,\\min} \\le I_Z \\le I_{Z,\\max}$.\n4. **Voltage Multipliers:** Villard/Greinacher voltage doubler charges two capacitors in peak-to-peak cascade to deliver $2 V_m$; $n$-stage Cockcroft-Walton multiplier delivers $2n V_m$ at no-load.",
+      "tamilExplanation": "**Full-Wave Rectifier:** $V_{dc} = \\frac{2V_m}{\\pi}$, அதிகபட்ச செயல்திறன் $81.2\\%$, Ripple Factor $= 0.482$. **Center-tapped**-இல் $\\text{PIV} = 2V_m$; **Bridge**-இல் $\\text{PIV} = V_m$. Capacitor filter-இல் $V_{dc} \\approx V_m - \\frac{I_{dc}}{4fC}$. **Zener Regulator**-இல் AC ripple மதிப்பை $r_z \\parallel R_L$ மூலம் பிரிக்கலாம்.",
+      "workingPrinciples": "In a bridge rectifier, only one secondary winding is needed without a center tap, giving superior Transformer Utilization Factor ($\\text{TUF} = 0.812$) and half the diode PIV stress compared to center-tapped.",
+      "applications": "DC power supplies, HV test sets (Cockcroft-Walton multipliers), and IC 7805/7912 regulated rails.",
+      "diagrams": [
+        {
+          "title": "Rectifier Metrics & PIV Comparison",
+          "blocks": [
+            { "label": "Half-Wave", "detail": "Vdc = Vm/π | γ = 1.21 | η = 40.6% | PIV = Vm" },
+            { "label": "Center-Tap FW", "detail": "Vdc = 2Vm/π | γ = 0.482 | η = 81.2% | PIV = 2Vm" },
+            { "label": "Bridge FW", "detail": "Vdc = 2Vm/π | γ = 0.482 | η = 81.2% | PIV = Vm" }
+          ],
+          "caption": "Bridge rectifier cuts diode PIV from 2Vm down to Vm."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Rectifier Circuits Summary",
+          "headers": ["Parameter", "Half-Wave", "Center-Tap Full-Wave", "Bridge Full-Wave"],
+          "rows": [
+            ["Average DC Voltage $V_{dc}$", "$V_m / \\pi$", "$2V_m / \\pi$", "$2V_m / \\pi$"],
+            ["Ripple Factor $\\gamma$", "$1.21$", "$0.482$", "$0.482$"],
+            ["Max Rectification Efficiency", "$40.6\\%$", "$81.2\\%$", "$81.2\\%$"],
+            ["Peak Inverse Voltage (PIV)", "$V_m$ (R load)", "**$2 V_m$**", "**$V_m$**"],
+            ["TUF", "$0.287$", "$0.693$", "$0.812$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A Zener regulator has $R_S = 300\\ \\Omega$, $r_z = 10\\ \\Omega$, $R_L = 3\\text{ k}\\Omega$, and input RMS ripple $2\\text{ V}$. Find output RMS ripple.",
+          "solution": "$R_{eq} = r_z \\parallel R_L = 10 \\parallel 3000 \\approx 10\\ \\Omega$. $V_{r,o} = 2 \\times \\frac{10}{300 + 10} = \\frac{20}{310} = 64.5\\text{ mV}$ (2024 Q177!).",
+          "answer": "$64.5\\text{ mV}$"
+        }
+      ],
+      "examPoints": [
+        "Center-tapped full-wave rectifier has $\\text{PIV} = 2 V_m$ (bridge has $\\text{PIV} = V_m$; half-wave with **capacitor filter** also has $\\text{PIV} = 2 V_m$!).",
+        "Ripple frequency of a 1-phase full-wave rectifier is **$2f_{\\text{in}}$** ($100\\text{ Hz}$ for $50\\text{ Hz}$ line)."
+      ],
+      "commonMistakes": [
+        "Forgetting that a half-wave rectifier WITH a capacitor filter experiences $\\text{PIV} = 2 V_m$ (not $V_m$!)."
+      ],
+      "quickRevisionNotes": "HW: $V_m/\\pi$, $\\gamma=1.21$, $\\eta=40.6\\%$. FW: $2V_m/\\pi$, $\\gamma=0.482$, $\\eta=81.2\\%$, PIV: CT=$2V_m$, Bridge=$V_m$.",
+      "formulas": [
+        {
+          "title": "Rectifier DC, Capacitor Filter & Ripple",
+          "formulaLatex": "V_{dc,\\text{FW}} = \\frac{2 V_m}{\\pi}, \\qquad V_{dc,\\text{cap}} \\approx V_m - \\frac{I_{dc}}{4 f C}, \\qquad \\gamma_{\\text{FW,cap}} \\approx \\frac{1}{4\\sqrt{3} f C R_L}",
+          "symbols": [
+            { "symbol": "V_m", "meaning": "Peak AC secondary voltage", "unit": "V" },
+            { "symbol": "\\gamma", "meaning": "Ripple factor ($V_{r,\\text{rms}}/V_{dc}$)", "unit": "unitless" }
+          ],
+          "unitsNote": "For half-wave capacitor filter, replace $4fC$ with $2fC$.",
+          "shortcutTip": "Voltage multiplier with $n$ doubler/cascade stages produces $n \\cdot V_m$ (or $2n V_m$ peak-to-peak stages).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A single-phase bridge rectifier is supplied from a $230\\text{ V}$ (rms), $50\\text{ Hz}$ transformer secondary. Neglecting diode drops, the minimum PIV rating required for each diode is",
+          "optionA": "$230\\text{ V}$",
+          "optionB": "$325.3\\text{ V}$",
+          "optionC": "$650.5\\text{ V}$",
+          "optionD": "$162.6\\text{ V}$",
+          "correctOption": "B",
+          "explanation": "In a bridge rectifier, $\\text{PIV} = V_m = \\sqrt{2} \\times 230 = 325.3\\text{ V}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u7-biasing-small-signal-multistage-amplifiers": {
+      "conceptOverview": "**Biasing Circuits** establish a stable DC Q-point in the active region (preventing signal clipping and thermal runaway). **Small-signal models ($h$-parameter / hybrid-$\\pi$)** analyze mid-band gain and impedance, while **Coupling Methods** and **Frequency Response** govern multistage bandwidth.",
+      "fundamentalsToAe": "1. **Biasing & Stability Factor ($S = \\frac{\\partial I_C}{\\partial I_{CO}}$):**\n   - **Fixed Bias:** $S = 1 + \\beta$ (worst thermal stability!).\n   - **Collector-to-Base Bias:** $S = \\frac{1+\\beta}{1 + \\beta R_C / (R_C + R_B)}$.\n   - **Voltage-Divider (Self) Bias:** Best stability! $S \\approx 1 + \\frac{R_{th}}{R_E}$ when $R_{th} \\ll \\beta R_E$ ($S \\to 1$ as $R_{th}/R_E \\to 0$!).\n   - **Thermal Runaway Prevention Condition:** $V_{CEQ} < V_{CC}/2$!\n2. **Small-Signal Hybrid-$\\pi$ & $h$-Parameters:** $g_m = \\frac{I_{CQ}}{V_T}$ ($V_T \\approx 26\\text{ mV}$ at $300\\text{ K}$), $r_\\pi = \\frac{\\beta}{g_m}$, $A_v = -g_m (R_C \\parallel R_L)$ (CE without emitter bypass). Bypassing $R_E$ with $C_E$ maximizes midband gain; unbypassed $R_E$ acts as local negative feedback ($A_v \\approx -R_C/R_E$).\n3. **Multistage Coupling & Frequency Response:**\n   - **RC Coupling:** Most economical, blocks DC between stages, good audio mid-band response (rolls off at low $f$ due to coupling/bypass caps, high $f$ due to $C_{be}, C_{bc}$ Miller effect!).\n   - **Transformer Coupling:** Best impedance matching (used in RF/output stages), poor frequency response, bulky.\n   - **Direct Coupling:** Passes **DC and ultra-low frequencies** (op-amp differential stages!).\n   - **Gain-Bandwidth Product ($GBW$):** Constant for cascaded stages ($f_H$ shrinks by $\\sqrt{2^{1/n}-1}$ for $n$ identical stages!).",
+      "tamilExplanation": "**Biasing:** டிரான்சிஸ்டரின் Q-point நிலையாக இருக்காவிட்டால் வெளியீட்டு அலையில் Distortion (சிதைவு) ஏற்படும் (2024 Q180!). **Voltage-Divider Bias** மிகச் சிறந்த வெப்ப நிலைப்புத்தன்மை தரும் ($S$ சிறியது). **RC Coupling** பொதுவான Audio பெருக்கிகளுக்குப் பயன்படும்; **Direct Coupling** DC சிக்னல்களையும் பெருக்கும்.",
+      "workingPrinciples": "At low frequencies, coupling capacitors ($C_C$) and emitter bypass capacitor ($C_E$) cause $-20\\text{ dB/dec}$ roll-off; at high frequencies, internal junction capacitances ($C_\\pi$ and Miller-multiplied $C_\\mu(1 + |A_v|)$) short the signal.",
+      "applications": "Audio pre-amplifiers (RC coupled), instrumentation DC amplifiers (Direct coupled differential pair), and impedance-matched output drivers.",
+      "diagrams": [
+        {
+          "title": "Amplifier Coupling & Frequency Response Regions",
+          "blocks": [
+            { "label": "Low-f Cutoff fL", "detail": "Set by Coupling CC & Bypass CE caps" },
+            { "label": "Midband Gain Av", "detail": "Flat gain; Av = −gm(RC || RL)" },
+            { "label": "High-f Cutoff fH", "detail": "Set by Cbe & Miller Cbc(1+|Av|)" },
+            { "label": "Thermal Safe Q-pt", "detail": "VCEQ <= VCC / 2 prevents runaway" }
+          ],
+          "caption": "Cascading n identical stages decreases fH and increases fL (narrows overall bandwidth)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Multistage Amplifier Coupling Methods",
+          "headers": ["Coupling", "DC Amplification", "Impedance Matching", "Primary Use"],
+          "rows": [
+            ["RC Coupling", "No (blocked by $C_C$)", "Poor", "Audio voltage amplifiers"],
+            ["Transformer Coupling", "No", "**Excellent** ($N_1/N_2$)", "Class A/B power stages, tuned RF"],
+            ["Direct Coupling", "**Yes** (down to 0 Hz)", "Moderate", "Op-amps, DC/low-freq instrumentation"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A silicon NPN BJT is biased at $I_{CQ} = 2.6\\text{ mA}$ at $300\\text{ K}$ ($V_T = 26\\text{ mV}$) with $\\beta = 100$. Find $g_m$ and $r_\\pi$.",
+          "solution": "$g_m = \\frac{I_{CQ}}{V_T} = \\frac{2.6\\text{ mA}}{26\\text{ mV}} = 0.1\\text{ S}$ ($100\\text{ mA/V}$). $r_\\pi = \\frac{\\beta}{g_m} = \\frac{100}{0.1} = 1\\text{ k}\\Omega$.",
+          "answer": "$g_m = 0.1\\text{ S}$, $r_\\pi = 1\\text{ k}\\Omega$"
+        }
+      ],
+      "examPoints": [
+        "Thermal runaway in a BJT is prevented if **$V_{CE} \\le V_{CC}/2$**.",
+        "Miller effect multiplies feedback capacitance $C_{bc}$ at the input by **$(1 - A_v) = (1 + |A_v|)$** for an inverting CE amplifier!",
+        "Cascode amplifier (CE feeding CB) eliminates Miller effect, dramatically extending high-frequency bandwidth!"
+      ],
+      "commonMistakes": [
+        "Thinking cascading identical stages widens the bandwidth — cascading **narrows** the overall $3\\text{ dB}$ bandwidth ($BW_n = BW_1\\sqrt{2^{1/n}-1}$)."
+      ],
+      "quickRevisionNotes": "Voltage-divider bias = lowest $S$. Thermal safe: $V_{CE} \\le V_{CC}/2$. $g_m = I_C/V_T$, $r_\\pi = \\beta/g_m$. Miller $C_{in} = C_{bc}(1+|A_v|)$.",
+      "formulas": [
+        {
+          "title": "Hybrid-Pi Parameters & Stability Factor",
+          "formulaLatex": "g_m = \\frac{I_{CQ}}{V_T}, \\qquad r_\\pi = \\frac{\\beta}{g_m}, \\qquad S_{\\text{self}} \\approx \\frac{1+\\beta}{1 + \\beta\\frac{R_E}{R_{th}+R_E}}",
+          "symbols": [
+            { "symbol": "V_T", "meaning": "Thermal voltage ($kT/q \\approx 26\\text{ mV}$ at $300\\text{ K}$)", "unit": "V" },
+            { "symbol": "S", "meaning": "Collector current stability factor $\\partial I_C / \\partial I_{CO}$", "unit": "unitless" }
+          ],
+          "unitsNote": "Smaller $S$ (closer to 1) means better thermal stability.",
+          "shortcutTip": "Overall voltage gain of $n$ cascaded stages in dB adds directly: $A_{\\text{dB}} = A_{1,\\text{dB}} + A_{2,\\text{dB}} + \\dots$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a BJT amplifier circuit, the primary purpose of an emitter bypass capacitor $C_E$ connected across $R_E$ is to",
+          "optionA": "Improve DC bias stability",
+          "optionB": "Prevent loss of mid-band AC voltage gain",
+          "optionC": "Block DC from reaching the load",
+          "optionD": "Increase input impedance at high frequencies",
+          "correctOption": "B",
+          "explanation": "Without $C_E$, $R_E$ introduces AC negative feedback that lowers voltage gain; $C_E$ shorts $R_E$ to ground for mid-band AC signals, maximizing gain while preserving DC stabilization.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u7-large-signal-push-pull-feedback-oscillators": {
+      "conceptOverview": "**Large-Signal (Power) Amplifiers** (Class A, B, AB, C) trade linearity for power conversion efficiency. **Negative Feedback** stabilizes gain and expands bandwidth, whereas **Positive Feedback** satisfying the **Barkhausen Criterion** builds **Oscillators**.",
+      "fundamentalsToAe": "1. **Power Amplifiers (Max Theoretical Efficiency):**\n   - **Class A:** Conduction angle **$360^\\circ$**; Q-point at center; lowest distortion, huge quiescent heat; max $\\eta = 25\\%$ (direct/series-fed) or **$50\\%$** (transformer-coupled).\n   - **Class B (Push-Pull):** Conduction angle **$180^\\circ$**; Q-point at **cutoff** ($I_{CQ}=0$, 2024 Q173!); max $\\eta = \\frac{\\pi}{4} = 78.5\\%$; suffers from **crossover distortion** (cured by **Class AB** small diode bias!).\n   - **Class C:** Conduction angle **$< 180^\\circ$**; $\\eta > 85\\%\\text{--}90\\%$; uses **LC tank** for narrowband tuned RF.\n2. **Negative Feedback ($A_f = \\frac{A}{1+A\\beta}$):** Gain drops by $(1+A\\beta)$, **Bandwidth increases** ($f_{Lf} = f_L/(1+A\\beta)$, $f_{Hf} = f_H(1+A\\beta)$, 2024 Q172 & Q174!), distortion & noise decrease by $(1+A\\beta)$. Topologies: Voltage-Series (Op-amp non-inv, $\\uparrow Z_{in}, \\downarrow Z_{out}$), Voltage-Shunt, Current-Series, Current-Shunt.\n3. **Oscillators (Barkhausen Criterion):** Sustained oscillation requires $|A\\beta| = 1$ and $\\angle A\\beta = 0^\\circ \\text{ (or } 360^\\circ)$.\n   - **RC Phase Shift (Audio):** 3 RC sections ($60^\\circ$ each); $f = \\frac{1}{2\\pi R C \\sqrt{6}}$, min $A = 29$ (BJT/op-amp).\n   - **Wien Bridge (Audio):** $f = \\frac{1}{2\\pi R C}$, min non-inverting gain $A = 3$ ($R_f = 2 R_1$).\n   - **LC Oscillators (RF — Hartley & Colpitts):** $f = \\frac{1}{2\\pi\\sqrt{L_{\\text{eq}} C_{\\text{eq}}}}$ (Hartley: split $L_1+L_2+2M$; Colpitts: series $C_1, C_2$, $C_{\\text{eq}} = \\frac{C_1 C_2}{C_1+C_2}$).\n   - **Crystal Oscillator:** Piezoelectric quartz crystal (highest frequency stability / $Q \\sim 10^4\\text{--}10^5$).",
+      "tamilExplanation": "**Class B Push-Pull:** Q-point Cutoff-இல் இருக்கும்; அதிகபட்ச செயல்திறன் **$78.5\\%$**; இதில் **Crossover Distortion** ஏற்படும் (அதை நீக்க Class AB பயன்படும்). **Negative Feedback** Bandwidth-ஐ அதிகரித்து, Distortion மற்றும் இரைச்சலைக் குறைக்கும். **Barkhausen Criterion:** $|A\\beta| = 1$ மற்றும் Phase shift $0^\\circ$ அல்லது $360^\\circ$.",
+      "workingPrinciples": "In Class B push-pull, each complementary transistor (NPN/PNP) amplifies one half-cycle; without a slight $0.6\\text{ V}$ Class-AB bias, both transistors stay off inside the $\\pm 0.6\\text{ V}$ deadband, causing crossover distortion.",
+      "applications": "Audio PA stages (Class AB), RF transmitters (Class C + Hartley/Colpitts), precision clock generators (Crystal), and audio test generators (Wien bridge).",
+      "diagrams": [
+        {
+          "title": "Power Amplifier Classes & Negative Feedback Effects",
+          "blocks": [
+            { "label": "Class A (360°)", "detail": "ηmax = 25% (RC) / 50% (Tx)" },
+            { "label": "Class B (180°)", "detail": "ηmax = 78.5% | Crossover Dist." },
+            { "label": "Class AB (>180°)", "detail": "Eliminates Crossover Distortion" },
+            { "label": "Oscillators", "detail": "Barkhausen: |Aβ| = 1, ∠Aβ = 0°" }
+          ],
+          "caption": "Negative feedback: Series mixing increases Zin; Shunt mixing decreases Zin."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Oscillator Circuits Frequency & Gain Conditions",
+          "headers": ["Oscillator", "Frequency Range", "Oscillation Frequency", "Min Amplifier Gain"],
+          "rows": [
+            ["RC Phase Shift", "Audio (Hz–kHz)", "$\\frac{1}{2\\pi R C\\sqrt{6}}$", "$|A| \\ge 29$"],
+            ["Wien Bridge", "Audio (Hz–MHz)", "$\\frac{1}{2\\pi R C}$", "$A = 3$ (non-inv)"],
+            ["Hartley (2 L, 1 C)", "RF (MHz)", "$\\frac{1}{2\\pi\\sqrt{(L_1+L_2)C}}$", "$h_{fe} \\ge L_1/L_2$"],
+            ["Colpitts (2 C, 1 L)", "RF (MHz)", "$\\frac{1}{2\\pi\\sqrt{L C_{\\text{eq}}}}$", "$h_{fe} \\ge C_2/C_1$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "An amplifier has open-loop gain $A = 10^4$, feedback $\\beta = 0.1$, and $f_L = 100\\text{ Hz}$. Find closed-loop lower $3\\text{ dB}$ frequency $f_{Lf}$.",
+          "solution": "$1 + A\\beta = 1 + 10^4(0.1) = 1001$. $f_{Lf} = \\frac{f_L}{1 + A\\beta} = \\frac{100}{1001} \\approx 0.1\\text{ Hz}$ (2024 Q172!).",
+          "answer": "$0.1\\text{ Hz}$"
+        }
+      ],
+      "examPoints": [
+        "Negative feedback **always increases bandwidth** and **decreases distortion & noise** (2024 Q174).",
+        "Wien bridge oscillator uses **both** positive and negative feedback (negative feedback stabilizes amplitude with gain $3$).",
+        "Feedback impedance mnemonic: **Series** at input/output **increases** impedance by $(1+A\\beta)$; **Shunt** at input/output **decreases** impedance by $(1+A\\beta)$!"
+      ],
+      "commonMistakes": [
+        "Thinking negative feedback increases gain (it reduces gain from $A$ to $\\frac{A}{1+A\\beta}$ so that Gain $\\times$ Bandwidth remains constant!)."
+      ],
+      "quickRevisionNotes": "Class A: $25\\%/50\\%$; Class B: $78.5\\%$ (Q at cutoff, crossover dist). Neg FB: $f_{Lf}=f_L/(1+A\\beta)$, $f_{Hf}=f_H(1+A\\beta)$. Wien $f=1/(2\\pi RC)$, $A=3$.",
+      "formulas": [
+        {
+          "title": "Negative Feedback Bandwidth & Oscillator Frequencies",
+          "formulaLatex": "f_{Lf} = \\frac{f_L}{1+A\\beta}, \\quad f_{Hf} = f_H(1+A\\beta), \\quad f_{\\text{Wien}} = \\frac{1}{2\\pi R C}, \\quad f_{\\text{RC}} = \\frac{1}{2\\pi R C\\sqrt{6}}",
+          "symbols": [
+            { "symbol": "A\\beta", "meaning": "Loop gain", "unit": "unitless" },
+            { "symbol": "f_L, f_H", "meaning": "Open-loop 3 dB cutoff frequencies", "unit": "Hz" }
+          ],
+          "unitsNote": "Colpitts $C_{\\text{eq}} = \\frac{C_1 C_2}{C_1 + C_2}$.",
+          "shortcutTip": "Crystal oscillator operates between series resonant $f_s$ and parallel resonant $f_p$ (inductive region).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A Class B push-pull power amplifier achieves a maximum theoretical efficiency of",
+          "optionA": "$25\\%$",
+          "optionB": "$50\\%$",
+          "optionC": "$78.5\\%$",
+          "optionD": "$90\\%$",
+          "correctOption": "C",
+          "explanation": "Maximum theoretical efficiency of an ideal Class B push-pull amplifier is $\\frac{\\pi}{4} \\times 100\\% = 78.54\\%$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u7-opamp-applications-precision-vco-555": {
+      "conceptOverview": "An **Operational Amplifier (Op-Amp)** is a high-gain direct-coupled differential amplifier ($A_{OL} \\sim 10^5$, $R_{in} \\to \\infty$, $R_{out} \\to 0$). With negative feedback it performs linear math (**Inverting, Non-inverting, Summing, Integrator, Differentiator, Precision Rectifiers**); with positive feedback it builds **Multivibrators, Schmitt Triggers, VCOs, and 555 Timers**.",
+      "fundamentalsToAe": "1. **Ideal Op-Amp & CMRR:** Virtual short ($V_+ \\approx V_-$ under negative feedback). Output $V_o = A_d V_d + A_c V_c$, where $\\text{CMRR} = \\frac{A_d}{A_c}$ (2024 Q171!). Slew Rate $SR = \\left.\\frac{dV_o}{dt}\\right|_{\\max} = 2\\pi f_{\\max} V_p$ [V/$\\mu$s].\n2. **Linear Circuits:** Inverting $A_v = -R_f/R_1$; Non-inverting $A_v = 1 + R_f/R_1$; Integrator $V_o = -\\frac{1}{RC}\\int V_{in}\\,dt$ (Low-Pass); Differentiator $V_o = -R_f C \\frac{dV_{in}}{dt}$ (High-Pass, 2025 Q93!).\n3. **Precision Rectifiers:** Diode placed inside the op-amp feedback loop lowers effective turn-on threshold from $0.7\\text{ V}$ to **$0.7\\text{ V}/A_{OL} \\approx \\mu\\text{V}$**, rectifying millivolt AC signals accurately!\n4. **Multivibrators & 555 Timer:**\n   - **555 Astable:** $T_{HIGH} = 0.693(R_A + R_B)C$, $T_{LOW} = 0.693 R_B C$, $f = \\frac{1.44}{(R_A + 2R_B)C}$, Duty Cycle $= \\frac{R_A+R_B}{R_A+2R_B}$ ($>50\\%$ unless bypass diode added!).\n   - **555 Monostable:** Pulse width $T = 1.1\\, R C$ (non-retriggerable; output triggered by $< \\frac{1}{3}V_{CC}$ at Pin 2).\n   - **VCO (566):** Output frequency varies linearly with control voltage.",
+      "tamilExplanation": "**Op-Amp:** Negative feedback இருக்கும்போது Virtual Ground ($V_+ = V_-$) விதி செயல்படும். **CMRR = $A_d / A_c$**. **Precision Rectifier**-இல் டையோடு Feedback loop-க்குள் இருப்பதால் $0.7\\text{ V}$ Drop இல்லாமல் mV சிக்னல்களையும் Rectify செய்யும். **555 Timer:** Astable அதிர்வெண் $f = \\frac{1.44}{(R_A+2R_B)C}$; Monostable துடிப்பு அகலம் $T = 1.1 RC$.",
+      "workingPrinciples": "Inside the 555 timer, a resistive divider sets upper comparator threshold at $\\frac{2}{3}V_{CC}$ (Threshold Pin 6) and lower threshold at $\\frac{1}{3}V_{CC}$ (Trigger Pin 2), driving an internal SR flip-flop.",
+      "applications": "Active filters, analog PID controllers, precision AC millivoltmeters, PWM modulators (555/VCO), and square-wave clock generators.",
+      "diagrams": [
+        {
+          "title": "Op-Amp Gain, Slew Rate & 555 Timer Key Formulas",
+          "blocks": [
+            { "label": "Inverting / Non-Inv", "detail": "Av = −Rf/R₁ | Av = 1 + Rf/R₁" },
+            { "label": "Precision Rectifier", "detail": "Diode in FB loop → Vth ≈ 0.7V/AOL" },
+            { "label": "555 Monostable", "detail": "Pulse T = 1.1 R C" },
+            { "label": "555 Astable", "detail": "f = 1.44 / ((RA + 2RB) C)" }
+          ],
+          "caption": "555 threshold comparators trigger at 1/3 VCC and 2/3 VCC."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Astable vs Monostable vs Bistable Multivibrator",
+          "headers": ["Type", "Stable States", "Trigger Needed?", "Primary Application"],
+          "rows": [
+            ["Astable", "**0** (free-running)", "No (self-oscillating)", "Clock / Square-wave / PWM generator"],
+            ["Monostable (One-shot)", "**1**", "Yes (one pulse per trigger)", "Pulse stretching, time delay ($T=1.1RC$)"],
+            ["Bistable (Flip-Flop / Schmitt)", "**2**", "Yes (set/reset)", "1-bit memory, switch debouncing (2024 Q169!)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A 555 timer astable multivibrator has $R_A = 10\\text{ k}\\Omega$, $R_B = 20\\text{ k}\\Omega$, $C = 0.01\\ \\mu\\text{F}$. Find output frequency and duty cycle.",
+          "solution": "$f = \\frac{1.44}{(10\\text{k} + 2\\times 20\\text{k}) \\times 10^{-8}} = \\frac{1.44}{50\\times 10^3 \\times 10^{-8}} = 2880\\text{ Hz}$. Duty cycle $= \\frac{10 + 20}{10 + 40} = 60\\%$.",
+          "answer": "$f = 2.88\\text{ kHz}$, Duty cycle $= 60\\%$"
+        }
+      ],
+      "examPoints": [
+        "Slew rate limit distortion-free max frequency: $f_{\\max} = \\frac{\\text{SR}}{2\\pi V_p}$ (note **peak** voltage $V_p$, not RMS!).",
+        "An **ideal op-amp** has infinite CMRR, infinite bandwidth, infinite $R_{\\text{in}}$, zero $R_{\\text{out}}$, and zero offset voltage.",
+        "Two inverters in a closed loop act as a **bistable multivibrator** (2024 Q169!); odd number (3, 5) of inverters act as an **astable ring oscillator**!"
+      ],
+      "commonMistakes": [
+        "Using $V_{\\text{rms}}$ instead of peak $V_p$ in the slew-rate formula $SR = 2\\pi f_{\\max} V_p$."
+      ],
+      "quickRevisionNotes": "Inv: $-R_f/R_1$; Non-inv: $1+R_f/R_1$; $\\text{CMRR} = A_d/A_c$; $SR = 2\\pi f_{\\max} V_p$. 555: Mono $1.1RC$, Astable $\\frac{1.44}{(R_A+2R_B)C}$.",
+      "formulas": [
+        {
+          "title": "Op-Amp Slew Rate, CMRR & 555 Timer",
+          "formulaLatex": "V_o = A_d V_d + A_c V_c, \\quad f_{\\max} = \\frac{\\text{SR}}{2\\pi V_p}, \\quad f_{555} = \\frac{1.44}{(R_A + 2R_B)C}",
+          "symbols": [
+            { "symbol": "\\text{SR}", "meaning": "Op-amp slew rate", "unit": "V/μs" },
+            { "symbol": "V_p", "meaning": "Output peak amplitude", "unit": "V" }
+          ],
+          "unitsNote": "Monostable pulse width $T = 1.1\\,R\\,C$.",
+          "shortcutTip": "Standard 555 astable duty cycle is always between $50\\%$ and $100\\%$ unless a diode bypasses $R_B$ during charging.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A 555 timer configured as a monostable multivibrator with $R = 100\\text{ k}\\Omega$ and $C = 10\\ \\mu\\text{F}$ produces an output pulse width of",
+          "optionA": "$0.693\\text{ s}$",
+          "optionB": "$1.1\\text{ s}$",
+          "optionC": "$1.44\\text{ s}$",
+          "optionD": "$2.2\\text{ s}$",
+          "correctOption": "B",
+          "explanation": "555 monostable pulse duration $T = 1.1\\,R\\,C = 1.1 \\times 10^5 \\times 10^{-5} = 1.1\\text{ s}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u7-digital-logic-families-gates-simplification": {
+      "conceptOverview": "Digital **Logic Families** (**DTL, TTL, ECL, MOS, CMOS**) trade off speed, power dissipation, fan-out, and noise margin. **Boolean Algebra** and **Karnaugh Maps (K-Maps)** minimize logic gates for minimal hardware implementation.",
+      "fundamentalsToAe": "1. **Logic Families Characteristics:**\n   - **CMOS:** **Lowest power dissipation** (zero static power, 2024 Q167 & 2025 Q127!), **highest noise margin**, highest fan-out (>50). NAND uses **PMOS pull-up in parallel, NMOS pull-down in series** (2024 Q168!).\n   - **ECL (Emitter-Coupled Logic):** **Fastest** family (non-saturated BJT switching, smallest propagation delay $\\sim 1\\text{ ns}$), highest power dissipation, complementary outputs (OR/NOR).\n   - **TTL:** Standard workhorse ($74xx$); totem-pole output (fast switching, **cannot wire-AND** unless open-collector); **unconnected TTL input floats HIGH (logic 1)**!\n   - **DTL:** Diode input + transistor inverter; superseded by TTL.\n2. **Logic Gates & Universal Gates:** **NAND** and **NOR** are **universal gates** (2024 Q170!). XOR $A\\oplus B = A\\overline{B} + \\overline{A}B$ (odd-1s detector, controlled inverter); XNOR (equality comparator). Minimum NAND/NOR gates needed for XOR = **4** (XNOR = **5** NANDs or **4** NORs).\n3. **Boolean Simplification & K-Maps:** De Morgan's Laws: $\\overline{A+B} = \\overline{A}\\cdot\\overline{B}$, $\\overline{A\\cdot B} = \\overline{A}+\\overline{B}$. Consensus theorem: $AB + \\overline{A}C + BC = AB + \\overline{A}C$. K-map groups of $2^k$ adjacent minterms eliminate $k$ variables.",
+      "tamilExplanation": "**Logic Families:** **CMOS** மிகக் குறைந்த மின்சார நுகர்வு (Minimum Power Dissipation) மற்றும் அதிக Noise Margin கொண்டது. **ECL** மிக வேகமானது (Fastest, Saturated ஆகாததால்). **NAND மற்றும் NOR** ஆகியவை **Universal Gates** எனப்படும். $n$ மாறிகள் கொண்ட Boolean சார்பில் அதிகபட்சம் $2^n$ Minterms இருக்கும்.",
+      "workingPrinciples": "Noise Margin $NM_H = V_{OH,\\min} - V_{IH,\\min}$ and $NM_L = V_{IL,\\max} - V_{OL,\\max}$. Fan-out is limited by current sourcing/sinking in TTL and capacitive loading in CMOS.",
+      "applications": "CMOS VLSI microprocessors, high-speed ECL counters, TTL glue logic, and K-map combinational minimization.",
+      "diagrams": [
+        {
+          "title": "Logic Families Speed vs Power Trade-off",
+          "blocks": [
+            { "label": "ECL", "detail": "Fastest (~1 ns), Highest Power, Nonsaturated" },
+            { "label": "TTL (74xx)", "detail": "Moderate Speed (~10 ns), Totem-pole" },
+            { "label": "CMOS", "detail": "Lowest Power (~μW static), Highest Noise Margin" }
+          ],
+          "caption": "CMOS dominates VLSI; ECL wins raw propagation speed."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Logic Families Comparison (DTL, TTL, ECL, CMOS)",
+          "headers": ["Family", "Propagation Delay", "Power / Gate", "Noise Margin", "Key Distinction"],
+          "rows": [
+            ["DTL", "Slow ($\\sim 30\\text{ ns}$)", "Moderate ($10\\text{ mW}$)", "Moderate", "Predecessor to TTL"],
+            ["TTL", "Fast ($\\sim 10\\text{ ns}$)", "$10\\text{ mW}$", "$0.4\\text{ V}$", "Floating input = logic 1"],
+            ["ECL", "**Fastest** ($1\\text{--}2\\text{ ns}$)", "Highest ($40\\text{ mW}$)", "Lowest", "Non-saturated differential pair"],
+            ["CMOS", "Moderate ($\\propto C_L$)", "**Lowest** (static $\\approx 0$)", "**Highest** ($\\sim 30\\%\\text{--}45\\% V_{DD}$)", "PMOS pull-up + NMOS pull-down"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Simplify $F = (A\\cdot B + C\\cdot D)\\cdot[(\\overline{A}+\\overline{B})(\\overline{C}+\\overline{D})]$.",
+          "solution": "By De Morgan, $\\overline{A}+\\overline{B} = \\overline{AB}$ and $\\overline{C}+\\overline{D} = \\overline{CD}$. Their product is $\\overline{AB}\\cdot\\overline{CD} = \\overline{AB+CD}$. Thus $F = (AB+CD)\\cdot\\overline{(AB+CD)} = 0$ (2024 Q163!).",
+          "answer": "$0$"
+        }
+      ],
+      "examPoints": [
+        "Figure of Merit of a logic family = **Propagation Delay $\\times$ Power Dissipation** (measured in pJ — lower is better!).",
+        "Self-dual Boolean function: $f(x_1,\\dots,x_n) = \\overline{f(\\overline{x}_1,\\dots,\\overline{x}_n)}$. Number of self-dual functions of $n$ variables $= 2^{2^{n-1}}$.",
+        "Total Boolean functions of $n$ variables $= 2^{2^n}$."
+      ],
+      "commonMistakes": [
+        "Confusing **ECL** (fastest) with **CMOS** (lowest static power)."
+      ],
+      "quickRevisionNotes": "CMOS = lowest power, PMOS pull-up + NMOS pull-down. ECL = fastest (non-saturated). Universal gates = NAND & NOR. XOR needs 4 NANDs.",
+      "formulas": [
+        {
+          "title": "Noise Margins & Logic Function Counts",
+          "formulaLatex": "NM_H = V_{OH} - V_{IH}, \\qquad NM_L = V_{IL} - V_{OL}, \\qquad N_{\\text{functions}} = 2^{2^n}",
+          "symbols": [
+            { "symbol": "n", "meaning": "Number of Boolean input variables", "unit": "bits" }
+          ],
+          "unitsNote": "Speed-Power Product (Figure of Merit) $= t_{pd} \\times P_D$ [pJ].",
+          "shortcutTip": "Dual of expression: swap $\\cdot \\leftrightarrow +$ and $0 \\leftrightarrow 1$ (do NOT complement variables!).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which digital logic family exhibits the lowest propagation delay (highest switching speed) because its transistors operate out of saturation?",
+          "optionA": "DTL",
+          "optionB": "Standard TTL",
+          "optionC": "ECL",
+          "optionD": "CMOS",
+          "correctOption": "C",
+          "explanation": "Emitter-Coupled Logic (ECL) steers current between differential BJT pairs without driving transistors into saturation, eliminating storage-time delay and giving the highest speed.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u7-combinational-circuits-mux-demux": {
+      "conceptOverview": "**Combinational Logic Circuits** produce outputs depending solely on present inputs—spanning **Half/Full Adders, Subtractors, Comparators, Encoders, Decoders, Code Converters, Multiplexers (MUX), and Demultiplexers (DEMUX)**.",
+      "fundamentalsToAe": "1. **Adders & Subtractors:**\n   - **Half Adder:** $S = A\\oplus B$, $C = AB$. **Full Adder:** $S = A\\oplus B\\oplus C_{in}$, $C_{out} = AB + BC_{in} + AC_{in}$ (majority function! 2024 Q164!). Built from **2 Half Adders + 1 OR gate**.\n   - **Half Subtractor:** $D = A\\oplus B$, $B_{out} = \\overline{A}B$.\n2. **Multiplexers (MUX — Data Selector):** $2^n : 1$ MUX has $2^n$ data inputs, $n$ select lines, 1 output. **Universal logic implementer:** An $n$-select-line ($2^n:1$) MUX can implement **ANY Boolean function of $(n+1)$ variables** (with $1$ variable + constants on data lines)!\n3. **Decoders & Demultiplexers:** $n : 2^n$ Decoder activates 1 of $2^n$ minterm outputs; a Decoder with an Enable pin functions directly as a $1 : 2^n$ **DEMUX** (data distributor)!\n4. **Code Converters & Priority Encoder:** Binary-to-Gray: $G_k = B_k \\oplus B_{k+1}$ (MSB same); Gray-to-Binary: $B_k = B_{k+1} \\oplus G_k$. BCD adder adds $0110_2$ ($6$) whenever sum $> 9$ or carry $= 1$.",
+      "tamilExplanation": "**Combinational Circuit:** வெளியீடு தற்போதைய உள்ளீட்டை மட்டுமே சார்ந்தது (Memory இல்லை). **Full Adder** = 2 Half Adder + 1 OR gate. **Multiplexer ($2^n:1$)** என்பது Data Selector; இதன் மூலம் $(n+1)$ மாறிகள் கொண்ட எந்த Boolean சமன்பாட்டையும் அமைக்கலாம். Enable உள்ள **Decoder** ஒரு **Demultiplexer**-ஆகச் செயல்படும்.",
+      "workingPrinciples": "Look-ahead carry adders eliminate ripple-carry delay by computing carry generate $G_i = A_i B_i$ and propagate $P_i = A_i \\oplus B_i$ in parallel.",
+      "applications": "ALU arithmetic units, parallel-to-serial data routing (MUX), address decoding in 8085/8051 systems (3-to-8 decoder 74LS138), and rotary shaft Gray encoders.",
+      "diagrams": [
+        {
+          "title": "Combinational Building Blocks",
+          "blocks": [
+            { "label": "Full Adder", "detail": "2 Half Adders + 1 OR (Cout = Majority)" },
+            { "label": "2ⁿ:1 MUX", "detail": "Implements ANY (n+1)-variable function!" },
+            { "label": "n:2ⁿ Decoder", "detail": "Minterms + OR gate → Any n-var function" },
+            { "label": "Binary ↔ Gray", "detail": "Unit-distance code (1 bit change/step)" }
+          ],
+          "caption": "4:1 MUX implements any 3-variable function; 8:1 MUX implements any 4-variable function."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Multiplexer vs Demultiplexer vs Decoder",
+          "headers": ["Device", "Inputs : Outputs", "Role"],
+          "rows": [
+            ["Multiplexer ($2^n:1$)", "$2^n$ data + $n$ select : $1$ out", "Many-to-one data selector / universal logic generator"],
+            ["Demultiplexer ($1:2^n$)", "$1$ data + $n$ select : $2^n$ out", "One-to-many data distributor"],
+            ["Decoder ($n:2^n$)", "$n$ inputs (+ Enable) : $2^n$ out", "Minterm generator / memory address decoder"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "How many $2:1$ multiplexers are required to construct a $16:1$ multiplexer?",
+          "solution": "Binary tree: $8 + 4 + 2 + 1 = 15$ (in general, $N:1$ MUX needs **$N - 1$** $2:1$ MUXes!).",
+          "answer": "$15$ multiplexers"
+        }
+      ],
+      "examPoints": [
+        "An $N:1$ MUX requires **$N - 1$** $2:1$ MUXes.",
+        "A $4:1$ MUX (2 select lines) can implement **any 3-variable Boolean function** without extra gates (using $C, \\overline{C}, 0, 1$ at inputs).",
+        "Gray code is a **unit-distance, unweighted, reflective** code (eliminates race glitches in electromechanical encoders)."
+      ],
+      "commonMistakes": [
+        "Saying a $4:1$ MUX implements only 2-variable functions (it implements up to **3-variable** functions!)."
+      ],
+      "quickRevisionNotes": "Full Adder = 2 HA + 1 OR. $2^n:1$ MUX $\\to$ any $(n+1)$-var logic. $N:1$ MUX needs $N-1$ $2:1$ MUXes. Decoder + Enable = DEMUX.",
+      "formulas": [
+        {
+          "title": "Full Adder & MUX Universality",
+          "formulaLatex": "S = A \\oplus B \\oplus C_{in}, \\qquad C_{out} = AB + BC_{in} + AC_{in}, \\qquad N_{2:1\\text{ MUX}} = 2^n - 1",
+          "symbols": [
+            { "symbol": "S, C_{out}", "meaning": "Full adder Sum and Carry-out", "unit": "bit" }
+          ],
+          "unitsNote": "3-input majority gate has the exact same expression as Full Adder $C_{out}$ (2024 Q164!).",
+          "shortcutTip": "To build an $8:1$ MUX using $4:1$ MUXes: need two $4:1$ MUXes + one $2:1$ MUX.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A $8:1$ multiplexer (with $3$ select lines) can directly implement any arbitrary Boolean function of up to how many variables without any additional external logic gates?",
+          "optionA": "2 variables",
+          "optionB": "3 variables",
+          "optionC": "4 variables",
+          "optionD": "8 variables",
+          "correctOption": "C",
+          "explanation": "An $n$-select-line ($2^n:1$) multiplexer implements any $(n+1)$-variable Boolean function; for $n=3$, $n+1 = 4$ variables.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u7-sequential-circuits-counters-registers-schmitt": {
+      "conceptOverview": "**Sequential Logic Circuits** possess memory (**Latches & Flip-Flops**), where outputs depend on both present inputs and past states—forming **Counters**, **Shift Registers**, and **Schmitt Triggers** (hysteresis comparators).",
+      "fundamentalsToAe": "1. **Flip-Flops Characteristic Equations (Memorize all 4!):**\n   - **SR:** $Q_{n+1} = S + \\overline{R} Q_n$ ($SR=0$ invalid at $S=R=1$, 2024 Q161!).\n   - **JK:** $Q_{n+1} = J\\overline{Q}_n + \\overline{K} Q_n$ ($J=K=1$ toggles; suffers from **Race-Around Condition** in level-triggered latches when $t_p > t_{pd}$ — cured by **Master-Slave JK** or **Edge-Triggering**!).\n   - **D (Delay/Data):** $Q_{n+1} = D$.\n   - **T (Toggle):** $Q_{n+1} = T\\overline{Q}_n + \\overline{T} Q_n = T \\oplus Q_n$ (2024 Q162!).\n2. **Counters ($n$ Flip-Flops):**\n   - **MOD-$N$ Counter:** Max states $= 2^n$; needs $n \\ge \\lceil\\log_2 N\\rceil$ flip-flops; unused states $= 2^n - N$; output freq $= f_{\\text{clk}} / N$ (2024 Q166!).\n   - **Ripple (Asynchronous) vs Synchronous:** Ripple has cumulative propagation delay ($n\\,t_{pd}$); Synchronous clocks all FFs simultaneously (fastest).\n   - **Ring Counter ($n$ FFs):** MOD-$n$ ($n$ states, only one `1` circulates); **Johnson (Twisted-Ring) Counter ($n$ FFs):** **MOD-$2n$** ($2n$ states, glitch-free decoding!).\n3. **Shift Registers:** SISO ($n$ clocks to load, $n-1$ to shift out), SIPO, PISO, PIPO (fastest, 1 clock).\n4. **Schmitt Trigger:** Comparator/regenerative circuit with **positive feedback** exhibiting **Hysteresis** ($V_{\\text{UTP}} \\neq V_{\\text{LTP}}$); converts noisy/slow sine waves into clean square pulses!",
+      "tamilExplanation": "**Flip-Flops:** $SR$: $S+\\overline{R}Q_n$; $JK$: $J\\overline{Q}_n+\\overline{K}Q_n$ ($J=K=1$ நிலையில் **Race-Around** ஏற்படும்; அதைத் தடுக்க Master-Slave அல்லது Edge triggering பயன்படும்); $T$: $T\\oplus Q_n$. **Counters:** $n$ FF-கள் மூலம் MOD-$2^n$ (Ripple/Sync), MOD-$n$ (Ring), **MOD-$2n$ (Johnson Counter)** அமைக்கலாம். **Schmitt Trigger** சைன் அலையைச் சதுர அலையாக மாற்றும் (Hysteresis உண்டு).",
+      "workingPrinciples": "Excitation tables tell what inputs ($J,K$ or $S,R$ or $D$ or $T$) are needed to transition from $Q_n$ to $Q_{n+1}$, essential for synchronous counter design.",
+      "applications": "Frequency dividers, digital clocks, UART serial-parallel conversion (shift registers), and switch debouncing/noise squaring (Schmitt trigger).",
+      "diagrams": [
+        {
+          "title": "Counter MOD Counts for n Flip-Flops",
+          "blocks": [
+            { "label": "Binary Ripple / Sync", "detail": "MOD = 2ⁿ (f_out = f_clk / 2ⁿ)" },
+            { "label": "Ring Counter", "detail": "MOD = n (Uses 1-hot shift)" },
+            { "label": "Johnson (Twisted)", "detail": "MOD = 2n (Q̄ₙ fed back to D₀)" },
+            { "label": "Schmitt Trigger", "detail": "Positive FB → Hysteresis VUTP − VLTP" }
+          ],
+          "caption": "Counter advances through a fixed sequence; Register stores arbitrary n-bit data (2024 Q165)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Flip-Flop Characteristic Equations & Summary",
+          "headers": ["Flip-Flop", "Characteristic Equation $Q_{n+1}$", "Special Behavior"],
+          "rows": [
+            ["SR", "$S + \\overline{R} Q_n$", "$S=R=1$ forbidden/indeterminate"],
+            ["JK", "$J\\overline{Q}_n + \\overline{K} Q_n$", "$J=K=1$ toggles (Universal FF)"],
+            ["D", "$D$", "Transparent data delay / storage"],
+            ["T", "$T \\oplus Q_n$", "Frequency divider ($f_{\\text{out}} = f_{\\text{clk}}/2$ when $T=1$)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "How many flip-flops are required to build a MOD-60 counter, a 60-state Ring counter, and a 60-state Johnson counter?",
+          "solution": "Binary MOD-60: $2^5=32 < 60 \\le 2^6=64 \\implies 6$ FFs. Ring counter: $N = 60$ FFs. Johnson counter: $2n = 60 \\implies n = 30$ FFs.",
+          "answer": "Binary: $6$ FFs; Ring: $60$ FFs; Johnson: $30$ FFs"
+        }
+      ],
+      "examPoints": [
+        "Difference between counter and register: A **register has no specific sequence of states**, whereas a counter cycles through a predetermined state sequence (2024 Q165!).",
+        "Max clock frequency of an $n$-bit ripple counter with FF delay $t_{pd}$ is $f_{\\max} = \\frac{1}{n\\,t_{pd}}$, whereas for synchronous counter it is $\\frac{1}{t_{pd} + t_{\\text{gate}}}$ (independent of $n$!).",
+        "**Schmitt trigger** uses **positive feedback** to create hysteresis ($V_H = V_{UTP} - V_{LTP}$) for noise immunity."
+      ],
+      "commonMistakes": [
+        "Confusing Ring counter (MOD-$n$) with Johnson counter (MOD-$2n$)."
+      ],
+      "quickRevisionNotes": "SR: $S+\\overline{R}Q$; JK: $J\\overline{Q}+\\overline{K}Q$; T: $T\\oplus Q$. Ring=MOD-$n$, Johnson=MOD-$2n$, Binary=MOD-$2^n$. Race-around cured by Master-Slave/Edge.",
+      "formulas": [
+        {
+          "title": "Counter Modulus & Max Clock Frequency",
+          "formulaLatex": "N_{\\text{FF,binary}} = \\lceil \\log_2 M \\rceil, \\qquad f_{\\max,\\text{ripple}} = \\frac{1}{n\\,t_{pd}}, \\qquad M_{\\text{Johnson}} = 2n",
+          "symbols": [
+            { "symbol": "M", "meaning": "Modulus (number of states)", "unit": "states" },
+            { "symbol": "t_{pd}", "meaning": "Propagation delay per flip-flop", "unit": "ns" }
+          ],
+          "unitsNote": "Ripple counter is also called asynchronous counter.",
+          "shortcutTip": "Cascading MOD-$M_1$ and MOD-$M_2$ counters yields MOD-$(M_1 \\times M_2)$!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A twisted-ring (Johnson) counter constructed using $5$ flip-flops acts as a",
+          "optionA": "MOD-5 counter",
+          "optionB": "MOD-10 counter",
+          "optionC": "MOD-16 counter",
+          "optionD": "MOD-32 counter",
+          "correctOption": "B",
+          "explanation": "A Johnson counter with $n$ flip-flops has $2n$ distinct states, so $n = 5$ gives a MOD-$10$ (decade) counter.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u7-memories-rom-pla-fpga": {
+      "conceptOverview": "Semiconductor **Memories (ROM, PROM, EPROM, EEPROM, RAM)** store binary words and also implement arbitrary combinational look-up tables. Programmable Logic Devices (**PROM, PAL, PLA, CPLD, FPGA**) map custom digital hardware onto reconfigurable silicon.",
+      "fundamentalsToAe": "1. **Memory Organization & Capacity:** Memory with $k$ address lines and $m$-bit word width has **$2^k$ locations** and total capacity **$2^k \\times m$ bits** ($1\\text{ KB} = 1024\\text{ bytes}$, $64\\text{K} \\Rightarrow 16$ address lines, 2024 Q195!).\n   - **SRAM** (6-transistor flip-flop, fast cache, no refresh) vs **DRAM** (1T-1C capacitor cell, dense, **needs periodic refresh**, volatile).\n   - **ROM Family:** Mask ROM, PROM (one-time fusible), **EPROM** (UV-light erasable via quartz window), **EEPROM / Flash** (electrically erasable byte/block).\n2. **PLDs (AND-array + OR-array Architecture!):**\n   - **PROM:** **Fixed AND array** (decoder) + **Programmable OR array**.\n   - **PAL (Programmable Array Logic):** **Programmable AND array** + **Fixed OR array** (fastest, no shared product terms).\n   - **PLA (Programmable Logic Array):** **Both AND and OR arrays are programmable** (most flexible among simple PLDs!).\n3. **FPGA (Field-Programmable Gate Array):** Built from a 2D array of **Configurable Logic Blocks (CLBs)** using **Look-Up Tables (LUTs)** + Flip-Flops, **Programmable Interconnect Matrix**, and I/O blocks (SRAM-based volatile configuration loaded at power-up).",
+      "tamilExplanation": "**Memory:** $k$ முகவரி கோடுகள் (Address lines) இருந்தால் $2^k$ இடங்களை அணுகலாம் ($64\\text{K} = 2^{16} \\Rightarrow 16\\text{ bits}$). **SRAM** வேகமானது (Refresh தேவையில்லை); **DRAM** மின்தேக்கியில் சேமிப்பதால் **Refresh** தேவை. **PLD:** **ROM** = Fixed AND + Prog OR; **PAL** = Prog AND + Fixed OR; **PLA** = இரண்டும் Programmable. **FPGA** என்பது LUT கொண்ட CLB தொகுதிகளால் ஆனது.",
+      "workingPrinciples": "Every two-level Sum-of-Products (SOP) Boolean expression maps directly onto an AND-plane feeding an OR-plane in PROM/PAL/PLA, whereas an FPGA implements arbitrary $k$-input logic in an SRAM-backed $2^k$-bit LUT.",
+      "applications": "Microcontroller boot Flash/ROM, cache SRAM, main DRAM, digital protection relays, and high-speed FPGA motor/PWM controllers.",
+      "diagrams": [
+        {
+          "title": "AND-OR Array Programmability: PROM vs PAL vs PLA",
+          "blocks": [
+            { "label": "PROM / ROM", "detail": "Fixed AND (Decoder) + Programmable OR" },
+            { "label": "PAL", "detail": "Programmable AND + Fixed OR" },
+            { "label": "PLA", "detail": "Programmable AND + Programmable OR" },
+            { "label": "FPGA", "detail": "LUT-based CLBs + Routing Matrix" }
+          ],
+          "caption": "Know which array is fixed vs programmable for each PLD!"
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "ROM vs PAL vs PLA vs FPGA",
+          "headers": ["Architecture", "AND Array", "OR Array", "Key Feature"],
+          "rows": [
+            ["PROM / ROM", "Fixed (Full $n:2^n$ decoder)", "Programmable", "Non-volatile storage / Look-up table"],
+            ["PAL", "Programmable", "Fixed", "Simple, fast, low cost"],
+            ["PLA", "Programmable", "Programmable", "Product-term sharing across outputs"],
+            ["FPGA", "LUT-based CLBs (SRAM)", "Programmable Interconnect", "Massive parallel DSP & state machines"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "How many $2\\text{K} \\times 4$ RAM chips are required to construct a $16\\text{K} \\times 8$ memory system, and how many address lines are needed for the $16\\text{K}$ system?",
+          "solution": "Chips $= \\frac{16\\text{K} \\times 8}{2\\text{K} \\times 4} = 8 \\times 2 = 16$ chips. Total locations $= 16\\text{K} = 2^{14} \\implies 14$ address lines.",
+          "answer": "$16$ chips, $14$ address lines"
+        }
+      ],
+      "examPoints": [
+        "DRAM uses 1 transistor + 1 capacitor per bit and **requires periodic refreshing**; SRAM uses 6 transistors and does **not** need refresh.",
+        "**PLA** has both programmable AND and programmable OR planes; **PAL** has programmable AND + fixed OR; **PROM** has fixed AND + programmable OR.",
+        "FPGA logic blocks primarily use **SRAM-based Look-Up Tables (LUTs)** + D flip-flops."
+      ],
+      "commonMistakes": [
+        "Swapping PAL (Programmable AND, Fixed OR) with PROM (Fixed AND, Programmable OR)."
+      ],
+      "quickRevisionNotes": "PROM = Fixed AND + Prog OR; PAL = Prog AND + Fixed OR; PLA = Both Prog. SRAM = no refresh; DRAM = needs refresh. FPGA = CLB + LUT.",
+      "formulas": [
+        {
+          "title": "Memory Capacity & Chip Count",
+          "formulaLatex": "\\text{Capacity} = 2^k \\times m\\;\\text{bits}, \\qquad N_{\\text{chips}} = \\left(\\frac{\\text{Target Depth}}{\\text{Chip Depth}}\\right) \\times \\left(\\frac{\\text{Target Width}}{\\text{Chip Width}}\\right)",
+          "symbols": [
+            { "symbol": "k", "meaning": "Number of address lines", "unit": "bits" },
+            { "symbol": "m", "meaning": "Word width (data lines)", "unit": "bits" }
+          ],
+          "unitsNote": "$1\\text{ K} = 2^{10} = 1024$, $1\\text{ M} = 2^{20}$.",
+          "shortcutTip": "$10$ bits = $1\\text{ K}$; add $1$ bit to double ($11\\to 2\\text{K}, \\dots, 16\\to 64\\text{K}$).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which programmable logic device consists of a programmable AND array followed by a programmable OR array?",
+          "optionA": "PROM",
+          "optionB": "PAL",
+          "optionC": "PLA",
+          "optionD": "Decoder",
+          "correctOption": "C",
+          "explanation": "A Programmable Logic Array (PLA) allows programming both the AND plane (product terms) and the OR plane (sum terms), unlike PROM (fixed AND) and PAL (fixed OR).",
+          "difficulty": "easy"
+        }
+      ]
+    }
+  }
+}

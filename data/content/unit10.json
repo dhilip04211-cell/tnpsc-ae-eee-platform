@@ -1,0 +1,499 @@
+{
+  "unitNumber": 10,
+  "topics": {
+    "u10-renewable-sources-solar-radiation": {
+      "conceptOverview": "**Renewable Energy Sources** (Solar, Wind, Micro-Hydel, Biomass, Geothermal, Tidal) provide sustainable low-carbon generation. Solar engineering starts with the **Solar Radiation Spectrum**, **Air Mass ($AM$)**, **Irradiance ($\\text{W/m}^2$)**, and precision **Radiation Measurement** instruments.",
+      "fundamentalsToAe": "1. **Solar Constant ($I_{sc}$):** Extraterrestrial solar irradiance outside Earth's atmosphere $= 1367\\text{ W/m}^2$ ($\\sim 1353\\text{--}1367\\text{ W/m}^2$). Standard Test Condition (**STC**) at Earth surface = **$1000\\text{ W/m}^2$**, **$25^\\circ\\text{C}$ cell temp**, **$AM\\, 1.5$**.\n2. **Solar Radiation Spectrum:** ~47% Infrared ($>700\\text{ nm}$), ~46% Visible ($400\\text{--}700\\text{ nm}$), ~7% Ultraviolet ($<400\\text{ nm}$). Peak wavelength $\\approx 500\\text{ nm}$ (green-yellow, blackbody $\\approx 5800\\text{ K}$).\n3. **Air Mass ($AM$):** $AM = \\frac{1}{\\cos\\theta_z}$ ($AM\\,0$ = outer space; $AM\\,1$ = sun directly overhead; $AM\\,1.5$ = $48.2^\\circ$ zenith angle, standard PV rating!).\n4. **Radiation Components & Instruments:**\n   - **Global Irradiance ($G_t$):** $\\text{Beam (Direct)} + \\text{Diffuse} + \\text{Reflected (Albedo)}$.\n   - **Pyranometer:** Measures **Total / Global (Beam + Diffuse)** solar radiation on a horizontal/tilted surface (thermopile or silicon sensor under hemispherical glass dome); with a **shading ring**, measures Diffuse radiation alone!\n   - **Pyrheliometer (Angstrom / Eppley):** Measures **Direct / Beam Normal** radiation only (uses narrow collimating tube + 2-axis sun tracker!).\n   - **Sunshine Recorder (Campbell-Stokes):** Glass sphere focuses beam to burn card, measuring bright sunshine hours.",
+      "tamilExplanation": "**சூரிய கதிர்வீச்சு (Solar Spectrum):** வளிமண்டலத்திற்கு வெளியே Solar Constant $= 1367\\text{ W/m}^2$; தரையில் STC மதிப்பு $1000\\text{ W/m}^2$ ($AM\\,1.5, 25^\\circ\\text{C}$). **Pyranometer:** நேரடி + சிதறிய மொத்தக் கதிர்வீச்சை (Global Radiation) அளக்கும்; **Pyrheliometer:** சூரியனை நோக்கி நேரடியாக வரும் கதிர்வீச்சை (Direct Beam) மட்டும் அளக்கும்.",
+      "workingPrinciples": "A thermopile pyranometer generates a microvolt signal proportional to the temperature difference between a blackened absorbing disc and a shaded white reference body under a double glass dome.",
+      "applications": "Solar PV plant resource assessment, solar thermal concentrator tracking (DNI from pyrheliometer), and weather stations.",
+      "diagrams": [
+        {
+          "title": "Solar Radiation Measurement Instruments",
+          "blocks": [
+            { "label": "Pyranometer", "detail": "Global = Beam + Diffuse (180° hemispherical)" },
+            { "label": "Pyranometer + Shade Ring", "detail": "Diffuse radiation only" },
+            { "label": "Pyrheliometer", "detail": "Direct Normal (DNI) only (Needs Sun Tracker)" },
+            { "label": "STC Rating", "detail": "1000 W/m², 25°C, AM 1.5" }
+          ],
+          "caption": "AM = 1 / cos(θz); Solar Constant outside atmosphere ≈ 1367 W/m²."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Pyranometer vs Pyrheliometer vs Sunshine Recorder",
+          "headers": ["Instrument", "Radiation Measured", "Tracking Required?"],
+          "rows": [
+            ["Pyranometer", "Global (Direct + Diffuse) on plane", "No (stationary, $180^\\circ$ field of view)"],
+            ["Pyrheliometer", "**Direct Normal Irradiance (DNI)** only", "**Yes** (2-axis sun tracking, $5^\\circ$ aperture)"],
+            ["Campbell-Stokes", "Duration of bright sunshine (hours)", "No"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Calculate the Air Mass ($AM$) when the sun's zenith angle $\\theta_z = 60^\\circ$ (solar altitude $30^\\circ$).",
+          "solution": "$AM = \\frac{1}{\\cos\\theta_z} = \\frac{1}{\\cos 60^\\circ} = \\frac{1}{0.5} = 2.0$.",
+          "answer": "$AM = 2.0$"
+        }
+      ],
+      "examPoints": [
+        "**Pyranometer** measures **Global** (beam + diffuse) radiation; **Pyrheliometer** measures **Direct/Beam** radiation only.",
+        "Standard Test Condition (STC) for rating solar PV panels: **$1000\\text{ W/m}^2$**, **$25^\\circ\\text{C}$**, **$AM\\,1.5$**.",
+        "Bulk of solar energy reaching Earth lies in the **visible and near-infrared** bands ($0.4\\text{--}2.5\\ \\mu\\text{m}$)."
+      ],
+      "commonMistakes": [
+        "Swapping Pyranometer (global) and Pyrheliometer (direct beam only — think 'helio' = sun-pointing tracker!)."
+      ],
+      "quickRevisionNotes": "Solar constant = $1367\\text{ W/m}^2$; STC = $1000\\text{ W/m}^2, 25^\\circ\\text{C}, AM\\,1.5$. Pyranometer = Global; Pyrheliometer = Direct beam only.",
+      "formulas": [
+        {
+          "title": "Air Mass & Global Irradiance",
+          "formulaLatex": "AM = \\frac{1}{\\cos\\theta_z}, \\qquad G_{\\text{global,horiz}} = G_{\\text{beam,normal}}\\cos\\theta_z + G_{\\text{diffuse}}",
+          "symbols": [
+            { "symbol": "\\theta_z", "meaning": "Solar zenith angle (from vertical)", "unit": "deg" },
+            { "symbol": "G", "meaning": "Solar irradiance", "unit": "W/m²" }
+          ],
+          "unitsNote": "Solar altitude angle $\\alpha = 90^\\circ - \\theta_z$.",
+          "shortcutTip": "At solar noon with sun directly overhead, $\\theta_z = 0^\\circ \\implies AM = 1.0$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which instrument is used specifically to measure ONLY direct beam solar radiation (Direct Normal Irradiance)?",
+          "optionA": "Pyranometer",
+          "optionB": "Pyrheliometer",
+          "optionC": "Anemometer",
+          "optionD": "Lux meter",
+          "correctOption": "B",
+          "explanation": "A pyrheliometer uses a collimated tube mounted on a sun tracker to accept only direct beam radiation ($\\sim 5^\\circ$ view), excluding diffuse sky light.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u10-solar-pv-cell-mppt": {
+      "conceptOverview": "A **Solar Photovoltaic (PV) Cell** is a large-area PN junction diode operating in the **fourth quadrant** to convert photons directly into DC electricity. Because PV $I$-$V$ curves are nonlinear and vary with irradiance and temperature, **Maximum Power Point Tracking (MPPT)** dynamically matches the load to peak power.",
+      "fundamentalsToAe": "1. **PV Cell Operation & Equivalent Circuit:** Light-generated photocurrent $I_L$ (or $I_{ph}$, proportional to irradiance $G$) minus dark diode current: $I = I_L - I_0\\left(e^{\\frac{q(V + I R_s)}{n k T}} - 1\\right) - \\frac{V + I R_s}{R_{sh}}$.\n   - **Effect of Irradiance ($G \\uparrow$):** $I_{sc}$ increases **linearly** with $G$, while $V_{oc}$ increases only logarithmically.\n   - **Effect of Temperature ($T \\uparrow$):** $V_{oc}$ **decreases significantly** ($\\sim -2.2\\text{ mV}/^\\circ\\text{C/cell}$, negative TC!), $I_{sc}$ increases slightly $\\Rightarrow$ **Net $P_{\\max}$ and efficiency DECREASE as temperature rises**!\n2. **Key Metrics:** **Fill Factor** $FF = \\frac{V_{mp} I_{mp}}{V_{oc} I_{sc}}$ ($\\sim 0.70\\text{--}0.82$ for crystalline Si); **Efficiency** $\\eta = \\frac{P_{\\max}}{G \\cdot A} = \\frac{V_{oc} I_{sc} FF}{G \\cdot A}$.\n3. **PV Cell Types:** **Monocrystalline Si** (highest commercial efficiency $\\approx 18\\text{--}23\\%$, dark uniform); **Polycrystalline Si** ($\\approx 15\\text{--}18\\%$, blue speckled, cheaper); **Thin-Film** (a-Si, CdTe, CIGS — lower efficiency $\\approx 10\\text{--}16\\%$, flexible, better high-temp/shade tolerance).\n4. **MPPT Algorithms:** Adjusts DC-DC converter duty cycle $D$ so $R_{\\text{in}} = V_{mp}/I_{mp}$:\n   - **Perturb & Observe (P&O):** Simple hill-climbing; oscillates slightly around MPP in steady state.\n   - **Incremental Conductance (IncCond):** Uses $\\frac{dP}{dV} = I + V\\frac{dI}{dV} = 0$ at MPP! If $I + V\\frac{\\Delta I}{\\Delta V} > 0$, **increase $V_{\\text{ref}}$** (left of MPP); if $< 0$, **decrease $V_{\\text{ref}}$** (right of MPP) — tracks rapid irradiance changes accurately (2025 Q115!).\n   - **Fractional $V_{oc}$ / $I_{sc}$:** $V_{mp} \\approx 0.76 V_{oc}$.",
+      "tamilExplanation": "**சூரிய மின்கலம் (Solar PV Cell):** ஒளித்துகள்கள் P-N சந்தியில் எலக்ட்ரான்-துளை ஜோடிகளை உருவாக்கி மின்சாரம் உற்பத்தி செய்யும். சூரிய ஒளி அதிகரித்தால் $I_{sc}$ நேர்விகிதத்தில் உயரும்; ஆனால் **வெப்பநிலை அதிகரித்தால் $V_{oc}$ மற்றும் செயல்திறன் குறையும்**! **Fill Factor** $= \\frac{V_{mp} I_{mp}}{V_{oc} I_{sc}}$. **MPPT** மூலம் அதிகபட்ச திறன் புள்ளி ($dP/dV = 0$) கண்காணிக்கப்படும்.",
+      "workingPrinciples": "Connecting PV cells in **series** adds their voltages ($V_{oc}$ scales, $I_{sc}$ fixed; requires **bypass diodes** across groups to prevent hot-spot damage under partial shading!); connecting strings in **parallel** adds currents (requires **blocking diodes**).",
+      "applications": "Utility-scale solar parks, rooftop net-metered PV, solar water pumping, and off-grid street lighting.",
+      "diagrams": [
+        {
+          "title": "PV Cell I-V & P-V Curves with MPPT",
+          "svg": "<svg viewBox='0 0 460 150' xmlns='http://www.w3.org/2000/svg'><line x1='45' y1='125' x2='420' y2='125' stroke='#64748b'/><line x1='45' y1='20' x2='45' y2='125' stroke='#64748b'/><path d='M45 45 L250 48 Q305 52 330 125' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><path d='M45 125 Q210 55 295 28 Q320 42 330 125' fill='none' stroke='#b45309' stroke-width='2.5'/><circle cx='295' cy='28' r='4' fill='#b45309'/><circle cx='295' cy='58' r='4' fill='#1d4ed8'/><line x1='295' y1='28' x2='295' y2='125' stroke='#94a3b8' stroke-dasharray='4,3'/><text x='295' y='140' text-anchor='middle' font-size='10' font-weight='bold'>Vmp</text><text x='335' y='140' font-size='10'>Voc</text><text x='20' y='48' font-size='10'>Isc</text><text x='220' y='26' font-size='11' font-weight='bold' fill='#b45309'>MPP (dP/dV = 0)</text></svg>",
+          "caption": "Left of MPP: dP/dV > 0 (increase V); Right of MPP: dP/dV < 0 (decrease V)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "PV Cell Technologies Comparison",
+          "headers": ["Type", "Typical Cell Efficiency", "Appearance & Pros"],
+          "rows": [
+            ["Monocrystalline Si", "**$18\\%\\text{--}23\\%$**", "Single crystal ingot, highest efficiency & space yield"],
+            ["Polycrystalline Si", "$15\\%\\text{--}18\\%$", "Cast multi-crystal, blue hue, lower cost"],
+            ["Thin-Film (CdTe, CIGS, a-Si)", "$10\\%\\text{--}16\\%$", "Lightweight/flexible, lower temperature degradation"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A PV module has $V_{oc} = 36\\text{ V}$, $I_{sc} = 8\\text{ A}$, $V_{mp} = 30\\text{ V}$, $I_{mp} = 7.2\\text{ A}$. Find Fill Factor and peak power.",
+          "solution": "$P_{\\max} = 30 \\times 7.2 = 216\\text{ W}$. Fill Factor $FF = \\frac{216}{36 \\times 8} = \\frac{216}{288} = 0.75$ ($75\\%$).",
+          "answer": "$FF = 0.75$, $P_{\\max} = 216\\text{ W}$"
+        }
+      ],
+      "examPoints": [
+        "Increasing cell **temperature** causes **$V_{oc}$ and $P_{\\max}$ to DROP**, even though $I_{sc}$ rises slightly!",
+        "**Bypass diodes** are connected in **parallel** (reverse-biased under normal sun) across cell substrings to bypass shaded cells; **blocking diodes** are in **series** with strings.",
+        "In Incremental Conductance MPPT: at MPP, $\\frac{\\Delta I}{\\Delta V} = -\\frac{I}{V}$ ($\\frac{dP}{dV} = 0$)."
+      ],
+      "commonMistakes": [
+        "Confusing **bypass** diode (anti-parallel across shaded cells) with **blocking** diode (series to stop reverse night current from battery)."
+      ],
+      "quickRevisionNotes": "$FF = \\frac{V_{mp}I_{mp}}{V_{oc}I_{sc}}$. Hotter cell $\\to V_{oc}\\downarrow, \\eta\\downarrow$. IncCond MPP: $dI/dV = -I/V$. Bypass diode = parallel; Blocking = series.",
+      "formulas": [
+        {
+          "title": "PV Fill Factor, Efficiency & IncCond Criterion",
+          "formulaLatex": "FF = \\frac{V_{mp} I_{mp}}{V_{oc} I_{sc}}, \\qquad \\eta = \\frac{V_{oc} I_{sc}\\, FF}{G \\cdot A}, \\qquad \\frac{dP}{dV} = I + V\\frac{dI}{dV} = 0",
+          "symbols": [
+            { "symbol": "FF", "meaning": "Fill factor (squareness of $I$-$V$ curve)", "unit": "0 to 1" },
+            { "symbol": "A", "meaning": "Active PV area", "unit": "m²" }
+          ],
+          "unitsNote": "Bandgap of crystalline silicon is $\\approx 1.12\\text{ eV}$ at $300\\text{ K}$.",
+          "shortcutTip": "If $I + V\\frac{\\Delta I}{\\Delta V} > 0$, operating point is left of MPP $\\Rightarrow$ **increase $V_{\\text{ref}}$** (2025 Q115!).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "If the ambient and cell temperature of a crystalline silicon solar PV panel increases while solar irradiance remains constant, what happens to its open-circuit voltage $V_{oc}$ and maximum power output?",
+          "optionA": "Both $V_{oc}$ and maximum power increase",
+          "optionB": "$V_{oc}$ decreases significantly and maximum power decreases",
+          "optionC": "$V_{oc}$ increases and maximum power decreases",
+          "optionD": "Both remain unchanged",
+          "correctOption": "B",
+          "explanation": "Higher temperature increases dark saturation current $I_0$ exponentially, dropping $V_{oc}$ by $\\sim 0.3\\%\\text{--}0.4\\%/^\\circ\\text{C}$ and reducing overall PV power and efficiency.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u10-microhydel-power": {
+      "conceptOverview": "**Micro-Hydel Power Systems** (typically up to **$100\\text{ kW}$**; Mini-hydro $100\\text{ kW}\\text{--}1\\text{ MW}$; Small hydro up to $25\\text{ MW}$ in India) convert potential/kinetic energy of small streams and canal drops into clean electricity using **run-of-river** diversion without large dams.",
+      "fundamentalsToAe": "1. **Classification (MNRE India):** Pico ($< 5\\text{ kW}$), **Micro ($\\le 100\\text{ kW}$)**, Mini ($101\\text{ kW}\\text{--}2\\text{ MW}$), Small ($2\\text{--}25\\text{ MW}$).\n2. **Hydraulic Power Equation:** $P_{\\text{elec}} = \\rho\\, g\\, Q\\, H_{\\text{net}}\\, \\eta_{\\text{overall}} = 9.81\\, Q\\, H_{\\text{net}}\\, \\eta$ [kW], where $\\rho = 1000\\text{ kg/m}^3$, $g = 9.81\\text{ m/s}^2$, $Q$ = flow rate ($\\text{m}^3/\\text{s}$), $H_{\\text{net}} = H_{\\text{gross}} - H_{\\text{loss}}$ (m), $\\eta = \\eta_{\\text{turbine}} \\times \\eta_{\\text{gen}} \\approx 0.65\\text{--}0.85$.\n3. **Components:** Intake weir & desilting basin $\\rightarrow$ Headrace channel $\\rightarrow$ Forebay tank $\\rightarrow$ Penstock pipe $\\rightarrow$ Turbine + Electronic Load Controller (ELC) + Generator $\\rightarrow$ Tailrace.\n4. **Turbine Selection by Head:**\n   - **Pelton / Turgo (Impulse):** High head, low flow.\n   - **Crossflow (Banki-Michell):** Medium-to-low head, flat efficiency curve over wide partial flows (very popular in micro-hydel!).\n   - **Francis / Kaplan / Propeller (Reaction):** Medium to ultra-low head, high flow.\n   - **Generators & Control:** **Induction Generator (SEIG)** with capacitor bank or Synchronous Generator regulated by **Electronic Load Controller (ELC)** dumping excess power into ballast resistors to hold frequency constant at $50\\text{ Hz}$!",
+      "tamilExplanation": "**Micro-Hydel மின்உற்பத்தி:** $100\\text{ kW}$ வரையிலான சிறிய நீர்வீழ்ச்சி/கால்வாய் மின் நிலையம் (பெரிய அணை தேவையில்லை — Run-of-river). திறன் சமன்பாடு: $P = 9.81\\, Q\\, H\\, \\eta\\;(\\text{kW})$. இதில் அதிர்வெண்ணை ($50\\text{ Hz}$) நிலையாக வைத்திருக்க **Electronic Load Controller (ELC)** அதிகப்படியான மின்சாரத்தை Ballast சுமைக்குத் திருப்பிவிடும்.",
+      "workingPrinciples": "Instead of expensive mechanical hydraulic governors, micro-hydel systems keep water flow constant and use a thyristor-based Electronic Load Controller (ELC) so total load ($P_{\\text{consumer}} + P_{\\text{ballast}}$) stays constant, stabilizing speed and frequency.",
+      "applications": "Remote hilly village electrification, irrigation canal-drop micro-hydro plants, and run-of-river rural microgrids.",
+      "diagrams": [
+        {
+          "title": "Micro-Hydel Run-of-River Flow Chain",
+          "blocks": [
+            { "label": "Weir + Desilter", "detail": "Diverts stream & removes sand" },
+            { "label": "Forebay + Penstock", "detail": "Pressurized pipe to turbine" },
+            { "label": "Turbine + Gen", "detail": "Pelton / Crossflow / Kaplan" },
+            { "label": "ELC Ballast Control", "detail": "Keeps P_total constant → 50 Hz!" }
+          ],
+          "caption": "P_elec (kW) = 9.81 × Q (m³/s) × H_net (m) × η_overall."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Hydro Turbines by Head & Action",
+          "headers": ["Turbine", "Action Type", "Head Range", "Micro-Hydel Fit"],
+          "rows": [
+            ["Pelton / Turgo", "Impulse (Atmospheric)", "High head ($>50\\text{ m}$)", "Mountain streams"],
+            ["Crossflow (Banki)", "Impulse (2-stage)", "Medium/Low ($5\\text{--}100\\text{ m}$)", "Wide flow variation, easy fabrication"],
+            ["Francis", "Reaction (Radial-axial)", "Medium ($10\\text{--}300\\text{ m}$)", "Mini/Small hydro"],
+            ["Kaplan / Propeller", "Reaction (Axial)", "Low ($2\\text{--}20\\text{ m}$)", "Irrigation canal drops"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A micro-hydel site has net head $H = 25\\text{ m}$, flow $Q = 0.4\\text{ m}^3/\\text{s}$, and overall efficiency $75\\%$. Find electrical power output.",
+          "solution": "$P = 9.81 \\times 0.4 \\times 25 \\times 0.75 = 73.58\\text{ kW}$.",
+          "answer": "$73.58\\text{ kW}$"
+        }
+      ],
+      "examPoints": [
+        "Micro-hydel classification ceiling in India (MNRE) is **$100\\text{ kW}$** (Small hydro up to $25\\text{ MW}$).",
+        "**Electronic Load Controller (ELC)** replaces mechanical governors in micro-hydel plants by diverting surplus power to a dump/ballast load.",
+        "Run-of-river micro-hydel requires minimal reservoir storage and avoids major ecological displacement."
+      ],
+      "commonMistakes": [
+        "Forgetting to convert flow rate from liters/sec to $\\text{m}^3/\\text{s}$ ($1000\\text{ L/s} = 1\\text{ m}^3/\\text{s}$) before applying $9.81 Q H \\eta$."
+      ],
+      "quickRevisionNotes": "Micro-hydel $\\le 100\\text{ kW}$. $P = 9.81 Q H \\eta\\;(\\text{kW})$. ELC keeps constant generator load. Pelton=high head, Kaplan=low head, Crossflow=wide flow.",
+      "formulas": [
+        {
+          "title": "Micro-Hydel Power Output Equation",
+          "formulaLatex": "P_{\\text{elec}} = 9.81\\, Q\\, H_{\\text{net}}\\, \\eta_{\\text{overall}} \\;(\\text{kW})",
+          "symbols": [
+            { "symbol": "Q", "meaning": "Volumetric water flow rate", "unit": "m³/s" },
+            { "symbol": "H_{\\text{net}}", "meaning": "Net hydraulic head", "unit": "m" }
+          ],
+          "unitsNote": "$1\\text{ m}^3/\\text{s} = 1000\\text{ L/s}$; $\\rho g = 9.81\\text{ kN/m}^3$.",
+          "shortcutTip": "Quick estimate: $P \\approx 7\\, Q\\, H$ kW at $\\sim 71\\%$ overall efficiency!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a run-of-river micro-hydel power plant using a constant-flow turbine, frequency is most economically regulated by",
+          "optionA": "A massive surge tank and mechanical governor",
+          "optionB": "An Electronic Load Controller (ELC) feeding a ballast load",
+          "optionC": "A variable-pitch Pelton runner",
+          "optionD": "Battery-only DC excitation",
+          "correctOption": "B",
+          "explanation": "An ELC senses generator frequency and diverts unused electrical power to a resistive ballast (dump) load so total load stays constant, holding turbine speed steady.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u10-wind-energy-turbines-mppt-generators": {
+      "conceptOverview": "**Wind Energy Conversion Systems (WECS)** extract kinetic energy from moving air ($P_w = \\frac{1}{2}\\rho A v^3$) up to the theoretical **Betz Limit ($C_{p,\\max} = 59.3\\%$)**, using **HAWT/VAWT** turbines, **MPPT**, careful **Site Selection**, and **SCIG, DFIG, or PMSG** generators.",
+      "fundamentalsToAe": "1. **Wind Power & Betz Limit:** Available wind power $P_{\\text{wind}} = \\frac{1}{2} \\rho A v^3$ (scales with **cube of wind speed $v^3$** and square of rotor diameter $D^2$!). Extracted power $P_t = C_p(\\lambda, \\beta) \\frac{1}{2} \\rho A v^3$.\n   - **Power Coefficient $C_p$:** Ratio of turbine output power to available wind power (2024 Q7!). **Betz Limit:** Maximum theoretical $C_p = \\frac{16}{27} = 59.26\\%$ (when downstream wind slows to $v_2 = v_1/3$!).\n   - **Tip-Speed Ratio ($\\lambda$):** $\\lambda = \\frac{\\omega_r R}{v}$ (optimal $\\lambda \\approx 6\\text{--}8$ for 3-blade HAWT).\n2. **Turbine Types & Operating Speeds:** **HAWT** (Horizontal Axis — 3-blade upwind, high $C_p$, needs **yaw** control & pitch control) vs **VAWT** (Vertical Axis — Darrieus 'eggbeater', Savonius drag-type; **omnidirectional — no yaw needed**, heavy gearbox at ground, lower $C_p$).\n   - **Speed Regions:** Cut-in ($\\sim 3\\text{--}4\\text{ m/s}$) $\\to$ **MPPT** ($P \\propto v^3$, pitch $\\beta=0$) $\\to$ Rated ($\\sim 12\\text{ m/s}$, **pitch control** holds rated power!) $\\to$ Cut-out/Furling ($\\sim 25\\text{ m/s}$, brakes/feathers blades for storm safety).\n3. **Site Selection:** High annual average wind speed ($>6\\text{ m/s}$), Weibull distribution, smooth open terrain (low turbulence/wind shear), coastal/ridge corridors (e.g., Muppandal in Tamil Nadu!), grid proximity.\n4. **Wind Generators:**\n   - **SCIG (Fixed-Speed):** Direct grid-connected via gearbox + soft starter + shunt capacitors (absorbs reactive power!).\n   - **DFIG (Doubly-Fed Induction Generator):** Wound-rotor IM; stator direct to grid, rotor fed via **back-to-back converters rated at only ~30% of machine power** ($\\pm 30\\%$ slip range!), full 4-quadrant $P/Q$ control.\n   - **PMSG (Direct-Drive Variable-Speed):** Multi-pole permanent magnet synchronous generator + **full-scale (100%)** back-to-back converter; eliminates gearbox!",
+      "tamilExplanation": "**காற்றாலை திறன்:** $P = \\frac{1}{2} \\rho A v^3 C_p$. காற்று வேகம் இரட்டிப்பானால் திறன் **$8$ மடங்கு** ($2^3$) உயரும்! **Betz Limit:** அதிகபட்ச கோட்பாட்டு செயல்திறன் $C_{p,\\max} = \\frac{16}{27} = 59.3\\%$. **VAWT (Savonius/Darrieus)** காற்றின் திசையைப் பொறுத்து திரும்பத் தேவையில்லை (**No Yaw**). **DFIG**-இல் Rotor Converter மதிப்பீடு ~30% மட்டுமே தேவை.",
+      "workingPrinciples": "Wind MPPT tracks optimal tip-speed ratio $\\lambda_{\\text{opt}}$ by commanding optimal rotor torque $T_{\\text{ref}} = K_{\\text{opt}}\\omega_r^2$ (or $P_{\\text{ref}} = K\\omega_r^3$) as wind speed fluctuates below rated speed.",
+      "applications": "Onshore wind farms (Muppandal/Aralvaimozhi TN), offshore 5–15 MW PMSG turbines, and hybrid solar-wind microgrids.",
+      "diagrams": [
+        {
+          "title": "Wind Power Curve & Generator Topologies",
+          "blocks": [
+            { "label": "Cut-in (~3.5 m/s)", "detail": "Turbine starts generating" },
+            { "label": "MPPT Zone", "detail": "P ∝ v³ (Hold λ_opt = ωR/v)" },
+            { "label": "Rated (~12–25 m/s)", "detail": "Pitch control caps P at Prated" },
+            { "label": "SCIG / DFIG / PMSG", "detail": "Fixed / 30%-Conv / Gearless 100%-Conv" }
+          ],
+          "caption": "Betz Limit: Cp,max = 16/27 ≈ 59.26%."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Wind Generator Technologies: SCIG vs DFIG vs PMSG",
+          "headers": ["Generator", "Speed Range", "Converter Rating", "Gearbox Needed?"],
+          "rows": [
+            ["SCIG", "Fixed ($\\sim 1\\%$ slip)", "None (soft-starter only)", "Yes (multi-stage)"],
+            ["**DFIG**", "Variable ($\\pm 30\\%$ around $N_s$)", "**~30% of rated MVA** (rotor side)", "Yes"],
+            ["**PMSG**", "Full variable ($0\\text{--}100\\%$)", "100% full-scale back-to-back", "**No** (direct-drive multi-pole)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Air of density $\\rho = 1.225\\text{ kg/m}^3$ blows at $10\\text{ m/s}$ through a wind rotor of swept area $A = 1000\\text{ m}^2$. Find total wind power and maximum Betz extractable power.",
+          "solution": "$P_{\\text{wind}} = \\frac{1}{2} \\times 1.225 \\times 1000 \\times 10^3 = 612.5\\text{ kW}$. Max Betz power $= \\frac{16}{27} \\times 612.5 = 362.96\\text{ kW}$ (cf. 2025 Q102!).",
+          "answer": "$P_{\\text{wind}} = 612.5\\text{ kW}$, $P_{\\text{Betz}} = 363\\text{ kW}$"
+        }
+      ],
+      "examPoints": [
+        "**Power coefficient $C_p$** = $\\frac{\\text{Power output from wind machine}}{\\text{Power available in wind}}$ (2024 Q7!), capped at **Betz limit $= 16/27 = 59.3\\%$** (2025 Q102!).",
+        "Wind power varies as **$v^3$** (so doubling wind speed gives **$8\\times$** power!) and **$D^2$**.",
+        "Savonius VAWT has high starting torque (drag-based, low $C_p$); Darrieus VAWT is lift-based (low starting torque, higher $C_p$)."
+      ],
+      "commonMistakes": [
+        "Forgetting to multiply $\\frac{1}{2}\\rho A v^3$ by $\\frac{16}{27}$ ($0.5926$) when a question specifically asks for **maximum extractable / Betz power** (watch 2025 Q102!)."
+      ],
+      "quickRevisionNotes": "$P_w = \\frac{1}{2}\\rho A v^3$. Betz limit $C_p = 16/27 = 59.3\\%$. $\\lambda = \\omega R/v$. VAWT = no yaw. DFIG = 30% converter; PMSG = gearless 100% converter.",
+      "formulas": [
+        {
+          "title": "Wind Power, Betz Limit & Tip-Speed Ratio",
+          "formulaLatex": "P_t = \\frac{1}{2}\\rho A v^3 C_p, \\qquad C_{p,\\max} = \\frac{16}{27} \\approx 59.3\\%, \\qquad \\lambda = \\frac{\\omega_r R}{v}",
+          "symbols": [
+            { "symbol": "\\rho", "meaning": "Air density ($\\approx 1.225$ at sea level)", "unit": "kg/m³" },
+            { "symbol": "v", "meaning": "Free-stream wind velocity", "unit": "m/s" }
+          ],
+          "unitsNote": "Swept area $A = \\pi R^2 = \\frac{\\pi D^2}{4}$.",
+          "shortcutTip": "If wind speed increases by $26\\%$ ($1.26\\times$), $1.26^3 \\approx 2\\times$ power!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "According to the Betz limit, the maximum theoretical fraction of kinetic energy that an ideal wind turbine can extract from an unobstructed wind stream is",
+          "optionA": "$33.3\\%$",
+          "optionB": "$59.3\\%$",
+          "optionC": "$75.0\\%$",
+          "optionD": "$100\\%$",
+          "correctOption": "B",
+          "explanation": "Betz's momentum theory shows maximum power coefficient $C_{p,\\max} = \\frac{16}{27} \\approx 59.26\\%$ when downstream wind speed equals $1/3$ of upstream speed.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u10-smart-grid-electric-vehicles-v2g-g2v": {
+      "conceptOverview": "A **Smart Grid** superimposes bidirectional digital communication, **PMUs/WAMS**, **AMI smart meters**, and automated **self-healing** over the power grid to integrate intermittent renewables and **Electric Vehicles (EVs)** operating in **G2V (charging)** and **V2G (grid support discharging)** modes.",
+      "fundamentalsToAe": "1. **Smart Grid Features:** Two-way power & information flow, **AMI (Advanced Metering Infrastructure)**, **PMU (Phasor Measurement Unit)** synchronized via GPS (~30–50 frames/sec vs SCADA 2–4 sec!), **Self-healing FLISR** (Fault Location, Isolation & Service Restoration), Demand Response (DR), Microgrids (grid-connected & islanded modes).\n2. **Electric Vehicles (EVs):** **BEV** (all-electric battery only), **HEV** (ICE + battery, no plug), **PHEV** (plug-in + ICE), **FCEV** (hydrogen fuel cell).\n   - **Series Hybrid:** Only **electric motor** propels wheels (ICE drives generator only).\n   - **Parallel Hybrid:** **Both ICE and electric motor** mechanically couple to propel wheels (2026 Q9!).\n3. **G2V vs V2G:**\n   - **G2V (Grid-to-Vehicle):** Controlled unidirectional/smart charging (scheduled during off-peak/solar noon to flatten duck curve).\n   - **V2G (Vehicle-to-Grid):** **Bidirectional** charger/inverter discharges EV battery back into grid during peak demand, providing **peak shaving, frequency regulation (spinning reserve), and reactive power support** (requires bidirectional AC-DC + DC-DC power electronics!).",
+      "tamilExplanation": "**Smart Grid:** இருதிசை (Two-way) மின்சாரம் மற்றும் தகவல் தொடர்பு கொண்ட நவீன மின் கட்டமைப்பு (**AMI, PMU, Self-healing**). **EV வகைகள்:** Series Hybrid-இல் மின் மோட்டார் மட்டுமே சக்கரத்தை இயக்கும்; **Parallel Hybrid**-இல் ICE மற்றும் மோட்டார் இரண்டும் சக்கரத்திற்கு ஆற்றல் தரும். **G2V** = கிரிட்டிலிருந்து EV சார்ஜ் செய்தல்; **V2G** = உச்ச நேரத்தில் EV பேட்டரியிலிருந்து கிரிட்டிற்கு மின்சாரம் திரும்பக் கொடுத்தல்.",
+      "workingPrinciples": "V2G uses a bidirectional four-quadrant active front-end converter so the EV charger can inject or absorb active power ($\\pm P$) and reactive power ($\\pm Q$) on command from an aggregator.",
+      "applications": "AMI smart metering, GPS-synchrophasor grid monitoring, EV smart charging stations, and V2G peak-load shaving.",
+      "diagrams": [
+        {
+          "title": "Smart Grid Bidirectional Flow: G2V vs V2G",
+          "blocks": [
+            { "label": "Smart Grid Core", "detail": "AMI + PMU (GPS) + Self-Healing FLISR" },
+            { "label": "G2V (Charging)", "detail": "Grid → Bidirectional Charger → EV Battery" },
+            { "label": "V2G (Grid Support)", "detail": "EV Battery → Inverter → Peak Shaving & f-Reg" }
+          ],
+          "caption": "V2G requires bidirectional power converters and two-way aggregator communication."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Conventional Grid vs Smart Grid",
+          "headers": ["Feature", "Conventional Grid", "Smart Grid"],
+          "rows": [
+            ["Power & Data Flow", "Unidirectional (Central gen $\\to$ Consumer)", "**Bidirectional** (Prosumers, Solar, V2G)"],
+            ["Monitoring", "Electromechanical meters, slow SCADA", "**AMI Smart Meters + GPS PMUs**"],
+            ["Outage Recovery", "Manual crew patrol", "**Self-healing** automatic isolation & restoration"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "An EV fleet of $1000$ cars each injects $7\\text{ kW}$ during a 2-hour evening peak in V2G mode. How much peak power and energy do they supply?",
+          "solution": "Power $= 1000 \\times 7\\text{ kW} = 7\\text{ MW}$. Energy $= 7\\text{ MW} \\times 2\\text{ h} = 14\\text{ MWh}$.",
+          "answer": "$7\\text{ MW}$ peak power, $14\\text{ MWh}$ energy"
+        }
+      ],
+      "examPoints": [
+        "**Parallel Hybrid EV**: Both ICE and electric motor mechanically feed power to propel the wheels (unlike Series Hybrid where only the electric motor drives the wheels — 2026 Q9!).",
+        "**V2G** enables EVs to act as distributed energy storage for **frequency regulation, peak shaving, and voltage/VAR support**.",
+        "**PMUs (Synchrophasors)** use **GPS** time-stamping to measure voltage/current phase angles across wide grids in real time."
+      ],
+      "commonMistakes": [
+        "Assuming V2G requires only an ordinary diode rectifier charger (V2G strictly requires a **bidirectional** inverter/charger!)."
+      ],
+      "quickRevisionNotes": "Smart Grid = bidirectional + AMI + GPS PMU + Self-healing. G2V = charging; V2G = bidirectional grid support. Parallel HEV = both ICE + motor drive wheels.",
+      "formulas": [
+        {
+          "title": "G2V Charging Time & V2G Power",
+          "formulaLatex": "t_{\\text{charge}} = \\frac{E_{\\text{batt}}(\\Delta\\text{SoC})}{P_{\\text{chg}} \\cdot \\eta_{\\text{chg}}}, \\qquad S_{\\text{V2G}} = P_{\\text{V2G}} + j Q_{\\text{V2G}}",
+          "symbols": [
+            { "symbol": "E_{\\text{batt}}", "meaning": "Battery pack energy capacity", "unit": "kWh" },
+            { "symbol": "\\Delta\\text{SoC}", "meaning": "Change in state of charge", "unit": "0 to 1" }
+          ],
+          "unitsNote": "EV regenerative braking recovers kinetic energy back into battery ($Q2/Q4$).",
+          "shortcutTip": "DC fast charging bypasses onboard AC-DC charger and feeds battery DC bus directly.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In Vehicle-to-Grid (V2G) technology, an electric vehicle primarily contributes to the power grid by",
+          "optionA": "Drawing uncontrolled high current during peak hours",
+          "optionB": "Supplying stored battery power back for peak shaving and frequency/voltage support",
+          "optionC": "Replacing all substation protection relays",
+          "optionD": "Operating only with unidirectional diode rectifiers",
+          "correctOption": "B",
+          "explanation": "V2G uses bidirectional chargers to discharge EV batteries back into the grid during peaks or frequency dips, turning parked EVs into distributed grid storage.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u10-fuel-cells": {
+      "conceptOverview": "A **Fuel Cell** is an **electrochemical energy conversion device** (2024 Q1!) that continuously converts the chemical energy of a fuel (**Hydrogen**, 2024 Q2!) and oxidant (Oxygen/Air) directly into DC electricity and water—and **is NOT limited by the 2nd Law of Thermodynamics (Carnot Limit)** (2024 Q4!).",
+      "fundamentalsToAe": "1. **Core Principles:** Unlike batteries (closed stored reactants), fuel cells generate electricity continuously as long as $H_2$ and $O_2$ are supplied. Ideal open-circuit voltage of $H_2\\text{--}O_2$ cell $= 1.23\\text{ V}$ at $25^\\circ\\text{C}$ ($\\Delta G / (2F)$). Not a heat engine $\\Rightarrow$ **NOT limited by Carnot / 2nd Law of Thermodynamics**!\n2. **Five Major Fuel Cell Types (Memorize Electrolyte & Temp!):**\n   - **PEMFC (Proton Exchange / Polymer Electrolyte):** Nafion membrane ($H^+$ ions), **$60\\text{--}80^\\circ\\text{C}$**, fast start, **EVs & portable** (Pt catalyst, CO sensitive).\n   - **AFC (Alkaline):** KOH electrolyte ($OH^-$ ions), $60\\text{--}90^\\circ\\text{C}$, spacecraft (Apollo), needs pure $H_2/O_2$.\n   - **PAFC (Phosphoric Acid):** $H_3PO_4$ ($H^+$), $150\\text{--}200^\\circ\\text{C}$, stationary CHP ($\\sim 40\\%\\text{ elec}$).\n   - **MCFC (Molten Carbonate):** $Li_2CO_3/K_2CO_3$ ($CO_3^{2-}$), $\\sim 650^\\circ\\text{C}$, cogeneration.\n   - **SOFC (Solid Oxide):** Yttria-stabilized zirconia YSZ ($O^{2-}$ ions), **$600\\text{--}1000^\\circ\\text{C}$**, size $5\\text{ kW}\\text{--}3\\text{ MW}$, **highest electrical efficiency $45\\%\\text{--}65\\%$** (2024 Q6!), internal fuel reforming!",
+      "tamilExplanation": "**Fuel Cell (எரிபொருள் மின்கலம்):** இது ஒரு **Electrochemical** சாதனம் (2024 Q1); **ஹைட்ரஜனை (Hydrogen)** எரிபொருளாகப் பயன்படுத்தி நேர்மின்சாரம் ($1.23\\text{ V}$/cell) உற்பத்தி செய்யும். இது வெப்ப இயந்திரம் அல்ல என்பதால் **Carnot / 2-வது வெப்ப இயக்கவியல் விதியால் (2nd Law of Thermodynamics) கட்டுப்படுத்தப்படுவதில்லை** (2024 Q4!). **SOFC** $45\\%\\text{--}65\\%$ செயல்திறன் தரும்.",
+      "workingPrinciples": "At the anode: $H_2 \\to 2H^+ + 2e^-$; electrons flow through the external DC load while protons pass through the PEM electrolyte to the cathode: $\\frac{1}{2}O_2 + 2H^+ + 2e^- \\to H_2O$ (clean water + heat!).",
+      "applications": "FCEV vehicles (PEMFC), distributed CHP & microgrids (SOFC, PAFC), and space missions (AFC).",
+      "diagrams": [
+        {
+          "title": "H₂-O₂ Fuel Cell Electrochemistry & Types",
+          "blocks": [
+            { "label": "PEMFC (80°C)", "detail": "Polymer membrane (H⁺) → EVs / Portable" },
+            { "label": "PAFC (200°C)", "detail": "H₃PO₄ (H⁺) → Commercial CHP" },
+            { "label": "MCFC (650°C)", "detail": "Molten Carbonate (CO₃²⁻) → Utility CHP" },
+            { "label": "SOFC (800–1000°C)", "detail": "Ceramic YSZ (O²⁻) → 45–65% eff (5kW–3MW)" }
+          ],
+          "caption": "Ideal H₂-O₂ cell voltage E⁰ = −ΔG / (2F) ≈ 1.23 V at 25°C."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Fuel Cell Types Summary",
+          "headers": ["Type", "Electrolyte & Mobile Ion", "Operating Temp", "Electrical Efficiency"],
+          "rows": [
+            ["PEMFC", "Solid Polymer (Nafion) / $H^+$", "$60\\text{--}80^\\circ\\text{C}$", "$40\\%\\text{--}55\\%$"],
+            ["AFC", "Aqueous $\\text{KOH}$ / $OH^-$", "$60\\text{--}90^\\circ\\text{C}$", "$50\\%\\text{--}60\\%$"],
+            ["PAFC", "Phosphoric Acid / $H^+$", "$150\\text{--}200^\\circ\\text{C}$", "$37\\%\\text{--}42\\%$"],
+            ["SOFC", "Solid Ceramic (YSZ) / $O^{2-}$", "$600\\text{--}1000^\\circ\\text{C}$", "**$45\\%\\text{--}65\\%$** (2024 Q6)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A PEM fuel cell stack uses $50$ cells in series, each operating at $0.7\\text{ V}$ and $200\\text{ A}$. Find total stack voltage and power output.",
+          "solution": "$V_{\\text{stack}} = 50 \\times 0.7 = 35\\text{ V}$. $P = V I = 35 \\times 200 = 7000\\text{ W} = 7\\text{ kW}$.",
+          "answer": "$35\\text{ V}$, $7\\text{ kW}$"
+        }
+      ],
+      "examPoints": [
+        "Fuel cell is an **electrochemical** energy conversion device (2024 Q1) consuming **Hydrogen** (2024 Q2).",
+        "Fuel cell efficiency is **NOT limited by the 2nd Law of Thermodynamics / Carnot limit** (2024 Q4!).",
+        "SOFC ($5\\text{ kW}\\text{--}3\\text{ MW}$) achieves **$45\\%\\text{--}65\\%$** electrical efficiency (2024 Q6!, $>80\\%$ in CHP)."
+      ],
+      "commonMistakes": [
+        "Saying fuel cells are Carnot-limited (only thermal heat engines are Carnot-limited; electrochemical cells convert Gibbs free energy $\\Delta G$ directly!)."
+      ],
+      "quickRevisionNotes": "Electrochemical, burns $H_2$, NOT limited by 2nd Law (Carnot). $E^0 = 1.23\\text{ V}$. PEMFC = EVs ($80^\\circ\\text{C}$); SOFC = $45\\text{--}65\\%$ eff ($800\\text{--}1000^\\circ\\text{C}$).",
+      "formulas": [
+        {
+          "title": "Fuel Cell Ideal Voltage & Thermodynamic Efficiency",
+          "formulaLatex": "E^0 = \\frac{-\\Delta G}{n F} \\approx 1.23\\text{ V}, \\qquad \\eta_{\\max} = \\frac{\\Delta G}{\\Delta H} \\approx 83\\%\\;(\\text{at } 25^\\circ\\text{C})",
+          "symbols": [
+            { "symbol": "\\Delta G, \\Delta H", "meaning": "Gibbs free energy & enthalpy change", "unit": "J/mol" },
+            { "symbol": "F", "meaning": "Faraday constant ($96,485$)", "unit": "C/mol" }
+          ],
+          "unitsNote": "$n = 2$ electrons per mole of $H_2$ oxidized.",
+          "shortcutTip": "Practical loaded single-cell voltage is $\\sim 0.6\\text{--}0.8\\text{ V}$ due to activation, ohmic, and mass-transport losses.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Why can a hydrogen-oxygen fuel cell theoretically achieve higher conversion efficiency than a conventional steam turbine plant at low temperatures?",
+          "optionA": "It operates at $5000\\text{ K}$",
+          "optionB": "It converts chemical free energy directly into electrical energy and is not Carnot-limited by the 2nd Law",
+          "optionC": "It violates the 1st Law of Thermodynamics",
+          "optionD": "It stores mechanical momentum",
+          "correctOption": "B",
+          "explanation": "As an electrochemical converter rather than a heat engine, a fuel cell converts Gibbs free energy directly into electricity without a thermal Carnot cycle (2024 Q4).",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u10-batteries-and-supercapacitors": {
+      "conceptOverview": "**Batteries** provide **high energy density** via bulk electrochemical redox reactions (**Lead-Acid, NiCd, NiMH, Li-Ion, Flow Batteries**), whereas **Supercapacitors (EDLCs)** provide **very high power density** (2024 Q3!), rapid charge/discharge, and $>500,000$ cycle life via electrostatic double-layer charge storage.",
+      "fundamentalsToAe": "1. **Battery Key Metrics:**\n   - **Capacity (Ah):** $Q = I \\times t$ (2024 Q5: $150\\text{ Ah}$ discharged in $5\\text{ h} \\Rightarrow I = 150/5 = 30\\text{ A}$!). **C-Rate:** $1\\text{C}$ discharges rated Ah in $1\\text{ h}$; $0.2\\text{C}$ in $5\\text{ h}$.\n   - **SoC & DoD:** $\\text{SoC} + \\text{DoD} = 100\\%$. **Peukert's Law:** Effective capacity decreases at high discharge currents ($C_p = I^k t$).\n2. **Battery Chemistries:**\n   - **Lead-Acid ($2.0\\text{ V/cell}$):** Low cost, heavy, $30\\text{--}50\\text{ Wh/kg}$, suffers sulfation if deeply discharged; electrolyte specific gravity $\\approx 1.28$ (charged) $\\to 1.15$ (discharged).\n   - **NiCd / NiMH ($1.2\\text{ V/cell}$):** Rugged, NiCd suffers **memory effect** & toxic Cd; NiMH higher capacity.\n   - **Lithium-Ion ($3.6\\text{--}3.7\\text{ V/cell}$, LFP $3.2\\text{ V}$):** **Highest energy density ($150\\text{--}260\\text{ Wh/kg}$)**, $>95\\%$ Coulombic efficiency, no memory effect, needs **BMS** against overcharge/thermal runaway.\n   - **Vanadium Redox Flow Battery (VRFB):** Scales power (stack) and energy (electrolyte tank size) **independently** — ideal for multi-hour grid storage!\n3. **Supercapacitors (Ultracapacitors / EDLC):** Store charge electrostatically across nanoporous carbon electrodes ($C = \\varepsilon A / d$ with $d \\sim \\text{nm}$ $\\Rightarrow$ thousands of Farads, $2.7\\text{ V/cell}$). **Highest power density** (10–100× battery, 2024 Q3!), $500,000+$ cycles, millisecond response, **lower energy density** ($5\\text{--}15\\text{ Wh/kg}$) than Li-Ion; $E = \\frac{1}{2} C V^2$.",
+      "tamilExplanation": "**Battery:** திறன் $\\text{Ah} = I \\times t$ ($150\\text{ Ah}$ பேட்டரியை $5$ மணி நேரத்தில் இறக்கினால் $30\\text{ A}$ கிடைக்கும், 2024 Q5!). **Li-Ion ($3.6\\text{ V}$/cell)** அதிக ஆற்றல் அடர்த்தி (High Energy Density) கொண்டது; **Memory effect இல்லை**. **Supercapacitor (Ultracapacitor):** மிக அதிக திறன் அடர்த்தி (**High Power Density** — 2024 Q3!), விரைவான சார்ஜ்/டிஸ்சார்ஜ் மற்றும் லட்சக்கணக்கான சுழற்சிகள் கொண்டது.",
+      "workingPrinciples": "On the **Ragone Plot** (Specific Power vs Specific Energy), **Supercapacitors** sit at the top-left (**high power density**, moderate energy), whereas **Li-Ion / Fuel Cells** sit toward the right (**high energy density**).",
+      "applications": "EV traction packs (Li-Ion NMC/LFP), EV regenerative-braking pulse buffers & grid STATCOM ride-through (Supercapacitors), substation DC backup (Lead-Acid/NiCd), and utility grid shifting (Flow/BESS).",
+      "diagrams": [
+        {
+          "title": "Ragone Trade-Off: Batteries vs Supercapacitors vs Fuel Cells",
+          "blocks": [
+            { "label": "Supercapacitors", "detail": "Highest Power Density | 500k+ cycles | Low Energy Density" },
+            { "label": "Li-Ion Batteries", "detail": "High Energy Density (150–260 Wh/kg) | 3.6–3.7V | BMS" },
+            { "label": "Lead-Acid", "detail": "2.0V/cell | Lowest cost | Specific gravity 1.28→1.15" },
+            { "label": "Fuel Cells", "detail": "Highest Energy (Continuous H₂) | Slow transient" }
+          ],
+          "caption": "Hybrid ESS pairs Li-Ion (energy) + Supercapacitor (high-power peaks)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Lead-Acid vs NiMH vs Li-Ion vs Supercapacitor",
+          "headers": ["Device", "Nominal Cell V", "Energy Density", "Power Density & Cycle Life"],
+          "rows": [
+            ["Lead-Acid", "$2.0\\text{ V}$", "Low ($30\\text{--}50\\text{ Wh/kg}$)", "Moderate power, $300\\text{--}500$ cycles"],
+            ["NiMH", "$1.2\\text{ V}$", "Medium ($60\\text{--}100\\text{ Wh/kg}$)", "Robust, $500\\text{--}1000$ cycles"],
+            ["**Li-Ion**", "$3.2\\text{--}3.7\\text{ V}$", "**High ($150\\text{--}260\\text{ Wh/kg}$)**", "High efficiency ($95\\%$), $1000\\text{--}4000$ cycles"],
+            ["**Supercapacitor**", "$2.5\\text{--}2.7\\text{ V}$", "Low ($5\\text{--}15\\text{ Wh/kg}$)", "**Ultra-high Power Density**, $>500,000$ cycles"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $12\\text{ V}$ battery rated at $150\\text{ Ah}$ is discharged uniformly over $5\\text{ hours}$. Find the discharge current and stored energy in kWh.",
+          "solution": "$I = \\frac{\\text{Ah}}{t} = \\frac{150}{5} = 30\\text{ A}$ (2024 Q5!). Stored energy $E = V \\times \\text{Ah} = 12 \\times 150 = 1800\\text{ Wh} = 1.8\\text{ kWh}$.",
+          "answer": "$I = 30\\text{ A}$, $E = 1.8\\text{ kWh}$"
+        }
+      ],
+      "examPoints": [
+        "Supercapacitors are best suited for **high power density** applications (2024 Q3!).",
+        "Battery discharge current $= \\frac{\\text{Ah rating}}{\\text{Discharge hours}}$ (2024 Q5!).",
+        "Energy stored in a supercapacitor is $E = \\frac{1}{2} C V^2$ (note: usable energy from $V_{\\max}$ down to $V_{\\max}/2$ is $75\\%$ of total stored energy!)."
+      ],
+      "commonMistakes": [
+        "Confusing **High Power Density** (Supercapacitor — fast burst kW/kg) with **High Energy Density** (Li-Ion / Fuel cell — long runtime Wh/kg)."
+      ],
+      "quickRevisionNotes": "Supercapacitor = HIGH power density, $E=\\frac{1}{2}CV^2$, 500k+ cycles. Li-Ion = HIGH energy density ($3.6\\text{ V}$). Lead-acid = $2.0\\text{ V}$, sp gr $1.28$. $I = \\text{Ah}/t$.",
+      "formulas": [
+        {
+          "title": "Battery Energy & Supercapacitor Energy",
+          "formulaLatex": "I = \\frac{Q_{\\text{Ah}}}{t}, \\qquad E_{\\text{batt}} = V_{\\text{nom}} \\cdot Q_{\\text{Ah}}\\;(\\text{Wh}), \\qquad E_{\\text{SC}} = \\frac{1}{2} C V^2\\;(\\text{J})",
+          "symbols": [
+            { "symbol": "Q_{\\text{Ah}}", "meaning": "Ampere-hour charge capacity", "unit": "Ah" },
+            { "symbol": "C", "meaning": "Supercapacitor capacitance", "unit": "F" }
+          ],
+          "unitsNote": "$1\\text{ Wh} = 3600\\text{ J}$.",
+          "shortcutTip": "If supercapacitor voltage drops from $V$ to $0.5 V$, $1 - (0.5)^2 = 75\\%$ of its energy is delivered!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A $3000\\text{ F}$ supercapacitor is charged to $2.7\\text{ V}$ and discharged down to $1.35\\text{ V}$. What percentage of its total stored energy is delivered?",
+          "optionA": "$25\\%$",
+          "optionB": "$50\\%$",
+          "optionC": "$75\\%$",
+          "optionD": "$90\\%$",
+          "correctOption": "C",
+          "explanation": "Energy scales as $V^2$: remaining fraction $= (1.35/2.7)^2 = 0.25$, so delivered fraction $= 1 - 0.25 = 75\\%$.",
+          "difficulty": "medium"
+        }
+      ]
+    }
+  }
+}

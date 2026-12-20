@@ -1,0 +1,694 @@
+{
+  "unitNumber": 2,
+  "topics": {
+    "u2-coulombs-law-electric-field-flux-density": {
+      "conceptOverview": "**Coulomb's Law** governs the electrostatic force between stationary point charges. Dividing force by test charge defines **Electric Field Intensity ($\\mathbf{E}$)** in V/m (or N/C), while **Electric Flux Density ($\\mathbf{D}$)** in $\\text{C/m}^2$ depends solely on free charges and not on the dielectric medium: $\\mathbf{D} = \\varepsilon \\mathbf{E}$.",
+      "fundamentalsToAe": "1. **Coulomb's Law:** $\\mathbf{F} = \\frac{Q_1 Q_2}{4\\pi\\varepsilon_0\\varepsilon_r R^2} \\hat{a}_R$ (inverse-square central force; obeys superposition).\n2. **Electric Field Intensity:** $\\mathbf{E} = \\frac{\\mathbf{F}}{q} = \\frac{Q}{4\\pi\\varepsilon R^2}\\hat{a}_R$ [V/m or N/C].\n3. **Electric Flux Density:** $\\mathbf{D} = \\varepsilon \\mathbf{E} = \\varepsilon_0\\varepsilon_r \\mathbf{E}$ [$\\text{C/m}^2$], where $\\varepsilon_0 = 8.854 \\times 10^{-12} \\approx \\frac{1}{36\\pi} \\times 10^{-9}\\text{ F/m}$ and $\\frac{1}{4\\pi\\varepsilon_0} \\approx 9\\times 10^9\\text{ m/F}$.\n4. **Electric Flux:** $\\Psi = \\int_S \\mathbf{D}\\cdot d\\mathbf{S}$ [Coulombs].",
+      "tamilExplanation": "**கூலூம் விதி:** இரு புள்ளி மின்னூட்டங்களுக்கு இடையிலான விசை அவற்றின் பெருக்கற்பலனுக்கு நேர்விகிதத்திலும், தூரத்தின் வர்க்கத்திற்கு எதிர்விகிதத்திலும் இருக்கும். $\\mathbf{E}$ (மின்புலச் செறிவு) ஊடகத்தைப் பொறுத்து மாறும்; ஆனால் $\\mathbf{D}$ (மின்பாய அடர்த்தி) ஊடகத்தின் $\\varepsilon_r$-ஐப் பொறுத்தது அல்ல ($\\mathbf{D} = \\varepsilon \\mathbf{E}$).",
+      "workingPrinciples": "In free space, $\\mathbf{D}$ and $\\mathbf{E}$ are collinear; in anisotropic dielectrics $\\varepsilon$ is a tensor. Electrostatic field is **conservative** ($\\nabla \\times \\mathbf{E} = 0$, $\\oint \\mathbf{E}\\cdot d\\mathbf{l} = 0$).",
+      "applications": "High-voltage insulator electric stress calculation, lightning protection, electrostatic precipitators, and CRT beam deflection.",
+      "diagrams": [
+        {
+          "title": "Electrostatic Quantities Relationship",
+          "blocks": [
+            { "label": "Charge Q (C)", "detail": "Source of Flux Ψ" },
+            { "label": "Flux Density D (C/m²)", "detail": "Medium-independent" },
+            { "label": "Field Intensity E (V/m)", "detail": "E = D / (ε₀εᵣ)" },
+            { "label": "Force F (N)", "detail": "F = qE" }
+          ],
+          "caption": "Constitutive link: D = εE = ε₀E + P."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Electric Field Intensity (E) vs Electric Flux Density (D)",
+          "headers": ["Property", "Electric Field Intensity ($\\mathbf{E}$)", "Electric Flux Density ($\\mathbf{D}$)"],
+          "rows": [
+            ["SI Unit", "V/m or N/C", "$\\text{C/m}^2$"],
+            ["Medium Dependence", "Depends on $\\varepsilon_r$ ($E \\propto 1/\\varepsilon_r$)", "Independent of homogeneous $\\varepsilon_r$"],
+            ["Boundary Continuity", "Tangential $E_{t1} = E_{t2}$", "Normal $D_{n1} - D_{n2} = \\rho_s$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Find the force on a $2\\ \\mu\\text{C}$ charge at $(0, 0, 3)\\text{ m}$ due to a $10\\ \\mu\\text{C}$ charge at $(0, 4, 0)\\text{ m}$ in air.",
+          "solution": "Distance $R = \\sqrt{0^2 + (-4)^2 + 3^2} = 5\\text{ m}$. Magnitude $F = \\frac{9\\times 10^9 \\times 2\\times 10^{-6} \\times 10\\times 10^{-6}}{5^2} = \\frac{0.18}{25} = 7.2\\text{ mN}$.",
+          "answer": "$7.2\\text{ mN}$"
+        }
+      ],
+      "examPoints": [
+        "Unit of $\\mathbf{D}$ is $\\text{C/m}^2$; unit of $\\varepsilon_0$ is $\\text{F/m}$; unit of $\\mathbf{E}$ is $\\text{V/m}$ or $\\text{N/C}$.",
+        "Electrostatic field is irrotational/conservative: $\\nabla \\times \\mathbf{E} = 0$."
+      ],
+      "commonMistakes": [
+        "Forgetting $\\varepsilon_r$ in the denominator of Coulomb's law when charges are placed in oil/dielectric instead of air."
+      ],
+      "quickRevisionNotes": "$F = \\frac{Q_1Q_2}{4\\pi\\varepsilon R^2}$, $\\frac{1}{4\\pi\\varepsilon_0} = 9\\times 10^9$, $\\mathbf{D} = \\varepsilon\\mathbf{E}$, $\\nabla\\times\\mathbf{E}=0$.",
+      "formulas": [
+        {
+          "title": "Coulomb's Law & Electric Field",
+          "formulaLatex": "\\mathbf{F} = \\frac{Q_1 Q_2}{4\\pi\\varepsilon_0\\varepsilon_r R^2}\\hat{a}_R, \\qquad \\mathbf{D} = \\varepsilon_0\\varepsilon_r\\mathbf{E}",
+          "symbols": [
+            { "symbol": "\\varepsilon_0", "meaning": "Permittivity of free space ($8.854\\times 10^{-12}$)", "unit": "F/m" },
+            { "symbol": "R", "meaning": "Distance between charges", "unit": "m" }
+          ],
+          "unitsNote": "$1/(4\\pi\\varepsilon_0) \\approx 8.988 \\times 10^9 \\approx 9\\times 10^9$.",
+          "shortcutTip": "If dielectric $\\varepsilon_r$ fills all space, force and $E$ drop by factor $\\varepsilon_r$, while $D$ is unchanged.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "If two point charges in air exert a force $F$ on each other, and are then immersed in transformer oil of relative permittivity $\\varepsilon_r = 2.5$ at the same separation, the new force is",
+          "optionA": "$2.5 F$",
+          "optionB": "$0.4 F$",
+          "optionC": "$F$",
+          "optionD": "$0.16 F$",
+          "correctOption": "B",
+          "explanation": "$F' = F / \\varepsilon_r = F / 2.5 = 0.4 F$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u2-gauss-law-and-divergence": {
+      "conceptOverview": "**Gauss's Law** states that total outward electric flux $\\Psi$ through any closed Gaussian surface equals the total free charge enclosed ($Q_{\\text{enc}}$). Applying the **Divergence Theorem** yields Maxwell's first equation in point form: $\\nabla \\cdot \\mathbf{D} = \\rho_v$.",
+      "fundamentalsToAe": "1. **Integral Form:** $\\oint_S \\mathbf{D} \\cdot d\\mathbf{S} = Q_{\\text{enc}} = \\int_V \\rho_v\\, dv$.\n2. **Point (Differential) Form:** $\\nabla \\cdot \\mathbf{D} = \\rho_v$ (and $\\nabla \\cdot \\mathbf{E} = \\rho_v / \\varepsilon$).\n3. **Divergence in Cartesian Coordinates:** $\\nabla\\cdot\\mathbf{A} = \\frac{\\partial A_x}{\\partial x} + \\frac{\\partial A_y}{\\partial y} + \\frac{\\partial A_z}{\\partial z}$.\n4. **Divergence Theorem:** $\\oint_S \\mathbf{A}\\cdot d\\mathbf{S} = \\int_V (\\nabla\\cdot\\mathbf{A})\\,dv$. Converts surface integral to volume integral.",
+      "tamilExplanation": "**காஸ் விதி (Gauss's Law):** எந்தவொரு மூடிய பரப்பின் வழியே வெளிவரும் மொத்த மின்பாயம், அப்பரப்பிற்குள் உள்ள மொத்த மின்னூட்டத்திற்குச் சமம் ($\\oint \\mathbf{D}\\cdot d\\mathbf{S} = Q_{\\text{enc}}$). இதன் நுண்ணிய வடிவம் $\\nabla \\cdot \\mathbf{D} = \\rho_v$ (Maxwell-இன் முதல் சமன்பாடு).",
+      "workingPrinciples": "A vector field with $\\nabla\\cdot\\mathbf{A} = 0$ everywhere is **solenoidal** (divergence-free, e.g., magnetic flux density $\\nabla\\cdot\\mathbf{B}=0$).",
+      "applications": "Finding $\\mathbf{E}$ and $\\mathbf{D}$ for symmetric charge geometries, verifying Poisson's equation $\\nabla^2 V = -\\rho_v/\\varepsilon$.",
+      "diagrams": [
+        {
+          "title": "Gauss's Law Integral-to-Point Bridge",
+          "blocks": [
+            { "label": "Closed Surface Flux", "detail": "∮ D·dS = Qenc" },
+            { "label": "Divergence Theorem", "detail": "∮ D·dS = ∫ (∇·D) dV" },
+            { "label": "Point Form (Maxwell I)", "detail": "∇·D = ρv" }
+          ],
+          "caption": "Gauss's law + Divergence theorem yields Maxwell's electrostatic divergence equation."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Divergence vs Curl Theorems",
+          "headers": ["Theorem", "Integral Conversion", "Maxwell's Equation"],
+          "rows": [
+            ["Divergence (Gauss)", "Closed Surface $\\leftrightarrow$ Volume", "$\\nabla\\cdot\\mathbf{D} = \\rho_v$, $\\nabla\\cdot\\mathbf{B} = 0$"],
+            ["Stokes' Theorem", "Closed Line $\\leftrightarrow$ Open Surface", "$\\nabla\\times\\mathbf{E} = 0$ (static), $\\nabla\\times\\mathbf{H} = \\mathbf{J}$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "If $\\mathbf{D} = 3x^2\\hat{a}_x + 2y\\hat{a}_y + 5z\\hat{a}_z\\text{ C/m}^2$, find volume charge density $\\rho_v$ at $(1, 2, 3)$.",
+          "solution": "$\\rho_v = \\nabla\\cdot\\mathbf{D} = \\frac{\\partial(3x^2)}{\\partial x} + \\frac{\\partial(2y)}{\\partial y} + \\frac{\\partial(5z)}{\\partial z} = 6x + 2 + 5$. At $x=1$: $\\rho_v = 6(1) + 7 = 13\\text{ C/m}^3$.",
+          "answer": "$13\\text{ C/m}^3$"
+        }
+      ],
+      "examPoints": [
+        "Net flux leaving a closed surface containing an electric dipole ($+q$ and $-q$) is **zero**.",
+        "Poisson's equation: $\\nabla^2 V = -\\rho_v/\\varepsilon$; Laplace's equation (charge-free region): $\\nabla^2 V = 0$."
+      ],
+      "commonMistakes": [
+        "Using Cartesian divergence formula blindly on cylindrical/spherical vector components without the scale factors ($\\frac{1}{\\rho}\\frac{\\partial(\\rho A_\\rho)}{\\partial\\rho}$, $\\frac{1}{r^2}\\frac{\\partial(r^2 A_r)}{\\partial r}$)."
+      ],
+      "quickRevisionNotes": "$\\oint \\mathbf{D}\\cdot d\\mathbf{S} = Q_{\\text{enc}}$, $\\nabla\\cdot\\mathbf{D} = \\rho_v$, $\\nabla^2 V = -\\rho_v/\\varepsilon$.",
+      "formulas": [
+        {
+          "title": "Gauss's Law & Poisson's Equation",
+          "formulaLatex": "\\nabla \\cdot \\mathbf{D} = \\rho_v, \\qquad \\nabla^2 V = -\\frac{\\rho_v}{\\varepsilon}",
+          "symbols": [
+            { "symbol": "\\rho_v", "meaning": "Volume charge density", "unit": "C/m³" },
+            { "symbol": "V", "meaning": "Electric scalar potential", "unit": "V" }
+          ],
+          "unitsNote": "In charge-free region ($\\rho_v=0$), $\\nabla^2 V = 0$ (Laplace).",
+          "shortcutTip": "If $\\mathbf{D} = k r^n \\hat{a}_r$ in spherical coords, remember $\\frac{1}{r^2}\\frac{d}{dr}(r^2 D_r) = k(n+2)r^{n-1}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "If the electric flux density is $\\mathbf{D} = (2x\\hat{a}_x + 3y\\hat{a}_y + 4z\\hat{a}_z)\\text{ C/m}^2$, the volume charge density everywhere is",
+          "optionA": "$9\\text{ C/m}^3$",
+          "optionB": "$24\\text{ C/m}^3$",
+          "optionC": "$0\\text{ C/m}^3$",
+          "optionD": "$5\\text{ C/m}^3$",
+          "correctOption": "A",
+          "explanation": "$\\rho_v = \\nabla\\cdot\\mathbf{D} = 2 + 3 + 4 = 9\\text{ C/m}^3$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u2-charge-distributions-field-potential": {
+      "conceptOverview": "Electric field $\\mathbf{E}$ and scalar potential $V$ exhibit distinct spatial decay laws ($1/R^2$, $1/\\rho$, or constant!) depending on whether the charge is a **point**, **infinite line**, **infinite sheet**, or **spherical shell/volume**.",
+      "fundamentalsToAe": "1. **Point Charge $Q$:** $E = \\frac{Q}{4\\pi\\varepsilon r^2}$, $V = \\frac{Q}{4\\pi\\varepsilon r}$.\n2. **Infinite Line Charge $\\rho_L$ (C/m):** $E = \\frac{\\rho_L}{2\\pi\\varepsilon \\rho}\\hat{a}_\\rho$ (decays as $1/\\rho$); $V_{AB} = \\frac{\\rho_L}{2\\pi\\varepsilon}\\ln\\left(\\frac{\\rho_B}{\\rho_A}\\right)$.\n3. **Infinite Sheet of Charge $\\rho_s$ ($\\text{C/m}^2$):** $\\mathbf{E} = \\frac{\\rho_s}{2\\varepsilon}\\hat{a}_n$ (**uniform**, independent of distance!). Between two oppositely charged parallel plates: $E = \\frac{\\rho_s}{\\varepsilon}$.\n4. **Charged Conducting Sphere / Shell ($R$, charge $Q$):** Inside ($r < R$): $E = 0$, $V = \\frac{Q}{4\\pi\\varepsilon R}$ (constant, equipotential!). Outside ($r \\ge R$): behaves like a point charge at the center.\n5. **Field-Potential Relation:** $\\mathbf{E} = -\\nabla V$; Work done moving $Q$ from $A$ to $B$: $W = Q(V_B - V_A) = -Q\\int_A^B \\mathbf{E}\\cdot d\\mathbf{l}$.",
+      "tamilExplanation": "**புள்ளி மின்னூட்டம்:** $E \\propto 1/r^2$. **நீளமான நேர்கோட்டு மின்னூட்டம் (Line Charge):** $E = \\frac{\\rho_L}{2\\pi\\varepsilon\\rho}$ ($1/\\rho$ விகிதம்). **முடிவிலா தகடு (Plane Sheet):** $E = \\frac{\\rho_s}{2\\varepsilon}$ — இது தூரத்தைச் சாராத மாறிலி (Independent of distance)! **கடத்தும் கோளத்தின் (Conducting Sphere) உள்ளே** மின்புலம் $E = 0$ மற்றும் மின்னழுத்தம் $V$ மாறிலியாக இருக்கும்.",
+      "workingPrinciples": "Equipotential surfaces are always **perpendicular** to electric field lines ($\\mathbf{E} = -\\nabla V$). Work done moving a charge along an equipotential surface or around any closed path is zero.",
+      "applications": "Overhead transmission line electric field and corona onset calculation, spherical high-voltage electrodes, and electrostatic shielding (Faraday cage).",
+      "diagrams": [
+        {
+          "title": "Electric Field Decay Laws by Geometry",
+          "blocks": [
+            { "label": "Point Charge Q", "detail": "E = Q/(4πεr²) ∝ 1/r²" },
+            { "label": "Line Charge ρL", "detail": "E = ρL/(2πεr) ∝ 1/r" },
+            { "label": "Plane Sheet ρs", "detail": "E = ρs/(2ε) (Constant!)" },
+            { "label": "Inside Hollow Sphere", "detail": "E = 0, V = constant" }
+          ],
+          "caption": "Must-memorize radial dependence for TNPSC Code 400 MCQs."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Field & Potential of Canonical Charge Distributions",
+          "headers": ["Distribution", "Electric Field $E$", "Decay with Distance"],
+          "rows": [
+            ["Point Charge $Q$", "$\\frac{Q}{4\\pi\\varepsilon r^2}$", "$\\propto 1/r^2$"],
+            ["Infinite Line $\\rho_L$", "$\\frac{\\rho_L}{2\\pi\\varepsilon \\rho}$", "$\\propto 1/\\rho$"],
+            ["Infinite Sheet $\\rho_s$", "$\\frac{\\rho_s}{2\\varepsilon}$", "Independent of distance ($r^0$)"],
+            ["Electric Dipole", "$\\propto \\frac{p}{r^3}$", "$\\propto 1/r^3$ ($V \\propto 1/r^2$)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "If $V = 2x^2 y - 5z$, find $\\mathbf{E}$ at $(1, 2, 3)$ and work done moving $1\\text{ nC}$ across $\\Delta V = 20\\text{ V}$.",
+          "solution": "$\\mathbf{E} = -\\nabla V = -(4xy\\hat{a}_x + 2x^2\\hat{a}_y - 5\\hat{a}_z)$. At $(1,2,3)$: $\\mathbf{E} = -8\\hat{a}_x - 2\\hat{a}_y + 5\\hat{a}_z\\text{ V/m}$. Work $W = Q\\Delta V = 10^{-9} \\times 20 = 20\\text{ nJ}$.",
+          "answer": "$\\mathbf{E} = (-8\\hat{a}_x - 2\\hat{a}_y + 5\\hat{a}_z)\\text{ V/m}$, $W = 20\\text{ nJ}$"
+        }
+      ],
+      "examPoints": [
+        "Electric field due to an **infinite plane sheet** is independent of distance from the sheet.",
+        "Inside a hollow charged conductor: $E = 0$, $V = V_{\\text{surface}} \\neq 0$.",
+        "Potential gradient $\\nabla V$ points in the direction of maximum **increase** of $V$; $\\mathbf{E} = -\\nabla V$ points in the direction of maximum **decrease**."
+      ],
+      "commonMistakes": [
+        "Forgetting the factor of $2$ in the denominator of a single infinite sheet ($\\frac{\\rho_s}{2\\varepsilon}$ vs $\\frac{\\rho_s}{\\varepsilon}$ between two opposite plates)."
+      ],
+      "quickRevisionNotes": "Point: $1/r^2$; Line: $1/r$; Sheet: $\\rho_s/(2\\varepsilon)$; Dipole: $E\\propto 1/r^3, V\\propto 1/r^2$. $\\mathbf{E} = -\\nabla V$.",
+      "formulas": [
+        {
+          "title": "Line, Sheet & Gradient Formulas",
+          "formulaLatex": "E_{\\text{line}} = \\frac{\\rho_L}{2\\pi\\varepsilon\\rho}, \\quad E_{\\text{sheet}} = \\frac{\\rho_s}{2\\varepsilon}, \\quad \\mathbf{E} = -\\nabla V",
+          "symbols": [
+            { "symbol": "\\rho_L", "meaning": "Linear charge density", "unit": "C/m" },
+            { "symbol": "\\rho_s", "meaning": "Surface charge density", "unit": "C/m²" }
+          ],
+          "unitsNote": "Potential difference $V_{AB} = -\\int_B^A \\mathbf{E}\\cdot d\\mathbf{l}$.",
+          "shortcutTip": "Work $W = Q(V_{\\text{final}} - V_{\\text{initial}}) = -Q\\int \\mathbf{E}\\cdot d\\mathbf{l}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "The electric field intensity at a perpendicular distance $r$ from an infinitely long straight line charge of density $\\lambda\\text{ C/m}$ is proportional to",
+          "optionA": "$r$",
+          "optionB": "$1/r$",
+          "optionC": "$1/r^2$",
+          "optionD": "$1/r^3$",
+          "correctOption": "B",
+          "explanation": "By Gauss's law using a coaxial cylindrical Gaussian surface, $E = \\frac{\\lambda}{2\\pi\\varepsilon r} \\propto 1/r$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u2-dielectric-medium-capacitance": {
+      "conceptOverview": "Inserting a **dielectric medium** ($\\varepsilon_r > 1$) introduces dipole polarization $\\mathbf{P} = \\varepsilon_0\\chi_e\\mathbf{E}$, increasing capacitance by $\\varepsilon_r$ and reducing the internal electric field for a fixed charge. Capacitance depends strictly on **geometry and permittivity** ($C = Q/V$).",
+      "fundamentalsToAe": "1. **Dielectric Boundary Conditions (Charge-Free Interface $\\rho_s=0$):** $E_{t1} = E_{t2}$ and $D_{n1} = D_{n2} \\implies \\frac{\\tan\\theta_1}{\\tan\\theta_2} = \\frac{\\varepsilon_{r1}}{\\varepsilon_{r2}}$.\n2. **Canonical Capacitance Formulas:**\n   - **Parallel Plate:** $C = \\frac{\\varepsilon_0\\varepsilon_r A}{d}$.\n   - **Coaxial Cable (radii $a < b$):** $C/L = \\frac{2\\pi\\varepsilon}{\\ln(b/a)}$. Maximum stress occurs at inner conductor surface $r=a$: $E_{\\max} = \\frac{V}{a\\ln(b/a)}$ (optimal $b/a = e \\approx 2.718$).\n   - **Spherical Capacitor (radii $a < b$):** $C = \\frac{4\\pi\\varepsilon}{\\frac{1}{a} - \\frac{1}{b}}$; Isolated sphere ($b\\to\\infty$): $C = 4\\pi\\varepsilon a$.\n   - **Two-Wire Overhead Line (radius $r$, spacing $d$):** $C/L = \\frac{\\pi\\varepsilon}{\\ln(d/r)}$ (loop capacitance); Line-to-neutral: $\\frac{2\\pi\\varepsilon}{\\ln(d/r)}$.\n3. **Multi-Dielectric Capacitors:** Series layers ($d_1, \\varepsilon_1$ and $d_2, \\varepsilon_2$) add as $1/C = 1/C_1 + 1/C_2$; Parallel regions add as $C = C_1 + C_2$.\n4. **Energy Density:** $w_e = \\frac{1}{2}\\mathbf{D}\\cdot\\mathbf{E} = \\frac{1}{2}\\varepsilon E^2$ [$\\text{J/m}^3$].",
+      "tamilExplanation": "**Dielectric (மின்காப்புப் பொருள்):** மின்தேக்கியின் தகடுகளுக்கு இடையே $\\varepsilon_r$ கொண்ட மின்காப்பியை வைத்தால், மின்பலம் $C$ மதிப்பு $\\varepsilon_r$ மடங்கு அதிகரிக்கும். கேபிளில் (Coaxial Cable) அதிகபட்ச மின்புல அழுத்தம் (Max Electric Stress) உள் கடத்தியின் (Core) மேற்பரப்பில் ($r=a$) ஏற்படும்.",
+      "workingPrinciples": "With battery connected ($V$ constant): inserting dielectric increases $C$, $Q$, and stored energy $W = \\frac{1}{2}CV^2$ by $\\varepsilon_r$, while $E=V/d$ stays constant. With battery disconnected ($Q$ constant): $C$ increases by $\\varepsilon_r$, while $V$, $E$, and stored energy $W = \\frac{Q^2}{2C}$ **decrease** by $\\varepsilon_r$.",
+      "applications": "HV cable capacitance grading, bushing design, multi-layer capacitor banks, and dielectric breakdown testing.",
+      "diagrams": [
+        {
+          "title": "Coaxial Cable & Parallel Plate Configurations",
+          "blocks": [
+            { "label": "Parallel Plate", "detail": "C = εA / d" },
+            { "label": "Coaxial (a, b)", "detail": "C/L = 2πε / ln(b/a)" },
+            { "label": "Spherical (a, b)", "detail": "C = 4πεab / (b - a)" },
+            { "label": "Energy Density", "detail": "we = ½ ε E² (J/m³)" }
+          ],
+          "caption": "Capacitance is purely a geometric + permittivity property."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Inserting Dielectric Slab: Battery Connected vs Disconnected",
+          "headers": ["Parameter", "Battery Connected ($V$ const)", "Battery Disconnected ($Q$ const)"],
+          "rows": [
+            ["Capacitance $C$", "Increases ($\\varepsilon_r C_0$)", "Increases ($\\varepsilon_r C_0$)"],
+            ["Charge $Q$", "Increases ($\\varepsilon_r Q_0$)", "Constant ($Q_0$)"],
+            ["Voltage $V$ & Field $E$", "Constant", "Decreases ($1/\\varepsilon_r$)"],
+            ["Stored Energy $W$", "Increases ($\\varepsilon_r W_0$)", "Decreases ($W_0/\\varepsilon_r$)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A parallel-plate capacitor has plate area $0.02\\text{ m}^2$, spacing $2\\text{ mm}$, and dielectric $\\varepsilon_r = 4$. Find its capacitance.",
+          "solution": "$C = \\frac{\\varepsilon_0\\varepsilon_r A}{d} = \\frac{8.854\\times 10^{-12} \\times 4 \\times 0.02}{2\\times 10^{-3}} = 354.16\\text{ pF}$.",
+          "answer": "$354.16\\text{ pF}$"
+        }
+      ],
+      "examPoints": [
+        "Optimal ratio of sheath to core radius in a single-core coaxial cable for minimum stress is $b/a = e \\approx 2.718$.",
+        "Dielectric loss tangent $\\tan\\delta = \\frac{\\sigma}{\\omega\\varepsilon}$ (loss angle $\\delta$; ideal dielectric has $\\delta = 0$)."
+      ],
+      "commonMistakes": [
+        "Mixing up $C$ of isolated sphere ($4\\pi\\varepsilon a$) with coaxial per-unit-length ($\\frac{2\\pi\\varepsilon}{\\ln(b/a)}$)."
+      ],
+      "quickRevisionNotes": "$C_{\\text{plate}} = \\varepsilon A/d$; $C_{\\text{coax}}/L = 2\\pi\\varepsilon/\\ln(b/a)$; $w_e = \\frac{1}{2}\\varepsilon E^2$. Boundary: $E_{t1}=E_{t2}, D_{n1}=D_{n2}$.",
+      "formulas": [
+        {
+          "title": "Capacitance of Standard Geometries",
+          "formulaLatex": "C_{\\text{plate}} = \\frac{\\varepsilon A}{d}, \\quad C_{\\text{coax}}' = \\frac{2\\pi\\varepsilon}{\\ln(b/a)}, \\quad C_{\\text{sphere}} = \\frac{4\\pi\\varepsilon ab}{b-a}",
+          "symbols": [
+            { "symbol": "\\varepsilon", "meaning": "$\\varepsilon_0 \\varepsilon_r$", "unit": "F/m" },
+            { "symbol": "a, b", "meaning": "Inner and outer radii", "unit": "m" }
+          ],
+          "unitsNote": "Coaxial $C'$ is in F/m.",
+          "shortcutTip": "If two dielectrics split distance $d$ equally in series, $C_{\\text{eq}} = \\frac{2\\varepsilon_1\\varepsilon_2}{\\varepsilon_1+\\varepsilon_2}\\frac{\\varepsilon_0 A}{d}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "The electrostatic energy density stored in a dielectric medium of permittivity $\\varepsilon$ subjected to electric field intensity $E$ is",
+          "optionA": "$\\varepsilon E$",
+          "optionB": "$\\frac{1}{2} \\varepsilon E^2$",
+          "optionC": "$\\frac{1}{2} \\frac{E^2}{\\varepsilon}$",
+          "optionD": "$\\varepsilon^2 E$",
+          "correctOption": "B",
+          "explanation": "Electrostatic energy per unit volume is $w_e = \\frac{1}{2}\\mathbf{D}\\cdot\\mathbf{E} = \\frac{1}{2}\\varepsilon E^2\\text{ J/m}^3$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u2-magnetic-circuits-mmf-reluctance": {
+      "conceptOverview": "A **Magnetic Circuit** guides magnetic flux $\\Phi$ through ferromagnetic cores and air gaps. It obeys **Hopkinson's Law** ($\\text{MMF} = \\Phi \\cdot \\mathcal{R}$), directly analogous to Ohm's Law in electric circuits.",
+      "fundamentalsToAe": "1. **Magnetomotive Force (MMF):** $\\mathcal{F} = N I$ [Ampere-turns, AT].\n2. **Reluctance ($\\mathcal{R}$):** $\\mathcal{R} = \\frac{l}{\\mu_0 \\mu_r A}$ [AT/Wb or $\\text{H}^{-1}$].\n3. **Permeance ($\\mathcal{P}$):** $\\mathcal{P} = 1/\\mathcal{R}$ [Wb/AT or H].\n4. **Magnetic Flux & Flux Density:** $\\Phi = \\frac{\\text{MMF}}{\\mathcal{R}}$ [Wb], $B = \\Phi/A$ [Tesla = $\\text{Wb/m}^2$].\n5. **Magnetic Field Strength ($H$):** $H = \\frac{NI}{l} = \\frac{B}{\\mu_0\\mu_r}$ [A/m].\n6. **Kirchhoff's Magnetic Laws:** $\\sum \\Phi = 0$ at a junction ($\\nabla\\cdot\\mathbf{B}=0$); $\\sum H_k l_k = NI$ around a closed magnetic path.",
+      "tamilExplanation": "**காந்தச் சுற்று (Magnetic Circuit):** மின்சுற்றில் மின்னோட்டத்திற்கு மின்னழுத்தம் போல, காந்தச் சுற்றில் காந்தப் பாயம் ($\\Phi$) உருவாக **MMF ($NI$)** காரணமாகிறது. **Reluctance ($\\mathcal{R} = \\frac{l}{\\mu A}$)** என்பது மின்சுற்றின் Resistance-க்கு இணையானது.",
+      "workingPrinciples": "An air gap ($\\mu_r = 1$) in an iron core ($\\mu_r \\gg 1000$) dominates total reluctance, linearizing the $B$-$H$ curve and storing most of the magnetic energy ($w_m = \\frac{B^2}{2\\mu_0}$). **Fringing** increases effective air-gap area slightly.",
+      "applications": "Transformers, DC/AC rotating machine air-gap MMF design, chokes, and electromagnetic relays.",
+      "diagrams": [
+        {
+          "title": "Electric vs Magnetic Circuit Analogy",
+          "blocks": [
+            { "label": "EMF V (Volts)", "detail": "↔ MMF = NI (AT)" },
+            { "label": "Current I (Amps)", "detail": "↔ Flux Φ (Webers)" },
+            { "label": "Resistance R = l/(σA)", "detail": "↔ Reluctance ℛ = l/(μA)" },
+            { "label": "Conductance G = 1/R", "detail": "↔ Permeance 𝒫 = 1/ℛ" }
+          ],
+          "caption": "Hopkinson's Law: Φ = MMF / ℛ (analogous to I = V / R)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Electric vs Magnetic Circuit Differences",
+          "headers": ["Aspect", "Electric Circuit", "Magnetic Circuit"],
+          "rows": [
+            ["Flowing Quantity", "Current $I$ (actual electron drift)", "Flux $\\Phi$ (established field, no physical flow)"],
+            ["Energy Dissipation", "Continuous $I^2 R$ heat loss", "Energy stored in establishment; hysteresis/eddy loss only for AC"],
+            ["Linearity", "$R$ constant (linear)", "$\\mu$ varies with $B$ (saturation & hysteresis)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A cast-iron ring of mean length $0.4\\text{ m}$ and area $4\\text{ cm}^2$ has a $200$-turn coil carrying $2\\text{ A}$. If $\\mu_r = 500$, find reluctance and flux.",
+          "solution": "$\\mathcal{R} = \\frac{0.4}{4\\pi\\times 10^{-7} \\times 500 \\times 4\\times 10^{-4}} = \\frac{0.4}{2.513\\times 10^{-7}} = 1.59\\times 10^6\\text{ AT/Wb}$. $\\Phi = \\frac{NI}{\\mathcal{R}} = \\frac{400}{1.59\\times 10^6} = 0.251\\text{ mWb}$.",
+          "answer": "$\\mathcal{R} = 1.59\\times 10^6\\text{ AT/Wb}$, $\\Phi = 0.251\\text{ mWb}$"
+        }
+      ],
+      "examPoints": [
+        "Unit of **Permeance** is **Weber/Ampere-turn** (same as **Henry**); unit of **Reluctance** is **AT/Wb** (or $\\text{H}^{-1}$).",
+        "Inductance in terms of reluctance: $L = \\frac{N^2}{\\mathcal{R}} = N^2 \\mathcal{P}$.",
+        "Magnetic flux lines always form closed loops ($\\nabla\\cdot\\mathbf{B} = 0$); magnetic monopoles do not exist."
+      ],
+      "commonMistakes": [
+        "Forgetting to convert area from $\\text{cm}^2$ to $\\text{m}^2$ ($1\\text{ cm}^2 = 10^{-4}\\text{ m}^2$) when computing $\\mathcal{R}$."
+      ],
+      "quickRevisionNotes": "$\\text{MMF} = NI$, $\\mathcal{R} = \\frac{l}{\\mu A}$, $\\Phi = \\frac{NI}{\\mathcal{R}}$, $L = \\frac{N^2}{\\mathcal{R}}$.",
+      "formulas": [
+        {
+          "title": "Reluctance, Hopkinson's Law & Inductance",
+          "formulaLatex": "\\mathcal{R} = \\frac{l}{\\mu_0\\mu_r A}, \\qquad \\Phi = \\frac{NI}{\\mathcal{R}}, \\qquad L = \\frac{N^2}{\\mathcal{R}}",
+          "symbols": [
+            { "symbol": "\\mathcal{R}", "meaning": "Reluctance", "unit": "AT/Wb" },
+            { "symbol": "\\mu_0", "meaning": "$4\\pi\\times 10^{-7}$", "unit": "H/m" }
+          ],
+          "unitsNote": "Series reluctances add: $\\mathcal{R}_{\\text{eq}} = \\mathcal{R}_{\\text{iron}} + \\mathcal{R}_{\\text{gap}}$.",
+          "shortcutTip": "Notice $L = N^2/\\mathcal{R}$ immediately gives inductance of any toroidal/solenoidal core!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "The SI unit of magnetic reluctance is",
+          "optionA": "Weber / Ampere-turn",
+          "optionB": "Ampere-turn / Weber",
+          "optionC": "Tesla / meter",
+          "optionD": "Henry",
+          "correctOption": "B",
+          "explanation": "From $\\mathcal{R} = \\text{MMF}/\\Phi$, reluctance has unit Ampere-turn per Weber (AT/Wb), or $\\text{H}^{-1}$. (Wb/AT is permeance.)",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u2-faradays-lenz-laws": {
+      "conceptOverview": "**Faraday's Laws of Electromagnetic Induction** state that a time-varying magnetic flux linkage $\\lambda = N\\Phi$ induces an EMF proportional to its rate of change: $e = -N\\frac{d\\Phi}{dt}$. **Lenz's Law** gives the negative sign: the induced current opposes the flux change that produces it (conservation of energy).",
+      "fundamentalsToAe": "1. **Transformer (Statically Induced) EMF:** Conductor is stationary, magnetic field varies with time ($\\nabla\\times\\mathbf{E} = -\\frac{\\partial\\mathbf{B}}{\\partial t}$). $e = -N\\frac{d\\Phi}{dt}$.\n2. **Motional (Dynamically Induced) EMF:** Conductor of length $l$ moves with velocity $\\mathbf{v}$ across magnetic field $\\mathbf{B}$: $e = \\oint (\\mathbf{v}\\times\\mathbf{B})\\cdot d\\mathbf{l} = B l v \\sin\\theta$.\n3. **Eddy Current & Hysteresis Losses (Core Losses):**\n   - Eddy current loss: $P_e \\propto B_m^2 f^2 t^2$ (minimized by laminating core with thin sheets of thickness $t$, e.g., $t \\to t/2 \\Rightarrow P_e \\to P_e/4$!).\n   - Hysteresis loss: $P_h = \\eta B_m^{1.6} f V$ (minimized by silicon steel).",
+      "tamilExplanation": "**ஃபாரடே விதி:** ஒரு சுருளுடன் இணைந்த காந்தப் பாயம் (Flux) மாறும்போது அதில் மின்னியக்கு விசை (EMF) தூண்டப்படும் ($e = -N\\frac{d\\Phi}{dt}$). **லென்ஸ் விதி (Lenz's Law):** தூண்டப்பட்ட மின்னோட்டம், தன்னை உருவாக்கிய காந்தப் பாய மாற்றத்தை **எதிர்க்கும்** திசையில் பாயும் (ஆற்றல் அழிவின்மை விதி).",
+      "workingPrinciples": "In transformers, flux varies sinusoidally ($\\Phi = \\Phi_m\\sin\\omega t$), yielding RMS induced EMF $E = 4.44 f N \\Phi_m$. In DC generators, armature conductors cut stationary pole flux dynamically.",
+      "applications": "Transformers, alternators, induction motors, induction heating, electromagnetic brakes, and flowmeters.",
+      "diagrams": [
+        {
+          "title": "Types of Induced EMF",
+          "blocks": [
+            { "label": "Statically Induced", "detail": "dΦ/dt with stationary coil (Transformers)" },
+            { "label": "Dynamically Induced", "detail": "e = Blv sinθ (DC/AC Generators)" },
+            { "label": "Lenz's Law Sign", "detail": "Opposes cause (Energy conservation)" }
+          ],
+          "caption": "Total EMF = −dΦ/dt combines transformer action and motional cutting."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Core Losses Comparison",
+          "headers": ["Loss Type", "Dependency Formula", "Mitigation Method"],
+          "rows": [
+            ["Hysteresis Loss $P_h$", "$k_h B_m^{1.6} f V$", "Low-hysteresis silicon steel ($3\\%\\text{--}4\\%$ Si)"],
+            ["Eddy Current Loss $P_e$", "$k_e B_m^2 f^2 t^2 V$", "Thin insulated laminations ($t$ halved $\\Rightarrow P_e$ becomes $1/4$)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $500$-turn coil links a flux changing from $12\\text{ mWb}$ to $2\\text{ mWb}$ in $0.05\\text{ s}$. Find the average induced EMF.",
+          "solution": "$|e| = N \\frac{|\\Delta\\Phi|}{\\Delta t} = 500 \\times \\frac{12\\times 10^{-3} - 2\\times 10^{-3}}{0.05} = 500 \\times 0.2 = 100\\text{ V}$.",
+          "answer": "$100\\text{ V}$"
+        }
+      ],
+      "examPoints": [
+        "Lenz's law is a direct consequence of the **Law of Conservation of Energy**.",
+        "If lamination thickness $t$ is halved, eddy current loss becomes **one-fourth** ($1/4$) (tested in 2026 Q200!).",
+        "Induced charge circulating in a closed coil of resistance $R$ when flux changes by $\\Delta\\Phi$: $q = \\frac{N \\Delta\\Phi}{R}$ (independent of time taken!)."
+      ],
+      "commonMistakes": [
+        "Thinking $P_e \\propto t$ instead of $t^2$."
+      ],
+      "quickRevisionNotes": "$e = -N d\\Phi/dt$, $e_{\\text{motional}} = Blv\\sin\\theta$, $P_e \\propto B_m^2 f^2 t^2$, $P_h \\propto B_m^{1.6} f$.",
+      "formulas": [
+        {
+          "title": "Faraday's Law & Induced Charge",
+          "formulaLatex": "e = -N\\frac{d\\Phi}{dt}, \\qquad e_{\\text{motion}} = B l v \\sin\\theta, \\qquad q = \\frac{N|\\Delta\\Phi|}{R}",
+          "symbols": [
+            { "symbol": "N", "meaning": "Number of turns", "unit": "turns" },
+            { "symbol": "R", "meaning": "Closed coil resistance", "unit": "Ω" }
+          ],
+          "unitsNote": "Lenz's law determines polarity of $e$.",
+          "shortcutTip": "If $V/f$ is constant in an AC core machine, $B_m$ is constant, so $P_h \\propto f$ and $P_e \\propto f^2$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Lenz's law is a direct consequence of the law of conservation of",
+          "optionA": "Charge",
+          "optionB": "Momentum",
+          "optionC": "Energy",
+          "optionD": "Mass",
+          "correctOption": "C",
+          "explanation": "Lenz's law ensures mechanical/electrical work must be done against the opposing induced force to produce electrical energy, upholding energy conservation.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u2-biot-savart-amperes-law": {
+      "conceptOverview": "**Biot-Savart's Law** computes the differential magnetic field $d\\mathbf{H}$ produced by any current element $I\\,d\\mathbf{l}$. **Ampere's Circuital Law** ($\\oint \\mathbf{H}\\cdot d\\mathbf{l} = I_{\\text{enc}}$) is the magnetostatic counterpart of Gauss's Law, simplifying field computation for symmetric current distributions.",
+      "fundamentalsToAe": "1. **Biot-Savart's Law:** $d\\mathbf{H} = \\frac{I\\,d\\mathbf{l} \\times \\hat{a}_R}{4\\pi R^2}$ [A/m].\n   - **Infinite straight wire:** $H = \\frac{I}{2\\pi\\rho}$, $B = \\frac{\\mu_0 I}{2\\pi\\rho}$.\n   - **Center of circular loop (radius $a$):** $H = \\frac{I}{2a}$ (for $N$ turns: $\\frac{NI}{2a}$).\n2. **Ampere's Circuital Law:**\n   - **Integral form:** $\\oint \\mathbf{H}\\cdot d\\mathbf{l} = I_{\\text{enc}}$.\n   - **Point form (Maxwell's equation):** $\\nabla \\times \\mathbf{H} = \\mathbf{J}$ (static), or $\\nabla \\times \\mathbf{H} = \\mathbf{J} + \\frac{\\partial\\mathbf{D}}{\\partial t}$ (with displacement current!).\n3. **Solenoid & Toroid:** Long solenoid $H = n I = \\frac{NI}{l}$; Toroid (mean radius $R$): $H = \\frac{NI}{2\\pi R}$.\n4. **Infinite Current Sheet ($\\mathbf{K}$ A/m):** $\\mathbf{H} = \\frac{1}{2}\\mathbf{K} \\times \\hat{a}_n$ (uniform, independent of distance!).",
+      "tamilExplanation": "**பயோ-சவார்ட் விதி:** மின்னோட்டம் பாயும் சிறிய கடத்தி உருவாக்கும் காந்தப்புலம் $d\\mathbf{H} = \\frac{I d\\mathbf{l}\\times\\hat{a}_R}{4\\pi R^2}$. **ஆம்பியர் சுற்று விதி:** ஒரு மூடிய பாதையில் காந்தப்புலத்தின் வரித்தொகையீடு, அப்பாதைக்குள் அடங்கிய மொத்த மின்னோட்டத்திற்குச் சமம் ($\\oint \\mathbf{H}\\cdot d\\mathbf{l} = I_{\\text{enc}}$, நுண்ணிய வடிவம் $\\nabla\\times\\mathbf{H} = \\mathbf{J}$).",
+      "workingPrinciples": "Inside a solid cylindrical conductor of radius $a$ carrying uniform current $I$: $H(\\rho) = \\frac{I \\rho}{2\\pi a^2}$ (increases linearly with $\\rho$); outside ($\\rho > a$): $H(\\rho) = \\frac{I}{2\\pi\\rho}$.",
+      "applications": "Internal inductance of transmission conductors, busbar magnetic field estimation, and coaxial shielding (zero $H$ outside when inner & outer currents cancel).",
+      "diagrams": [
+        {
+          "title": "Magnetic Field Inside vs Outside a Solid Wire",
+          "svg": "<svg viewBox='0 0 420 140' xmlns='http://www.w3.org/2000/svg'><line x1='40' y1='115' x2='390' y2='115' stroke='#64748b'/><line x1='40' y1='15' x2='40' y2='115' stroke='#64748b'/><line x1='40' y1='115' x2='150' y2='30' stroke='#1d4ed8' stroke-width='2.5'/><path d='M150 30 Q210 85 370 105' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><line x1='150' y1='30' x2='150' y2='115' stroke='#b45309' stroke-dasharray='4,3'/><text x='150' y='130' text-anchor='middle' font-size='11' font-weight='bold' fill='#b45309'>r = a (surface)</text><text x='90' y='55' font-size='11' fill='#1d4ed8'>H ∝ r</text><text x='245' y='65' font-size='11' fill='#1d4ed8'>H ∝ 1/r</text></svg>",
+          "caption": "Maximum H occurs right on the conductor surface r = a."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Biot-Savart vs Ampere's Law",
+          "headers": ["Feature", "Biot-Savart's Law", "Ampere's Circuital Law"],
+          "rows": [
+            ["Analogy", "Electrostatic Coulomb's Law", "Electrostatic Gauss's Law"],
+            ["Best Used For", "Arbitrary/finite wire shapes, arcs, loops", "High symmetry (infinite wire, coax, solenoid, sheet)"],
+            ["Differential Form", "Integral summation", "$\\nabla\\times\\mathbf{H} = \\mathbf{J}$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Find magnetic field intensity $H$ at the center of a $20$-turn circular coil of radius $10\\text{ cm}$ carrying $2\\text{ A}$.",
+          "solution": "$H = \\frac{NI}{2a} = \\frac{20 \\times 2}{2 \\times 0.10} = 200\\text{ A/m}$.",
+          "answer": "$200\\text{ A/m}$"
+        }
+      ],
+      "examPoints": [
+        "Biot-Savart's law is analogous to Coulomb's law; Ampere's law is analogous to Gauss's law.",
+        "Maxwell added **displacement current density** $\\mathbf{J}_d = \\frac{\\partial\\mathbf{D}}{\\partial t}$ to Ampere's law so $\\nabla\\cdot(\\nabla\\times\\mathbf{H}) = 0$ remains valid for time-varying fields."
+      ],
+      "commonMistakes": [
+        "Using $H = \\frac{I}{2\\pi r}$ for a circular loop center (that's an infinite straight wire! Circular loop center is $\\frac{I}{2r}$ — NO $\\pi$!)."
+      ],
+      "quickRevisionNotes": "Straight wire: $H=I/(2\\pi r)$; Circular loop center: $H=NI/(2a)$; Solenoid: $H=NI/l$; $\\nabla\\times\\mathbf{H} = \\mathbf{J} + \\partial\\mathbf{D}/\\partial t$.",
+      "formulas": [
+        {
+          "title": "Canonical Magnetic Field Formulas",
+          "formulaLatex": "H_{\\text{wire}} = \\frac{I}{2\\pi\\rho}, \\quad H_{\\text{loop}} = \\frac{NI}{2a}, \\quad \\oint\\mathbf{H}\\cdot d\\mathbf{l} = I_{\\text{enc}}",
+          "symbols": [
+            { "symbol": "H", "meaning": "Magnetic field intensity", "unit": "A/m" },
+            { "symbol": "a", "meaning": "Loop radius", "unit": "m" }
+          ],
+          "unitsNote": "In air/free space, $B = \\mu_0 H$ with $\\mu_0 = 4\\pi\\times 10^{-7}\\text{ H/m}$.",
+          "shortcutTip": "Inside a hollow pipe ($r < a$), $I_{\\text{enc}} = 0 \\implies H = 0$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "The magnetic field intensity inside a very long solenoid of $1000$ turns per meter carrying a current of $2.5\\text{ A}$ is",
+          "optionA": "$400\\text{ A/m}$",
+          "optionB": "$2500\\text{ A/m}$",
+          "optionC": "$1250\\text{ A/m}$",
+          "optionD": "$250\\text{ A/m}$",
+          "correctOption": "B",
+          "explanation": "For a long solenoid, $H = n I = 1000 \\times 2.5 = 2500\\text{ A/m}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u2-flemings-rules-lorentz-force": {
+      "conceptOverview": "**Lorentz Force** describes the total electromagnetic force on a moving charge $q$: $\\mathbf{F} = q(\\mathbf{E} + \\mathbf{v} \\times \\mathbf{B})$. For conductors, **Fleming's Left-Hand Rule** gives force/motion direction in **motors**, while **Fleming's Right-Hand Rule** gives induced EMF direction in **generators**.",
+      "fundamentalsToAe": "1. **Lorentz Force Equation:** $\\mathbf{F} = q\\mathbf{E} + q(\\mathbf{v}\\times\\mathbf{B})$.\n   - Notice magnetic force $\\mathbf{F}_m = q(\\mathbf{v}\\times\\mathbf{B})$ is always perpendicular to $\\mathbf{v}$, so it does **zero work** (changes direction only, not kinetic energy/speed!).\n2. **Force on Current-Carrying Conductor:** $\\mathbf{F} = I(\\mathbf{l}\\times\\mathbf{B}) \\Rightarrow F = B I l \\sin\\theta$.\n3. **Force Between Two Parallel Conductors:** $\\frac{F}{L} = \\frac{\\mu_0 I_1 I_2}{2\\pi d}$ (same direction $\\rightarrow$ **attract**; opposite direction $\\rightarrow$ **repel**).\n4. **Fleming's Rules:**\n   - **Left-Hand Rule (Motor):** Thumb = Force/Motion, Forefinger = Field ($B$), Middle finger = Current ($I$).\n   - **Right-Hand Rule (Generator):** Thumb = Motion, Forefinger = Field ($B$), Middle finger = Induced EMF/Current.",
+      "tamilExplanation": "**ஃப்ளெமிங் இடதுகை விதி (Motor):** பெருவிரல் (Force/இயக்கம்), ஆள்காட்டி விரல் (காந்தப்புலம் $B$), நடுவிரல் (மின்னோட்டம் $I$) — மோட்டாரின் சுழற்சி திசையை அறியப் பயன்படும். **ஃப்ளெமிங் வலதுகை விதி (Generator):** தூண்டப்படும் மின்னோட்டத்தின் திசையை அறியப் பயன்படும். ஒரே திசையில் மின்னோட்டம் பாயும் இரு இணைக் கடத்திகள் ஒன்றையொன்று **ஈர்க்கும் (Attract)**.",
+      "workingPrinciples": "Magnetic torque on a rectangular coil of $N$ turns and area $A$ carrying current $I$ in uniform field $B$: $\\mathbf{T} = N I \\mathbf{A} \\times \\mathbf{B} = B I N A \\sin\\alpha$, which is the basis of PMMC meters and DC motors.",
+      "applications": "DC motor torque production, generator EMF polarity, short-circuit busbar bracing force calculations, and Hall-effect sensors.",
+      "diagrams": [
+        {
+          "title": "Fleming's Left-Hand (Motor) vs Right-Hand (Generator)",
+          "blocks": [
+            { "label": "Left Hand → Motor", "detail": "Input: B (Fore), I (Middle) → Output: Force (Thumb)" },
+            { "label": "Right Hand → Generator", "detail": "Input: B (Fore), Motion (Thumb) → Output: EMF (Middle)" },
+            { "label": "Parallel Wires", "detail": "Same dir → Attract | Opp dir → Repel" }
+          ],
+          "caption": "Memory aid: Left = Motor (L-M), Right = GeneRator (R-G)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Fleming's Left vs Right Hand Rule",
+          "headers": ["Rule", "Used For", "Thumb", "Forefinger", "Middle Finger"],
+          "rows": [
+            ["Left-Hand Rule", "Motors (Force on conductor)", "Force / Motion", "Magnetic Field ($B$)", "Current ($I$)"],
+            ["Right-Hand Rule", "Generators (Induced EMF)", "Conductor Motion", "Magnetic Field ($B$)", "Induced EMF / Current"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Two parallel busbars $0.2\\text{ m}$ apart carry $1000\\text{ A}$ each in opposite directions. Find the force per meter length.",
+          "solution": "$\\frac{F}{L} = \\frac{4\\pi\\times 10^{-7} \\times 1000 \\times 1000}{2\\pi \\times 0.2} = \\frac{2\\times 10^{-7} \\times 10^6}{0.2} = 1\\text{ N/m}$ (repulsive).",
+          "answer": "$1\\text{ N/m}$ (repulsive)"
+        }
+      ],
+      "examPoints": [
+        "A static magnetic field alone **never** changes the kinetic energy or speed of a free moving charge (work done $= 0$).",
+        "Parallel conductors with currents in the **same** direction attract; **opposite** directions repel (like in a circular loop or short-circuited 3-phase busbars!)."
+      ],
+      "commonMistakes": [
+        "Confusing Fleming's Left-Hand Rule (Motor) with Right-Hand Rule (Generator).",
+        "Thinking parallel currents in the same direction repel (like electric charges repel, parallel currents ATTRACT!)."
+      ],
+      "quickRevisionNotes": "$\\mathbf{F} = q(\\mathbf{E} + \\mathbf{v}\\times\\mathbf{B})$, $F=BIl\\sin\\theta$, $F/L = \\frac{\\mu_0 I_1 I_2}{2\\pi d}$. Left=Motor, Right=Generator.",
+      "formulas": [
+        {
+          "title": "Lorentz Force & Parallel Conductors Force",
+          "formulaLatex": "\\mathbf{F} = q(\\mathbf{E} + \\mathbf{v}\\times\\mathbf{B}), \\qquad \\frac{F}{L} = \\frac{\\mu_0 I_1 I_2}{2\\pi d}",
+          "symbols": [
+            { "symbol": "v", "meaning": "Charge velocity", "unit": "m/s" },
+            { "symbol": "d", "meaning": "Center-to-center spacing", "unit": "m" }
+          ],
+          "unitsNote": "Force per meter is in N/m.",
+          "shortcutTip": "If $q$ moves parallel to $\\mathbf{B}$, $\\mathbf{v}\\times\\mathbf{B}=0 \\implies$ magnetic force is zero.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Two long parallel conductors carrying currents in the same direction",
+          "optionA": "Repel each other",
+          "optionB": "Attract each other",
+          "optionC": "Exert no force on each other",
+          "optionD": "Twist perpendicular to each other",
+          "correctOption": "B",
+          "explanation": "By Biot-Savart and Fleming's left-hand rule, parallel currents in the same direction attract each other with force $F/L = \\frac{\\mu_0 I_1 I_2}{2\\pi d}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u2-inductance-self-mutual": {
+      "conceptOverview": "**Self-Inductance ($L$)** is the flux linkage per unit current of a coil ($L = N\\Phi/I$), opposing changes in its own current. **Mutual Inductance ($M$)** is the flux linkage in one coil per unit current in a magnetically coupled second coil ($M = k\\sqrt{L_1 L_2}$).",
+      "fundamentalsToAe": "1. **Self-Inductance ($L$):** $L = \\frac{\\lambda}{I} = \\frac{N\\Phi}{I} = \\frac{N^2}{\\mathcal{R}}$ [Henries, H].\n   - **Long Solenoid:** $L = \\frac{\\mu N^2 A}{l}$.\n   - **Toroid:** $L = \\frac{\\mu N^2 A}{2\\pi R}$.\n   - **Two-wire line (external + internal):** $L/L_{\\text{len}} = \\frac{\\mu_0}{\\pi}\\left(\\frac{1}{4} + \\ln\\frac{d}{r}\\right)$ [H/m].\n2. **Mutual Inductance ($M$):** $M = \\frac{N_2 \\Phi_{12}}{I_1} = \\frac{N_1 \\Phi_{21}}{I_2} = \\frac{N_1 N_2}{\\mathcal{R}}$.\n3. **Coefficient of Coupling ($k$):** $k = \\frac{M}{\\sqrt{L_1 L_2}}$, where $0 \\le k \\le 1$. Ideal tightly coupled transformer has $k = 1$.\n4. **Energy Stored in Coupled Coils:** $W = \\frac{1}{2}L_1 I_1^2 + \\frac{1}{2}L_2 I_2^2 \\pm M I_1 I_2$.",
+      "tamilExplanation": "**சுய மின்தூண்டல் ($L$):** ஒரு சுருளில் மின்னோட்டம் மாறும்போது அதே சுருளில் எதிர்ப்பு EMF உருவாவது ($L = N^2/\\mathcal{R}$). **பரஸ்பர மின்தூண்டல் ($M$):** ஒரு சுருளின் காந்தப் பாயம் மற்றொரு சுருளில் EMF தூண்டுவது ($M = k\\sqrt{L_1 L_2}$, $0 \\le k \\le 1$).",
+      "workingPrinciples": "Self-inductance is proportional to $N^2$ and core permeability $\\mu$, and inversely proportional to magnetic path reluctance $\\mathcal{R}$.",
+      "applications": "Power transformers, induction coils, transmission line inductance modeling, and wireless power transfer.",
+      "diagrams": [
+        {
+          "title": "Self & Mutual Flux Linkages",
+          "blocks": [
+            { "label": "Self-Inductance L", "detail": "L = NΦ/I = N²/ℛ (H)" },
+            { "label": "Mutual Inductance M", "detail": "M = N₂Φ₁₂/I₁ = k√(L₁L₂)" },
+            { "label": "Coupling Factor k", "detail": "0 (uncoupled) ≤ k ≤ 1 (ideal)" }
+          ],
+          "caption": "Mutual inductance can never exceed √(L₁L₂)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Self vs Mutual Inductance",
+          "headers": ["Parameter", "Self-Inductance ($L$)", "Mutual Inductance ($M$)"],
+          "rows": [
+            ["Definition", "$N\\Phi / I$", "$N_2\\Phi_{12} / I_1$"],
+            ["Turns Dependence", "$\\propto N^2$", "$\\propto N_1 N_2$"],
+            ["Induced Voltage", "$L\\frac{di}{dt}$", "$M\\frac{di_{\\text{other}}}{dt}$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Two coils with $L_1 = 4\\text{ H}$ and $L_2 = 9\\text{ H}$ have coupling coefficient $k = 0.5$. Find $M$.",
+          "solution": "$M = k\\sqrt{L_1 L_2} = 0.5\\sqrt{4 \\times 9} = 0.5 \\times 6 = 3\\text{ H}$.",
+          "answer": "$M = 3\\text{ H}$"
+        }
+      ],
+      "examPoints": [
+        "Inductance is always proportional to **$N^2$** (doubling turns quadruples $L$ for the same geometry).",
+        "Maximum possible mutual inductance between $L_1$ and $L_2$ is $\\sqrt{L_1 L_2}$ (when $k=1$)."
+      ],
+      "commonMistakes": [
+        "Assuming $L \\propto N$ instead of $N^2$."
+      ],
+      "quickRevisionNotes": "$L = \\frac{N^2}{\\mathcal{R}}$, $M = k\\sqrt{L_1 L_2}$, $W = \\frac{1}{2}L_1 I_1^2 + \\frac{1}{2}L_2 I_2^2 \\pm M I_1 I_2$.",
+      "formulas": [
+        {
+          "title": "Mutual Inductance & Coupling Coefficient",
+          "formulaLatex": "M = k\\sqrt{L_1 L_2}, \\qquad L_{\\text{solenoid}} = \\frac{\\mu_0\\mu_r N^2 A}{l}",
+          "symbols": [
+            { "symbol": "k", "meaning": "Coefficient of coupling ($0 \\le k \\le 1$)", "unit": "dimensionless" },
+            { "symbol": "M", "meaning": "Mutual inductance", "unit": "H" }
+          ],
+          "unitsNote": "If $M > \\sqrt{L_1 L_2}$, energy stored could become negative — physically impossible!",
+          "shortcutTip": "If two coils share the same core area & length: $M = \\frac{\\mu N_1 N_2 A}{l}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Two coils have self-inductances of $16\\text{ mH}$ and $25\\text{ mH}$. If the coefficient of coupling is $0.8$, the mutual inductance between them is",
+          "optionA": "$16\\text{ mH}$",
+          "optionB": "$20\\text{ mH}$",
+          "optionC": "$32\\text{ mH}$",
+          "optionD": "$12.8\\text{ mH}$",
+          "correctOption": "A",
+          "explanation": "$M = k\\sqrt{L_1 L_2} = 0.8\\sqrt{16 \\times 25} = 0.8 \\times 20 = 16\\text{ mH}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u2-dot-convention-coupled-circuits": {
+      "conceptOverview": "**Dot Convention** uniquely specifies the polarity of mutually induced voltage in magnetically coupled circuits. Coupled coils can be combined in **series aiding**, **series opposing**, **parallel aiding**, **parallel opposing**, or replaced by conductively coupled **T-equivalent** networks.",
+      "fundamentalsToAe": "1. **Dot Rule:** If a current **enters** (or both **leave**) the dotted terminals of both coils, mutual flux **aids** self-flux ($+M$). If one current enters a dot and the other leaves a dot, mutual flux **opposes** ($-M$).\n2. **Series Connection of Coupled Coils:**\n   - **Series Aiding:** $L_{\\text{eq}} = L_1 + L_2 + 2M$.\n   - **Series Opposing:** $L_{\\text{eq}} = L_1 + L_2 - 2M$.\n   - Measuring $L_{\\text{aid}}$ and $L_{\\text{opp}}$ gives $M = \\frac{L_{\\text{aid}} - L_{\\text{opp}}}{4}$!\n3. **Parallel Connection of Coupled Coils:**\n   - **Parallel Aiding:** $L_{\\text{eq}} = \\frac{L_1 L_2 - M^2}{L_1 + L_2 - 2M}$.\n   - **Parallel Opposing:** $L_{\\text{eq}} = \\frac{L_1 L_2 - M^2}{L_1 + L_2 + 2M}$.\n4. **Conductive T-Equivalent (for common reference):** Series arms $(L_1 - M)$ and $(L_2 - M)$, shunt arm $+M$ (for aiding dots on top); reverse sign to $-M$ in shunt if opposing.",
+      "tamilExplanation": "**Dot Convention (புள்ளி விதி):** இரு சுருள்களிலும் மின்னோட்டம் புள்ளியிட்ட முனையில் (Dot) உள்ளே நுழைந்தாலோ அல்லது வெளியேறினாலோ $+M$ (Series Aiding: $L_{\\text{eq}} = L_1 + L_2 + 2M$). ஒன்று உள்ளேயும் மற்றொன்று வெளியேயும் சென்றால் $-M$ (Series Opposing: $L_{\\text{eq}} = L_1 + L_2 - 2M$).",
+      "workingPrinciples": "Replacing magnetic coupling with dependent voltage sources ($\\pm j\\omega M I_2$ in coil 1 and $\\pm j\\omega M I_1$ in coil 2) lets us write standard mesh equations cleanly.",
+      "applications": "Autotransformer & isolation transformer equivalent circuits, reflected impedance ($Z_{\\text{ref}} = \\frac{\\omega^2 M^2}{Z_2}$), and RF tuned coupled circuits.",
+      "diagrams": [
+        {
+          "title": "Series Aiding vs Series Opposing & T-Equivalent",
+          "svg": "<svg viewBox='0 0 480 130' xmlns='http://www.w3.org/2000/svg'><rect x='15' y='15' width='210' height='100' rx='8' fill='#eff6ff' stroke='#1d4ed8'/><text x='120' y='35' text-anchor='middle' font-weight='bold' font-size='12' fill='#1e3a8a'>Series Aiding (Both enter dot)</text><text x='120' y='65' text-anchor='middle' font-size='13' font-weight='bold'>Leq = L1 + L2 + 2M</text><text x='120' y='92' text-anchor='middle' font-size='11' fill='#526581'>Series Opp: L1 + L2 - 2M</text><rect x='255' y='15' width='210' height='100' rx='8' fill='#eff6ff' stroke='#1d4ed8'/><text x='360' y='35' text-anchor='middle' font-weight='bold' font-size='12' fill='#1e3a8a'>T-Equivalent (Aiding)</text><text x='360' y='62' text-anchor='middle' font-size='12'>Left arm: L1 - M</text><text x='360' y='80' text-anchor='middle' font-size='12'>Right arm: L2 - M</text><text x='360' y='98' text-anchor='middle' font-size='12' font-weight='bold'>Shunt arm: +M</text></svg>",
+          "caption": "Notice M = (Laid − Lopp) / 4."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Coupled Inductors Equivalent Inductance",
+          "headers": ["Connection", "Aiding", "Opposing"],
+          "rows": [
+            ["Series", "$L_1 + L_2 + 2M$", "$L_1 + L_2 - 2M$"],
+            ["Parallel", "$\\frac{L_1 L_2 - M^2}{L_1 + L_2 - 2M}$", "$\\frac{L_1 L_2 - M^2}{L_1 + L_2 + 2M}$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Two coupled coils give $L_{\\text{eq}} = 18\\text{ H}$ in series aiding and $10\\text{ H}$ in series opposing. Find mutual inductance $M$.",
+          "solution": "$M = \\frac{L_{\\text{aid}} - L_{\\text{opp}}}{4} = \\frac{18 - 10}{4} = 2\\text{ H}$.",
+          "answer": "$M = 2\\text{ H}$"
+        }
+      ],
+      "examPoints": [
+        "Notice the **denominator** sign in parallel aiding is **$L_1 + L_2 - 2M$** (MINUS $2M$!), and in parallel opposing is **$L_1 + L_2 + 2M$**!",
+        "Reflected impedance from secondary loop ($Z_{22}$) into primary is $Z_{\\text{ref}} = \\frac{\\omega^2 M^2}{Z_{22}}$ (note: $+j X$ in secondary reflects as capacitive $-j X$ in primary!)."
+      ],
+      "commonMistakes": [
+        "Writing $M = (L_{\\text{aid}} - L_{\\text{opp}})/2$ instead of dividing by **4**!",
+        "Putting $+2M$ in the denominator of parallel aiding instead of $-2M$."
+      ],
+      "quickRevisionNotes": "$L_{\\text{aid}} = L_1+L_2+2M$, $L_{\\text{opp}} = L_1+L_2-2M$, $M = (L_{\\text{aid}}-L_{\\text{opp}})/4$. Parallel aiding denom has $-2M$.",
+      "formulas": [
+        {
+          "title": "Series & Parallel Coupled Inductors",
+          "formulaLatex": "M = \\frac{L_{\\text{aid}} - L_{\\text{opp}}}{4}, \\qquad L_{\\text{par,aid}} = \\frac{L_1 L_2 - M^2}{L_1 + L_2 - 2M}",
+          "symbols": [
+            { "symbol": "L_{\\text{aid}}", "meaning": "Series aiding inductance", "unit": "H" },
+            { "symbol": "L_{\\text{opp}}", "meaning": "Series opposing inductance", "unit": "H" }
+          ],
+          "unitsNote": "Note that $L_{\\text{par,aid}} > L_{\\text{par,opp}}$ when $L_1, L_2$ are comparable.",
+          "shortcutTip": "If $L_1 = L_2 = L$, $L_{\\text{par,aid}} = \\frac{L+M}{2}$ and $L_{\\text{par,opp}} = \\frac{L-M}{2}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Two identical coils of self-inductance $L$ each are connected in parallel aiding with mutual inductance $M$. The equivalent inductance is",
+          "optionA": "$(L + M)/2$",
+          "optionB": "$(L - M)/2$",
+          "optionC": "$2(L + M)$",
+          "optionD": "$(L^2 - M^2)/(2L + 2M)$",
+          "correctOption": "A",
+          "explanation": "$L_{\\text{par,aid}} = \\frac{L^2 - M^2}{2L - 2M} = \\frac{(L-M)(L+M)}{2(L-M)} = \\frac{L+M}{2}$.",
+          "difficulty": "medium"
+        }
+      ]
+    }
+  }
+}

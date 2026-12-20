@@ -1,0 +1,502 @@
+{
+  "unitNumber": 8,
+  "topics": {
+    "u8-power-semiconductor-devices": {
+      "conceptOverview": "Power semiconductor switches (**Power Diode, DIAC, SCR, TRIAC, GTO, MOSFET, IGBT, IGCT**) are the heart of static power conversion—balancing voltage/current ratings, switching speed, gate/current drive, and turn-off capability.",
+      "fundamentalsToAe": "1. **Controlled vs Uncontrolled:** **Power Diode** (uncontrolled, $t_{rr}$ reverse recovery); **DIAC** (bidirectional 2-terminal trigger diode, no gate); **TRIAC** (bidirectional 3-terminal, 4-quadrant AC phase control, low $dv/dt$ limit).\n2. **SCR (Thyristor):** 4-layer ($pnpn$), 3-junction, 3-terminal **current-controlled** latching switch! Triggered by gate pulse; **gate loses control once latched** ($I_A > I_L$). Turns off ONLY when anode current drops below **Holding Current ($I_H < I_L$, typically $I_L \\approx 2\\text{--}3\\, I_H$)** and reverse voltage is applied for $t_q$ (turn-off time).\n   - **$di/dt$ protection:** Series inductor ($L$); **$dv/dt$ protection:** RC **snubber** across anode-cathode! Delay time $t_d$ decreases with **high gate current** and **higher forward voltage** (2025 Q199!).\n3. **GTO & IGCT:** Turn-on and **gate turn-off** via large negative gate current pulse (**current-controlled** hard turn-off device, 2025 Q193!).\n4. **Power MOSFET vs IGBT:**\n   - **MOSFET:** **Voltage-controlled**, **majority-carrier** (unipolar), **fastest switching** (kHz–MHz), **positive temp coeff of $R_{DS(on)}$** (easy paralleling, no secondary breakdown!), higher conduction drop at HV.\n   - **IGBT:** Combines **MOSFET voltage-controlled insulated gate** + **BJT low $V_{CE(sat)}$ conduction**; medium speed ($1\\text{--}50\\text{ kHz}$), high voltage/current (EVs, VFDs, solar inverters).",
+      "tamilExplanation": "**SCR (Thyristor):** 4 அடுக்கு ($pnpn$) கொண்ட **Current-controlled** சுவிட்ச். இது On ஆக **Latching Current ($I_L$)**-ஐத் தாண்ட வேண்டும்; Off ஆக **Holding Current ($I_H$)**-க்குக் கீழே செல்ல வேண்டும் ($I_L > I_H$). **Snubber ($R$-$C$)** $dv/dt$ பாதுகாப்பிற்கும், **Series Inductor** $di/dt$ பாதுகாப்பிற்கும் பயன்படும். **MOSFET** அதிவேக Unipolar சுவிட்ச்; **IGBT** உயர் மின்னழுத்தத்திற்கு ஏற்ற Voltage-controlled சுவிட்ச்.",
+      "workingPrinciples": "In the two-transistor analogy of an SCR ($pnp$ + $npn$), regeneration occurs and SCR latches ON when $\\alpha_1 + \\alpha_2 \\to 1$.",
+      "applications": "Phase-controlled drives (SCR), light dimmers & fan regulators (DIAC+TRIAC), SMPS (MOSFET), traction & industrial VFDs (IGBT/IGCT).",
+      "diagrams": [
+        {
+          "title": "Power Semiconductor Device Classification",
+          "blocks": [
+            { "label": "Current-Controlled", "detail": "BJT | SCR | TRIAC | GTO | IGCT" },
+            { "label": "Voltage-Controlled", "detail": "Power MOSFET | IGBT (Insulated Gate)" },
+            { "label": "SCR Protection", "detail": "Series L (di/dt) | Parallel RC Snubber (dv/dt)" },
+            { "label": "Latching vs Holding", "detail": "IL (Turn-on) > IH (Turn-off)" }
+          ],
+          "caption": "MOSFET = majority-carrier (fastest, no minority storage); IGBT = minority-carrier tail current."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "SCR vs GTO vs MOSFET vs IGBT",
+          "headers": ["Device", "Control Signal", "Turn-Off Method", "Speed & Rating Niche"],
+          "rows": [
+            ["SCR", "Gate current pulse", "Line / Load / Forced commutation", "Highest power (MW), slow ($< 1\\text{ kHz}$ line)"],
+            ["GTO / IGCT", "Current pulse ($+$/$-$)", "**Gate turn-off** (hard negative $I_G$)", "High power traction/MW drives ($< 2\\text{ kHz}$)"],
+            ["MOSFET", "Gate voltage ($V_{GS}$)", "Remove $V_{GS}$ (self-commutated)", "**Fastest** ($>100\\text{ kHz}$), low/medium V SMPS"],
+            ["IGBT", "Gate voltage ($V_{GE}$)", "Remove $V_{GE}$ (has tail current)", "Medium-high power ($1\\text{--}50\\text{ kHz}$), VFDs & EVs"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "An SCR has latching current $I_L = 40\\text{ mA}$ and feeds a series $R$-$L$ load ($R = 20\\ \\Omega$, $L = 0.2\\text{ H}$) from $100\\text{ V}$ DC. Find the minimum gate pulse width required to reliably latch the SCR.",
+          "solution": "Load current $i(t) = \\frac{V}{R}(1 - e^{-Rt/L}) \\approx \\frac{V}{L} t$ for small $t$. Setting $\\frac{100}{0.2} t = 0.04\\text{ A} \\implies 500\\, t = 0.04 \\implies t = 80\\ \\mu\\text{s}$.",
+          "answer": "$80\\ \\mu\\text{s}$"
+        }
+      ],
+      "examPoints": [
+        "Latching current is ALWAYS greater than holding current ($I_L \\approx 2\\text{ to }3 \\times I_H$).",
+        "SCR **delay time ($t_d$)** decreases by applying **high gate current** and **higher forward anode-cathode voltage** (2025 Q199!).",
+        "**IGCT** is a **current-controlled, hard turn-off** device (2025 Q193!); **MOSFET** is a **voltage-controlled, unipolar** device.",
+        "Turning off a device via its gate/base current is called **Gate Commutation** (or Self-commutation in GTO/IGBT/MOSFET, 2025 Q195!)."
+      ],
+      "commonMistakes": [
+        "Thinking $I_H > I_L$ (wrong! **$I_L > I_H$**: Latching is turn-on minimum; Holding is turn-off minimum!)."
+      ],
+      "quickRevisionNotes": "$I_L > I_H$. Snubber ($RC$) = $dv/dt$; Series $L$ = $di/dt$. MOSFET = majority-carrier, fastest, $+\\text{TC}$ $R_{DS(on)}$. IGBT = voltage-controlled BJT+MOSFET.",
+      "formulas": [
+        {
+          "title": "SCR Snubber & Inductive Latching Pulse Width",
+          "formulaLatex": "t_{\\min} = \\frac{L \\cdot I_L}{V_{dc}}, \\qquad \\left.\\frac{dv}{dt}\\right|_{\\max} = \\frac{V_s}{R_s C_s} \\;\\text{(approx)}",
+          "symbols": [
+            { "symbol": "I_L", "meaning": "SCR latching current", "unit": "A" },
+            { "symbol": "R_s, C_s", "meaning": "Snubber resistance and capacitance", "unit": "Ω, F" }
+          ],
+          "unitsNote": "Remember $I_L > I_H$ always.",
+          "shortcutTip": "If gate current is too short for an inductive load, $i_A < I_L$ when gate drops $\\Rightarrow$ SCR fails to stay ON!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In an SCR (thyristor), an RC snubber circuit connected in parallel across the anode and cathode protects the device against",
+          "optionA": "High $di/dt$ during turn-on",
+          "optionB": "False triggering due to high $dv/dt$",
+          "optionC": "Reverse overcurrent",
+          "optionD": "Gate overvoltage",
+          "correctOption": "B",
+          "explanation": "Capacitor $C_s$ limits the rate of rise of forward anode-cathode voltage ($dv/dt$), preventing displacement current through junction $J_2$ from falsely triggering the SCR; $R_s$ limits capacitor discharge current at turn-on.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u8-ac-to-dc-converters-rectifiers": {
+      "conceptOverview": "**AC-to-DC Converters (Rectifiers)** transform AC mains into fixed (**Uncontrolled Diode**) or variable (**Phase-Controlled SCR**) DC output, characterized by ripple factor, TUF, input power factor, and overlap due to source inductance.",
+      "fundamentalsToAe": "1. **Uncontrolled Diode Rectifiers:**\n   - **1$\\phi$ Full-Wave (Bridge / Center-Tap):** $V_{dc} = \\frac{2V_m}{\\pi}$ (2025 Q198!).\n   - **3$\\phi$ 6-Pulse Bridge:** $V_{dc} = \\frac{3\\sqrt{3} V_{m,ph}}{\\pi} = \\frac{3 V_{m,L}}{\\pi} \\approx 1.35 V_{L,\\text{rms}}$; ripple freq $= 6 f$.\n2. **Phase-Controlled Rectifiers (Continuous Conduction Mode, firing angle $\\alpha$):**\n   - **1$\\phi$ Semi-Converter (2 SCR + 2 Diodes):** $V_o = \\frac{V_m}{\\pi}(1 + \\cos\\alpha)$ — **1-quadrant only** ($V_o \\ge 0, I_o \\ge 0$, 2025 Q191!).\n   - **1$\\phi$ Full-Converter (4 SCRs):** $V_o = \\frac{2 V_m}{\\pi}\\cos\\alpha$ — **2-quadrant** ($0 \\le \\alpha < 90^\\circ$ rectifier, $90^\\circ < \\alpha \\le 180^\\circ$ line-commutated **inverter**!).\n   - **3$\\phi$ Semi-Converter:** $V_o = \\frac{3 V_{m,L}}{2\\pi}(1 + \\cos\\alpha)$ (1-quadrant).\n   - **3$\\phi$ Full-Converter:** $V_o = \\frac{3 V_{m,L}}{\\pi}\\cos\\alpha$ (2-quadrant).\n   - **Dual Converter (2 Full Converters anti-parallel):** **4-quadrant** operation!\n3. **Performance Parameters:** Input Displacement Factor $\\text{IDF} = \\cos\\alpha$ (1$\\phi$ full converter continuous current), Distortion Factor $\\text{DF} = \\frac{I_{s1}}{I_s} = \\frac{2\\sqrt{2}}{\\pi} \\approx 0.90$ (1$\\phi$ square-wave current) or $\\frac{3}{\\pi} \\approx 0.955$ (3$\\phi$ quasi-square), Input $\\text{PF} = \\text{DF} \\cdot \\text{IDF}$.\n4. **Source Inductance $L_s$ Overlap ($\\mu$):** Causes commutation overlap and drops output voltage by $\\Delta V = \\frac{\\omega L_s I_o}{\\pi}$ (1$\\phi$ full) or $\\frac{3\\omega L_s I_o}{\\pi}$ (3$\\phi$ full).",
+      "tamilExplanation": "**Semi-converter** ஒரு **One-quadrant** (நெடுவரிசை 1 மட்டும்) மாற்றியாகும் ($V_o \\ge 0$, 2025 Q191!); **Full-converter** ஒரு **Two-quadrant** மாற்றி ($\\alpha < 90^\\circ$ Rectifier; $\\alpha > 90^\\circ$ Inverter); **Dual-converter** **Four-quadrant** மாற்றி. **Freewheeling Diode** R-L சுமையில் எதிர்மறை மின்னழுத்தத்தைத் தடுத்து Input Power Factor-ஐ உயர்த்தும்.",
+      "workingPrinciples": "Adding a **Freewheeling Diode (FWD)** across an inductive load prevents negative excursions in $v_o$, allows load current continuity without drawing reverse reactive energy from the AC source, and improves input PF (making a full converter behave like a 1-quadrant semi-converter!).",
+      "applications": "Controlled DC motor drives, battery chargers, HVDC converter bridges (3-phase 12-pulse), and DC excitation systems.",
+      "diagrams": [
+        {
+          "title": "Controlled Rectifier Quadrant Capabilities",
+          "blocks": [
+            { "label": "Semi-Converter", "detail": "1-Quadrant (+V, +I) | Vo = Vdc0(1+cosα)/2" },
+            { "label": "Full-Converter", "detail": "2-Quadrant (±V, +I) | Vo = Vdc0 cosα" },
+            { "label": "Dual-Converter", "detail": "4-Quadrant (±V, ±I) | Reversible Drives" }
+          ],
+          "caption": "Freewheeling diode improves PF and eliminates negative Vo in continuous conduction."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "1-Phase & 3-Phase Controlled Rectifiers (Continuous Conduction)",
+          "headers": ["Converter Type", "Average Output Voltage $V_o$", "Quadrants", "Ripple Frequency"],
+          "rows": [
+            ["1$\\phi$ Semi-Converter", "$\\frac{V_m}{\\pi}(1 + \\cos\\alpha)$", "1 ($V_o \\ge 0$)", "$2f$"],
+            ["1$\\phi$ Full-Converter", "$\\frac{2V_m}{\\pi}\\cos\\alpha$", "2 ($\\pm V_o, +I_o$)", "$2f$"],
+            ["3$\\phi$ Semi-Converter", "$\\frac{3V_{m,L}}{2\\pi}(1 + \\cos\\alpha)$", "1 ($V_o \\ge 0$)", "$3f$ (for $\\alpha > 60^\\circ$) / $6f$"],
+            ["3$\\phi$ Full-Converter", "$\\frac{3V_{m,L}}{\\pi}\\cos\\alpha$", "2 ($\\pm V_o, +I_o$)", "$6f$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $1\\phi$ full-wave controlled bridge converter is fed from $230\\text{ V}$, $50\\text{ Hz}$ AC and supplies a constant continuous DC load at $\\alpha = 60^\\circ$. Find $V_o$ and input power factor.",
+          "solution": "$V_m = 230\\sqrt{2} = 325.27\\text{ V}$. $V_o = \\frac{2 V_m}{\\pi}\\cos 60^\\circ = \\frac{650.54}{\\pi}(0.5) = 103.54\\text{ V}$. Input $\\text{PF} = \\frac{2\\sqrt{2}}{\\pi}\\cos 60^\\circ = 0.9003 \\times 0.5 = 0.45$.",
+          "answer": "$V_o = 103.54\\text{ V}$, $\\text{PF} = 0.45$ lagging"
+        }
+      ],
+      "examPoints": [
+        "**Semi-converters** are only suitable for **one-quadrant** operation (2025 Q191!).",
+        "In a 1-phase full-converter feeding a purely resistive load, output voltage is **always $\\ge 0$**: $V_o = \\frac{V_m}{\\pi}(1 + \\cos\\alpha)$ (no inversion without an active EMF + inductance!).",
+        "Three-phase 6-pulse full converter has ripple frequency **$6f$** ($300\\text{ Hz}$ for $50\\text{ Hz}$ input)."
+      ],
+      "commonMistakes": [
+        "Using $\\frac{2V_m}{\\pi}\\cos\\alpha$ for a purely resistive load on a full converter (with no $L$ or $E_b$, SCRs turn off at $\\pi$, giving $\\frac{V_m}{\\pi}(1+\\cos\\alpha)$!)."
+      ],
+      "quickRevisionNotes": "Semi=1-quad ($\\frac{V_m}{\\pi}(1+\\cos\\alpha)$); Full=2-quad ($\\frac{2V_m}{\\pi}\\cos\\alpha$); Dual=4-quad. 3$\\phi$ full: $\\frac{3V_{m,L}}{\\pi}\\cos\\alpha$, $6f$ ripple.",
+      "formulas": [
+        {
+          "title": "1-Phase & 3-Phase Controlled Rectifiers",
+          "formulaLatex": "V_{o,1\\phi\\text{ full}} = \\frac{2V_m}{\\pi}\\cos\\alpha, \\qquad V_{o,3\\phi\\text{ full}} = \\frac{3V_{m,L}}{\\pi}\\cos\\alpha = 1.35 V_{L,\\text{rms}}\\cos\\alpha",
+          "symbols": [
+            { "symbol": "\\alpha", "meaning": "SCR firing delay angle", "unit": "rad or deg" },
+            { "symbol": "V_{m,L}", "meaning": "Peak line-to-line AC voltage", "unit": "V" }
+          ],
+          "unitsNote": "Continuous conduction assumed.",
+          "shortcutTip": "1$\\phi$ full-converter input PF $= 0.9\\cos\\alpha$; 3$\\phi$ full-converter input PF $= 0.955\\cos\\alpha$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A single-phase fully controlled bridge converter feeding a highly inductive load operates in inversion mode when the firing angle $\\alpha$ lies in the range",
+          "optionA": "$0^\\circ < \\alpha < 90^\\circ$",
+          "optionB": "$90^\\circ < \\alpha < 180^\\circ$",
+          "optionC": "$0^\\circ < \\alpha < 45^\\circ$",
+          "optionD": "$\\alpha = 0^\\circ$ only",
+          "correctOption": "B",
+          "explanation": "Since $V_o = \\frac{2V_m}{\\pi}\\cos\\alpha$, for $90^\\circ < \\alpha < 180^\\circ$ the average DC voltage $V_o$ becomes negative while $I_o > 0$, feeding power back from DC to AC (line-commutated inversion).",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u8-ac-to-ac-converters": {
+      "conceptOverview": "**AC-to-AC Converters** convert fixed-voltage, fixed-frequency AC directly into variable AC: **AC Voltage Controllers** (same frequency, variable RMS voltage via phase-angle or integral-cycle control) and **Cycloconverters** (variable frequency, typically $f_o \\le f_{\\text{in}}/3$, step-down!).",
+      "fundamentalsToAe": "1. **AC Voltage Controllers (AC Regulators):**\n   - **Phase-Angle Control (Back-to-back SCRs or TRIAC):** For resistive load $R$ with firing angle $\\alpha$, RMS output voltage $V_o = V_s \\sqrt{\\frac{1}{\\pi}\\left(\\pi - \\alpha + \\frac{\\sin 2\\alpha}{2}\\right)}$; Input $\\text{PF} = \\sqrt{\\frac{1}{\\pi}\\left(\\pi - \\alpha + \\frac{\\sin 2\\alpha}{2}\\right)}$. With $R$-$L$ load (phase angle $\\phi$), control range is $\\phi \\le \\alpha \\le \\pi$ (firing at $\\alpha < \\phi$ acts like diode/short with full $V_s$!).\n   - **Integral-Cycle (On-Off) Control:** Passes $n$ complete cycles and blocks $m$ cycles: $V_o = V_s \\sqrt{\\frac{n}{n+m}}$ (zero-voltage switching $\\Rightarrow$ **no high-frequency RFI/harmonics**, ideal for **slow thermal/heater loads**!).\n2. **Cycloconverters (Direct Frequency Changers):**\n   - Uses anti-parallel P-group and N-group phase-controlled converters without an intermediate DC link (single-stage!).\n   - **Step-down cycloconverter:** Line-commutated, output frequency limited to $f_o \\le \\frac{1}{3} f_s$ (for low-harmonic sinusoidal output).\n   - **Step-up cycloconverter:** Requires forced commutation.",
+      "tamilExplanation": "**AC Voltage Controller:** அதிர்வெண் மாறாமல் RMS மின்னழுத்தத்தை மட்டுமே மாற்றும் (எ.கா: TRIAC Fan Regulator). **Integral-Cycle Control**-இல் $n$ சுழற்சிகள் ON, $m$ சுழற்சிகள் OFF: $V_o = V_s \\sqrt{\\frac{n}{n+m}}$ (ஹீட்டர்களுக்கு ஏற்றது). **Cycloconverter** DC இணைப்பு இல்லாமலேயே நேரடியாக அதிர்வெண்ணைக் குறைக்கும் ($f_o \\le f_s/3$).",
+      "workingPrinciples": "In an AC voltage controller with inductive load, if gate pulse is shorter than $\\phi$, the TRIAC/SCR fails to re-trigger on the next half-cycle — hence **high-frequency pulse trains** are used for inductive loads!",
+      "applications": "Industrial heating ovens (integral-cycle), soft-starters for induction motors, lighting dimmers, and low-speed gearless cement/ball-mill drives (cycloconverter).",
+      "diagrams": [
+        {
+          "title": "AC-to-AC Converter Topologies",
+          "blocks": [
+            { "label": "Phase-Angle Controller", "detail": "Same f, Variable Vrms (α ∈ [φ, π])" },
+            { "label": "Integral-Cycle Control", "detail": "n ON / m OFF cycles → Vrms = Vs√(n/(n+m))" },
+            { "label": "Cycloconverter", "detail": "Direct AC-AC Freq Changer (fo ≤ fs/3)" }
+          ],
+          "caption": "Phase-angle control shifts firing α; Cycloconverter synthesizes low-frequency AC directly."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Phase-Angle vs Integral-Cycle Control vs Cycloconverter",
+          "headers": ["Type", "Output Frequency", "Key Advantage", "Typical Load"],
+          "rows": [
+            ["Phase-Angle ACVC", "Same ($f_s$)", "Fast cycle-by-cycle response", "Motor soft-starters, lamps, fans"],
+            ["Integral-Cycle ACVC", "Same ($f_s$)", "Zero-crossing switching (low EMI)", "Industrial electric heaters/furnaces"],
+            ["Cycloconverter", "**Variable ($f_o < f_s$)**", "Single-stage, 4-quadrant regeneration", "Low-speed high-MW AC drives"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $230\\text{ V}$, $50\\text{ Hz}$ integral-cycle AC controller feeds a resistive heater ON for $6$ cycles and OFF for $4$ cycles. Find output RMS voltage and power factor.",
+          "solution": "Duty $k = \\frac{n}{n+m} = \\frac{6}{10} = 0.6$. $V_o = V_s \\sqrt{k} = 230\\sqrt{0.6} = 178.16\\text{ V}$. Input $\\text{PF} = \\sqrt{k} = \\sqrt{0.6} = 0.775$ lagging.",
+          "answer": "$V_o = 178.16\\text{ V}$, $\\text{PF} = 0.775$"
+        }
+      ],
+      "examPoints": [
+        "For an $R$-$L$ load of impedance angle $\\phi$, a phase-controlled AC voltage controller has control ONLY for $\\alpha \\ge \\phi$ (for $\\alpha < \\phi$, full sine wave appears at output!).",
+        "In a 1-phase AC voltage controller feeding $R$ load at $\\alpha = 90^\\circ$, $V_o = V_s / \\sqrt{2}$ ($0.707 V_s$), so power drops to **$50\\%$**!"
+      ],
+      "commonMistakes": [
+        "Applying $V_o = k V_s$ instead of $\\sqrt{k} V_s$ in integral-cycle RMS calculations!"
+      ],
+      "quickRevisionNotes": "Phase-angle R load: $V_o = V_s\\sqrt{\\frac{1}{\\pi}(\\pi - \\alpha + \\frac{\\sin 2\\alpha}{2})}$; R-L valid $\\alpha \\ge \\phi$. Integral-cycle: $V_o = V_s\\sqrt{\\frac{n}{n+m}}$. Cycloconverter: $f_o \\le f_s/3$.",
+      "formulas": [
+        {
+          "title": "AC Voltage Controller Output RMS Equations",
+          "formulaLatex": "V_{o,\\text{phase}} = V_s\\sqrt{\\frac{1}{\\pi}\\left(\\pi - \\alpha + \\frac{\\sin 2\\alpha}{2}\\right)}, \\qquad V_{o,\\text{integral}} = V_s\\sqrt{\\frac{n}{n+m}}",
+          "symbols": [
+            { "symbol": "\\alpha", "meaning": "Firing angle (rad)", "unit": "rad" },
+            { "symbol": "n, m", "meaning": "ON and OFF cycles", "unit": "cycles" }
+          ],
+          "unitsNote": "Input power factor equals $V_o / V_s$ for pure resistive load!",
+          "shortcutTip": "Notice $\\text{PF} = \\sqrt{k}$ for integral-cycle heating too (due to sub-harmonics!).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a single-phase AC voltage controller feeding an $R$-$L$ load of power factor angle $\\phi$, effective voltage control by varying firing angle $\\alpha$ is possible only in the range",
+          "optionA": "$0 \\le \\alpha \\le \\phi$",
+          "optionB": "$\\phi \\le \\alpha \\le \\pi$",
+          "optionC": "$0 \\le \\alpha \\le \\pi/2$",
+          "optionD": "$\\pi/2 \\le \\alpha \\le \\pi$",
+          "correctOption": "B",
+          "explanation": "With an $R$-$L$ load, current lags voltage by $\\phi$ and extinguishes at $\\beta > \\pi$. Firing at $\\alpha < \\phi$ produces continuous sinusoidal conduction ($V_o = V_s$), so control occurs only for $\\phi \\le \\alpha \\le \\pi$.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u8-smps-dc-dc-converters-switching-losses": {
+      "conceptOverview": "**Switched-Mode Power Supplies (SMPS)** and **DC-DC Choppers** regulate DC voltage at $>85\\%\\text{--}95\\%$ efficiency by switching inductors and capacitors at high frequency ($20\\text{ kHz}\\text{--}1\\text{ MHz}$) across **Buck, Boost, and Buck-Boost** topologies.",
+      "fundamentalsToAe": "1. **Continuous Conduction Mode (CCM) Duty Ratio $D = T_{\\text{on}}/T$:**\n   - **Buck (Step-down):** $V_o = D V_s$ ($0 \\le V_o \\le V_s$); **Critical Inductance:** $L_{\\text{crit}} = \\frac{(1-D)R}{2 f}$ (2024 Q26!). Input current is pulsating, output inductor current is continuous.\n   - **Boost (Step-up):** $V_o = \\frac{V_s}{1 - D}$ ($V_o \\ge V_s$); Input current is continuous, output current is pulsating.\n   - **Buck-Boost (Step-up/down, Inverting!):** $V_o = -\\frac{D}{1 - D} V_s$ (magnitude $< V_s$ for $D < 0.5$, $> V_s$ for $D > 0.5$; critical $L_{\\text{crit}} = \\frac{(1-D)^2 R}{2f}$).\n2. **Isolated SMPS Topologies:** **Flyback** (isolated Buck-Boost, uses coupled inductor/transformer, low power $<150\\text{ W}$); **Forward** (isolated Buck, needs reset winding); **Push-Pull / Half-Bridge / Full-Bridge** (high power).\n3. **Switching & Conduction Losses:** Linear turn-on/turn-off voltage-current overlap gives **Switching Loss** $P_{sw} = \\frac{1}{2} V_s I_o (t_{\\text{on}} + t_{\\text{off}}) f_s$ (proportional to switching frequency $f_s$!). Soft-switching (ZVS/ZCS) reduces $P_{sw}$.",
+      "tamilExplanation": "**DC-DC Choppers (CCM):** **Buck** ($V_o = D V_s$) மின்னழுத்தத்தைக் குறைக்கும்; **Boost** ($V_o = \\frac{V_s}{1-D}$) உயர்த்தும்; **Buck-Boost** ($V_o = -\\frac{D}{1-D}V_s$) துருவத்தைத் தலைகீழாக்கி உயர்த்தவும் குறைக்கவும் செய்யும். **Switching Loss** சுவிட்சிங் அதிர்வெண் ($f_s$)-க்கு நேர்விகிதத்தில் இருக்கும் ($P_{sw} \\propto f_s$).",
+      "workingPrinciples": "By Volt-Second Balance across an inductor in periodic steady state, average inductor voltage over one switching cycle MUST be zero: $\\int_0^T v_L(t)\\,dt = 0$, which directly derives $V_o/V_s$ for every converter!",
+      "applications": "Laptop/telecom SMPS, solar PV MPPT DC-DC stages, EV onboard chargers & DC buses, and regenerative chopper drives.",
+      "diagrams": [
+        {
+          "title": "Buck, Boost & Buck-Boost Conversion Ratios (CCM)",
+          "blocks": [
+            { "label": "Buck (Step-Down)", "detail": "Vo = D·Vs | Lcrit = (1−D)R / (2f)" },
+            { "label": "Boost (Step-Up)", "detail": "Vo = Vs / (1−D) | Lcrit = D(1−D)²R / (2f)" },
+            { "label": "Buck-Boost (Inverting)", "detail": "|Vo| = D·Vs / (1−D) | Lcrit = (1−D)²R / (2f)" },
+            { "label": "Switching Loss", "detail": "Psw = ½ Vs Io (ton + toff) fs" }
+          ],
+          "caption": "Volt-second balance: average inductor voltage = 0; Amp-second balance: average cap current = 0."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Non-Isolated DC-DC Converters Comparison (CCM)",
+          "headers": ["Topology", "Voltage Gain $V_o/V_s$", "Polarity", "Isolated SMPS Equivalent"],
+          "rows": [
+            ["Buck", "$D$", "Non-inverting", "**Forward** Converter"],
+            ["Boost", "$\\frac{1}{1-D}$", "Non-inverting", "Isolated Boost"],
+            ["Buck-Boost", "$-\\frac{D}{1-D}$", "**Inverting**", "**Flyback** Converter"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A Buck converter feeds $R = 10\\ \\Omega$ at $f_s = 25\\text{ kHz}$ with $V_s = 48\\text{ V}$ and $V_o = 18\\text{ V}$. Find duty cycle $D$ and critical inductance $L_{\\text{crit}}$.",
+          "solution": "$D = V_o/V_s = 18/48 = 0.375$. $L_{\\text{crit}} = \\frac{(1 - D)R}{2 f_s} = \\frac{(1 - 0.375) \\times 10}{2 \\times 25000} = \\frac{6.25}{50000} = 125\\ \\mu\\text{H}$.",
+          "answer": "$D = 0.375$, $L_{\\text{crit}} = 125\\ \\mu\\text{H}$"
+        }
+      ],
+      "examPoints": [
+        "**Critical inductance** for CCM in Buck converter is $L_c = \\frac{(1-D)R}{2f}$ (tested in 2024 Q26!).",
+        "Switching loss increases **linearly with switching frequency $f_s$**, whereas magnetic core & filter sizes shrink as $f_s$ increases — motivating optimal $f_s$ selection.",
+        "Buck-Boost and Flyback converters **invert** output polarity (without transformer winding reversal)."
+      ],
+      "commonMistakes": [
+        "Using Buck formula $L_c = \\frac{(1-D)R}{2f}$ for Buck-Boost (which has $(1-D)^2$ in numerator!)."
+      ],
+      "quickRevisionNotes": "Buck: $DV_s$; Boost: $\\frac{V_s}{1-D}$; Buck-Boost: $-\\frac{DV_s}{1-D}$. Flyback = isolated Buck-Boost; Forward = isolated Buck. $P_{sw} \\propto f_s$.",
+      "formulas": [
+        {
+          "title": "CCM Gains, Critical Inductance & Switching Loss",
+          "formulaLatex": "V_{o,\\text{buck}} = D V_s, \\quad V_{o,\\text{boost}} = \\frac{V_s}{1-D}, \\quad L_{c,\\text{buck}} = \\frac{(1-D)R}{2f_s}, \\quad P_{sw} = \\frac{1}{2} V_s I_o (t_{\\text{on}} + t_{\\text{off}}) f_s",
+          "symbols": [
+            { "symbol": "D", "meaning": "Duty ratio $T_{\\text{on}}/T_s$", "unit": "0 to 1" },
+            { "symbol": "f_s", "meaning": "Switching frequency", "unit": "Hz" }
+          ],
+          "unitsNote": "Ripple voltage in Buck: $\\Delta V_o = \\frac{\\Delta I_L}{8 f_s C}$.",
+          "shortcutTip": "If $L < L_{\\text{crit}}$, converter enters **Discontinuous Conduction Mode (DCM)** and $V_o$ rises above CCM formula!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "An ideal Boost converter operating in continuous conduction mode steps up a $12\\text{ V}$ DC input to $48\\text{ V}$ DC output. The required duty ratio $D$ is",
+          "optionA": "$0.25$",
+          "optionB": "$0.50$",
+          "optionC": "$0.75$",
+          "optionD": "$0.80$",
+          "correctOption": "C",
+          "explanation": "$V_o = \\frac{V_s}{1-D} \\implies 48 = \\frac{12}{1-D} \\implies 1-D = 0.25 \\implies D = 0.75$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u8-inverters-pwm-harmonics-ups": {
+      "conceptOverview": "**Inverters** convert DC to variable-voltage, variable-frequency AC. **Pulse Width Modulation (PWM)** and **Selective Harmonic Elimination (SHE)** shape the output spectrum, while **Uninterruptible Power Supplies (UPS)** guarantee clean backup power for critical loads.",
+      "fundamentalsToAe": "1. **1-Phase Inverters:**\n   - **Half-Bridge VSI:** Output $\\pm V_s/2$, fundamental RMS $V_1 = \\frac{\\sqrt{2} V_s}{\\pi} \\approx 0.45 V_s$.\n   - **Full-Bridge VSI:** Output $\\pm V_s$, fundamental RMS $V_1 = \\frac{2\\sqrt{2} V_s}{\\pi} \\approx 0.90 V_s$. With pure inductive load, square-wave voltage yields **triangular current** waveform (2026 Q43!).\n   - **Load Commutation** works in CSI/VSI when the load is **RLC underdamped** (leading PF at inverter frequency, 2025 Q200!).\n2. **3-Phase VSI:**\n   - **$180^\\circ$ Conduction:** 3 switches ON at any instant; line voltage is **6-step quasi-square** ($V_{L,\\text{rms}} = \\sqrt{\\frac{2}{3}} V_s = 0.8165 V_s$; $V_{L1,\\text{rms}} = \\frac{\\sqrt{6}}{\\pi} V_s = 0.78 V_s$); phase voltage is 6-step.\n   - **$120^\\circ$ Conduction:** 2 switches ON at any instant (safer against shoot-through!); phase voltage is quasi-square ($V_{ph,\\text{rms}} = V_s/\\sqrt{6}$), line voltage is 6-step ($V_{L,\\text{rms}} = V_s/\\sqrt{2}$).\n   - **Harmonics Present:** $n = 6k \\pm 1$ ($5, 7, 11, 13\\dots$); **triplen harmonics ($3, 9, 15\\dots$) are absent in line-to-line voltage**!\n3. **PWM & Harmonic Elimination:**\n   - **Single-Pulse PWM (pulse width $\\delta$):** Output $v_n = \\frac{4 V_s}{n\\pi}\\sin\\left(\\frac{n\\delta}{2}\\right)$. To eliminate **$n$-th harmonic**, set **$\\delta = \\frac{360^\\circ}{n}$** (e.g., $\\delta = 120^\\circ$ eliminates **3rd harmonic**, giving $V_{1,\\text{rms}} = \\frac{\\sqrt{6}}{\\pi} V_s$, 2025 Q194!).\n   - **Sinusoidal PWM (SPWM):** Modulation index $m_a = A_r/A_c$ controls $V_1 = m_a \\frac{V_{dc}}{2\\sqrt{2}}$ (1$\\phi$ full? $m_a \\frac{V_{dc}}{\\sqrt{2}}$!); $m_f = f_c/f_m$ pushes harmonics to sidebands around $m_f, 2m_f$.\n4. **UPS:** **Offline/Standby** (inverter runs only on grid failure, transfer time few ms); **Online (Double-Conversion)** (AC$\\to$DC$\\to$Battery$\\to$DC$\\to$AC continuously, **zero transfer time**, best isolation from grid sags/surges!).",
+      "tamilExplanation": "**Full-Bridge Inverter:** சதுர அலை வெளியீடு $V_{1,\\text{rms}} = \\frac{2\\sqrt{2}V_s}{\\pi}$; தூய Inductive சுமையில் மின்னோட்டம் **முக்கோண (Triangular) அலையாக** இருக்கும். **3-Phase VSI:** $180^\\circ$ முறையில் $V_{L,\\text{rms}} = \\sqrt{\\frac{2}{3}}V_s$. **Single-Pulse PWM**-இல் 3-வது Harmonic-ஐ நீக்க Pulse அகலம் **$\\delta = 120^\\circ$** இருக்க வேண்டும் ($V_{1,\\text{rms}} = \\frac{\\sqrt{6}V_s}{\\pi}$, 2025 Q194!). **Online UPS**-இல் Transfer time சுழி ($0$).",
+      "workingPrinciples": "In PWM inverters employing thyristors, **Forced Commutation** is essential because DC input has no natural current zeros (2025 Q197!), whereas modern IGBT/MOSFET inverters use **Gate/Self-commutation**.",
+      "applications": "Solar grid-tied inverters, EV traction inverters, VFD AC motor drives, and data-center Online UPS.",
+      "diagrams": [
+        {
+          "title": "3-Phase VSI Conduction & Single-Pulse Harmonic Elimination",
+          "blocks": [
+            { "label": "3φ 180° Mode", "detail": "3 switches ON | VL,rms = √(2/3) Vs" },
+            { "label": "3φ 120° Mode", "detail": "2 switches ON | VL,rms = Vs / √2" },
+            { "label": "Eliminate nth Harm", "detail": "Set Pulse Width δ = 360° / n (120° for 3rd)" },
+            { "label": "Online UPS", "detail": "Double conversion → 0 ms transfer time" }
+          ],
+          "caption": "Triplen harmonics (3rd, 9th...) vanish automatically in balanced 3-phase line voltages."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "3-Phase 180° vs 120° Conduction Mode",
+          "headers": ["Parameter", "180° Conduction Mode", "120° Conduction Mode"],
+          "rows": [
+            ["Switches Conducting Simultaneously", "3 switches", "2 switches ($60^\\circ$ deadband prevents shoot-through)"],
+            ["Line RMS Voltage $V_L$", "$\\sqrt{\\frac{2}{3}} V_s = 0.8165 V_s$", "$\\frac{V_s}{\\sqrt{2}} = 0.707 V_s$"],
+            ["Phase Voltage Waveform", "6-step wave", "Quasi-square ($120^\\circ$) wave"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "In a single-pulse modulated inverter with DC input $V_s$, find the pulse width $\\delta$ to eliminate the 5th harmonic and the resulting fundamental RMS voltage.",
+          "solution": "$\\delta = \\frac{360^\\circ}{5} = 72^\\circ$. Fundamental RMS $V_1 = \\frac{2\\sqrt{2} V_s}{\\pi} \\sin(72^\\circ / 2) = \\frac{2\\sqrt{2} V_s}{\\pi}\\sin 36^\\circ \\approx 0.529 V_s$.",
+          "answer": "$\\delta = 72^\\circ$, $V_1 \\approx 0.529 V_s$"
+        }
+      ],
+      "examPoints": [
+        "For single-pulse PWM eliminating 3rd harmonic ($\\delta = 120^\\circ$): $V_{1,\\text{rms}} = \\frac{4V_s}{\\sqrt{2}\\pi}\\sin 60^\\circ = \\frac{\\sqrt{6}}{\\pi} V_s$ (watch out for 2025 Q194 where PDF ticked $2\\sqrt{2}V_s/\\pi$ instead of $\\sqrt{6}V_s/\\pi$!).",
+        "Load commutation in a single-phase full-bridge inverter requires an **underdamped RLC load** (2025 Q200!).",
+        "Online UPS provides continuous power conditioning and **zero transfer time**."
+      ],
+      "commonMistakes": [
+        "Using $V_{1,\\text{rms}} = \\frac{2\\sqrt{2}V_s}{\\pi}$ (which is only for $\\delta = 180^\\circ$) when $\\delta = 120^\\circ$!"
+      ],
+      "quickRevisionNotes": "1$\\phi$ full VSI $V_1 = \\frac{2\\sqrt{2}V_s}{\\pi}$; $\\delta = 360^\\circ/n$ kills $n$-th harmonic ($\\delta=120^\\circ \\Rightarrow \\frac{\\sqrt{6}}{\\pi}V_s$). 3$\\phi$ $180^\\circ$: $V_L = \\sqrt{2/3}V_s$; $120^\\circ$: $V_s/\\sqrt{2}$.",
+      "formulas": [
+        {
+          "title": "Single-Pulse PWM Harmonic & 3-Phase VSI RMS",
+          "formulaLatex": "V_{n,\\text{rms}} = \\frac{2\\sqrt{2}\\,V_s}{n\\pi}\\sin\\left(\\frac{n\\delta}{2}\\right), \\qquad V_{L,180^\\circ} = \\sqrt{\\frac{2}{3}}V_s, \\qquad V_{L,120^\\circ} = \\frac{V_s}{\\sqrt{2}}",
+          "symbols": [
+            { "symbol": "\\delta", "meaning": "Inverter pulse width per half cycle", "unit": "deg or rad" },
+            { "symbol": "V_s", "meaning": "DC link input voltage", "unit": "V" }
+          ],
+          "unitsNote": "Triplen harmonics ($n = 3, 9, \\dots$) vanish at $\\delta = 120^\\circ$.",
+          "shortcutTip": "To kill $n$-th harmonic, set $\\frac{n\\delta}{2} = 180^\\circ \\implies \\delta = \\frac{360^\\circ}{n}$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a 3-phase voltage source inverter operating in $180^\\circ$ conduction mode with DC input voltage $V_s$, the RMS line-to-line output voltage is",
+          "optionA": "$0.707 V_s$",
+          "optionB": "$0.816 V_s$",
+          "optionC": "$0.577 V_s$",
+          "optionD": "$0.900 V_s$",
+          "correctOption": "B",
+          "explanation": "In $180^\\circ$ conduction mode, line voltage is a $120^\\circ$ quasi-square wave of amplitude $\\pm V_s$, so $V_{L,\\text{rms}} = \\sqrt{\\frac{2}{3}} V_s = 0.8165 V_s$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u8-electrical-drives-dynamics-dc-drives": {
+      "conceptOverview": "**Electrical Drives** govern motor-load speed dynamics ($T_m - T_L = J\\frac{d\\omega}{dt}$), steady-state stability, four-quadrant operation, and variable-speed **Converter/Chopper-fed DC Motor Drives**.",
+      "fundamentalsToAe": "1. **Motor-Load Dynamics:** Fundamental torque equation $T_m - T_L = J\\frac{d\\omega_m}{dt}$ (plus friction $B\\omega_m$). Steady-state equilibrium ($T_m = T_L$) is **stable** iff $\\frac{dT_L}{d\\omega} > \\frac{dT_m}{d\\omega}$ (load torque rises faster with speed than motor torque!).\n2. **Load Torque Types:** Constant torque (hoists/conveyors), Linear ($B\\omega$, viscous), Fan/Centrifugal pump ($T_L \\propto \\omega^2$, $P_L \\propto \\omega^3$!), Hyperbolic ($T_L \\propto 1/\\omega$, constant-power winders/lathes).\n3. **Four-Quadrant Convention:** Q1: Forward Motoring ($+\\omega, +T$); Q2: Forward Braking/Regen ($+\\omega, -T$); Q3: Reverse Motoring ($-\\omega, -T$); Q4: Reverse Braking ($-\\omega, +T$).\n4. **Converter & Chopper Fed DC Drives:**\n   - **Controlled Rectifier Drive:** $V_a = V_{dc0}\\cos\\alpha = E_b + I_a R_a$; **Discontinuous conduction** occurs at light load / low $L_a$, worsening speed regulation.\n   - **Chopper-Fed DC Drive:** Type-A (Q1 step-down motoring $V_a = D V_s$); Type-B (Q2 regenerative braking); **Type-C** (2-quadrant Q1+Q2); **Type-E** (H-bridge, **4-quadrant**). Regenerative braking stores inductor energy during $0 \\le t \\le t_{\\text{on}}$ and returns it to source during $t_{\\text{on}} \\le t \\le T$ ($V_s > E_b$ via step-up boost action, 2025 Q186!).",
+      "tamilExplanation": "**மோட்டார்-சுமை சமன்பாடு:** $T_m - T_L = J\\frac{d\\omega}{dt}$. சமநிலையில் நிலையான இயக்கத்திற்கு $\\frac{dT_L}{d\\omega} > \\frac{dT_m}{d\\omega}$ இருக்க வேண்டும். விசிறி/பம்ப் சுமையில் $T_L \\propto \\omega^2$ மற்றும் திறன் $P \\propto \\omega^3$. **Chopper DC Drive:** Type-C (Q1+Q2) Motoring + Regenerative Braking; Type-E முழு 4-Quadrant இயக்கம் தரும்.",
+      "workingPrinciples": "In a 4-quadrant hoist drive: lifting a heavy load = Q1 ($+\\omega, +T$); lowering a heavy load at controlled speed = Q4 ($-\\omega, +T$, motor exerts upward braking torque!).",
+      "applications": "Hoists/cranes (4-quadrant), centrifugal pumps/blowers ($P\\propto N^3$ VFD energy saving!), and electric vehicles/metros (regenerative chopper braking).",
+      "diagrams": [
+        {
+          "title": "Four-Quadrant Torque-Speed Plane & Chopper Classes",
+          "blocks": [
+            { "label": "Q1 (+ω, +T)", "detail": "Forward Motoring (Type A)" },
+            { "label": "Q2 (+ω, −T)", "detail": "Forward Braking / Regen (Type B)" },
+            { "label": "Q3 (−ω, −T)", "detail": "Reverse Motoring" },
+            { "label": "Q4 (−ω, +T)", "detail": "Reverse Braking (Lowering heavy load)" }
+          ],
+          "caption": "Steady-state stability requires dTL/dω > dTm/dω at the operating intersection."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "DC Drive Power Stages",
+          "headers": ["Drive Topology", "Quadrants", "Typical Application"],
+          "rows": [
+            ["1$\\phi$/3$\\phi$ Semi-Converter", "1-Quadrant", "Unidirectional fans, small extruders"],
+            ["1$\\phi$/3$\\phi$ Full-Converter", "2-Quadrant ($\\pm V, +I$)", "Regenerative unidirectional drives"],
+            ["Dual-Converter / Type-E Chopper", "**4-Quadrant**", "Rolling mills, hoists, robotics, traction"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A separately excited DC motor ($R_a = 1\\ \\Omega, K_m = 1.5\\text{ V}\\cdot\\text{s/rad}$) drives a $30\\text{ N}\\cdot\\text{m}$ load from $220\\text{ V}$ DC. Find armature current $I_a$.",
+          "solution": "$T = K_m I_a \\implies I_a = \\frac{30}{1.5} = 20\\text{ A}$ (2025 Q192!).",
+          "answer": "$I_a = 20\\text{ A}$"
+        }
+      ],
+      "examPoints": [
+        "Stability condition of a motor-load equilibrium point: **$\\frac{dT_L}{d\\omega} > \\frac{dT_m}{d\\omega}$**.",
+        "For fan/pump loads ($T_L \\propto N^2$, $P \\propto N^3$), reducing speed by $20\\%$ ($0.8 N$) cuts power consumption to $0.8^3 = 51.2\\%$ (nearly $49\\%$ energy saved!).",
+        "In chopper regenerative braking (Type-B), the motor acts as a generator and the chopper acts as a **Boost converter** boosting $E_b$ up to supply $V_s$!"
+      ],
+      "commonMistakes": [
+        "Reversing the inequality in steady-state drive stability ($dT_m/d\\omega > dT_L/d\\omega$ is **unstable**!)."
+      ],
+      "quickRevisionNotes": "$T_m - T_L = J\\dot{\\omega}$; Stable: $dT_L/d\\omega > dT_m/d\\omega$. Fan load: $T\\propto\\omega^2, P\\propto\\omega^3$. Type-C chopper = Q1+Q2; Type-E = 4-quadrant.",
+      "formulas": [
+        {
+          "title": "Drive Dynamics, Stability & Fan Law",
+          "formulaLatex": "T_m - T_L = J\\frac{d\\omega}{dt}, \\qquad \\frac{dT_L}{d\\omega} > \\frac{dT_m}{d\\omega}\\;\\text{(Stable)}, \\qquad P_{\\text{fan}} \\propto \\omega^3",
+          "symbols": [
+            { "symbol": "J", "meaning": "Equivalent moment of inertia referred to motor shaft", "unit": "kg·m²" },
+            { "symbol": "\\omega", "meaning": "Mechanical angular velocity", "unit": "rad/s" }
+          ],
+          "unitsNote": "Referred inertia $J_{\\text{eq}} = J_m + J_L (N_L/N_m)^2$.",
+          "shortcutTip": "If $T_m > T_L$, motor accelerates ($d\\omega/dt > 0$); if $T_m < T_L$, it decelerates.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "If the speed of a centrifugal pump driven by an induction motor is reduced to $50\\%$ of its rated speed using a VFD, its power requirement reduces approximately to",
+          "optionA": "$50\\%$",
+          "optionB": "$25\\%$",
+          "optionC": "$12.5\\%$",
+          "optionD": "$75\\%$",
+          "correctOption": "C",
+          "explanation": "By affinity laws, $T \\propto N^2$ and power $P = T\\omega \\propto N^3$, so $(0.5)^3 = 0.125 = 12.5\\%$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u8-ac-drives-induction-synchronous": {
+      "conceptOverview": "Modern **AC Drives** control speed and torque of **Induction Motors** (stator voltage control, scalar **$V/f$ control**, vector/FOC control) and **Synchronous Motors** (**$V/f$**, **Self-control**, **Margin Angle control**, and **Power Factor control**).",
+      "fundamentalsToAe": "1. **Induction Motor Drives:**\n   - **Stator Voltage Control:** $T \\propto s V^2$ (varies $V$ via ACVC at fixed $f$); high rotor slip loss $s P_g$, suited only to **fan/pump** loads ($T_L \\propto \\omega^2$).\n   - **Constant $V/f$ Control (Scalar VFD):** Keeps $\\Phi \\propto V/f$ constant up to base frequency $f_b$ (**constant $T_{\\max}$** region; requires low-frequency **voltage boost** to overcome $I_1 R_1$ drop!). Above $f_b$, $V$ is held constant at $V_{\\text{rated}}$ (**field-weakening constant-power** region, $T_{\\max} \\propto 1/f^2$!).\n2. **Synchronous Motor Drives:**\n   - **True Synchronous (Open-Loop $V/f$):** Multiple motors run in exact synchronism (textile/glass lines), but prone to hunting/loss of synchronism on sudden torque steps.\n   - **Self-Controlled Mode (Electronic Commutator):** Rotor position sensor (or EMF zero-crossing) fires inverter switches locked to rotor angle $\\Rightarrow$ **no hunting, no pull-out instability** (behaves like a commutatorless DC motor!).\n   - **Load-Commutated Inverter (LCI) CSI Drive:** Over-excited synchronous motor supplies leading reactive power to naturally commutate thyristors; controlled via **Margin Angle $\\gamma = \\pi - \\beta$** (must keep $\\gamma > \\omega t_q$ to avoid commutation failure!) and **Power Factor Control**.",
+      "tamilExplanation": "**Induction Motor V/f கட்டுப்பாடு:** அடிப்படை அதிர்வெண்ணுக்குக் கீழே $V/f$ விகிதம் மாறாமல் இருப்பதால் **Constant Torque** கிடைக்கும்; அடிப்படை வேகத்திற்கு மேலே $V$ மாறிலியாக இருப்பதால் **Field Weakening (Constant Power)** நடைபெறும். **Self-Controlled Synchronous Drive:** ரோட்டார் நிலை உணரி மூலம் Inverter கட்டுப்படுத்தப்படுவதால் Hunting ஏற்படாது; **LCI Drive**-இல் Margin Angle $\\gamma$ Commutation-ஐப் பாதுகாக்கும்.",
+      "workingPrinciples": "In an LCI synchronous motor drive, minimum margin angle $\\gamma_{\\min}$ ensures the outgoing thyristor experiences reverse bias long enough to recover forward blocking capability before line voltage reverses.",
+      "applications": "HVAC/pump VFDs ($V/f$), multi-motor textile fiber lines (open-loop sync), high-MW blast-furnace blowers & compressors (LCI synchronous drive), and EV traction (self-controlled PMSM).",
+      "diagrams": [
+        {
+          "title": "AC V/f Drive Regions & Self-Controlled Synchronous Drive",
+          "blocks": [
+            { "label": "V/f = const (f ≤ fb)", "detail": "Constant Flux & Constant Max Torque" },
+            { "label": "V = const (f > fb)", "detail": "Field Weakening → Constant Power" },
+            { "label": "Self-Controlled Sync", "detail": "Rotor Sensor locks f_inv → No Hunting" },
+            { "label": "LCI Margin Angle γ", "detail": "Maintains leading PF for natural commutation" }
+          ],
+          "caption": "Low-speed V/f requires stator IR drop voltage boost to maintain rated flux."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Open-Loop V/f vs Self-Controlled Synchronous Motor Drive",
+          "headers": ["Feature", "True Synchronous ($V/f$)", "Self-Controlled Mode"],
+          "rows": [
+            ["Frequency Source", "Independent external oscillator", "Locked to rotor position sensor / back-EMF"],
+            ["Hunting & Pull-Out", "Possible on sudden load shock", "**Eliminated** (never loses synchronism!)"],
+            ["Control Analogy", "Open-loop synchronous grid", "Brushless DC / Vector-controlled drive"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $400\\text{ V}$, $50\\text{ Hz}$ induction motor runs on a constant $V/f$ VFD. What stator line voltage should be applied at $30\\text{ Hz}$ (neglecting stator $I R$ drop)?",
+          "solution": "$V/f = 400 / 50 = 8\\text{ V/Hz}$. At $30\\text{ Hz}$: $V = 8 \\times 30 = 240\\text{ V}$.",
+          "answer": "$240\\text{ V}$"
+        }
+      ],
+      "examPoints": [
+        "Constant $V/f$ control gives **constant flux** and **constant $T_{\\max}$** below base speed, with **IR-drop boost** needed near $0\\text{ Hz}$.",
+        "In **self-controlled** synchronous motor drives, stator frequency automatically tracks rotor speed, eliminating hunting and pull-out instability.",
+        "In an LCI-fed synchronous motor, keeping the motor **over-excited** provides leading PF for load commutation and controls **margin angle $\\gamma$**."
+      ],
+      "commonMistakes": [
+        "Keeping $V$ proportional to $f$ above rated frequency (voltage cannot exceed rated insulation/bus limit, so above $f_b$ voltage clamps at $V_{\\text{rated}}$!)."
+      ],
+      "quickRevisionNotes": "V/f = const flux (const $T$ below $f_b$; field weakening above $f_b$). Self-controlled sync = rotor-locked, no hunting. LCI uses margin angle $\\gamma$.",
+      "formulas": [
+        {
+          "title": "Constant V/f Control & Margin Angle Relation",
+          "formulaLatex": "\\Phi \\propto \\frac{V - I_1 R_1}{f} \\approx \\frac{V}{f} = \\text{const}, \\qquad \\beta = \\pi - \\alpha_{\\text{inv}}, \\qquad \\gamma = \\beta - \\mu > \\omega t_q",
+          "symbols": [
+            { "symbol": "\\beta", "meaning": "Inverter angle of lead", "unit": "rad" },
+            { "symbol": "\\gamma", "meaning": "Commutation margin angle", "unit": "rad" }
+          ],
+          "unitsNote": "$\\mu$ is commutation overlap angle due to machine subtransient inductance.",
+          "shortcutTip": "If $f$ is raised to $2 f_{\\text{rated}}$ at fixed $V_{\\text{rated}}$, peak torque $T_{\\max} \\propto (V/f)^2$ drops to **$1/4$**!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a constant $V/f$ controlled 3-phase induction motor drive operated below base frequency, the main purpose of maintaining the $V/f$ ratio constant is to",
+          "optionA": "Maintain constant air-gap flux and maximum torque capability",
+          "optionB": "Maximize rotor copper losses",
+          "optionC": "Operate in field-weakening mode",
+          "optionD": "Keep slip equal to unity",
+          "correctOption": "A",
+          "explanation": "Since induced stator EMF $E \\approx 4.44 f N \\Phi$, holding $V/f$ constant maintains constant air-gap flux $\\Phi$ (neglecting low-speed $IR$ drop), preserving rated maximum torque.",
+          "difficulty": "easy"
+        }
+      ]
+    }
+  }
+}

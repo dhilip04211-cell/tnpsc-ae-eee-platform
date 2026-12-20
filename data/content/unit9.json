@@ -1,0 +1,427 @@
+{
+  "unitNumber": 9,
+  "topics": {
+    "u9-8085-8086-8051-architecture-alp": {
+      "conceptOverview": "Microprocessors (**8085, 8086**) and Microcontrollers (**8051**) form the embedded core of digital systems. Mastering register sets, **status flags**, **interrupt vectors**, memory segmentation, and **assembly instruction execution** is vital for Unit IX.",
+      "fundamentalsToAe": "1. **Intel 8085 (8-bit $\\mu$P):** $16$-bit address bus (**$64\\text{ KB}$** memory, 2024 Q195!), max internal clock **$3\\text{ MHz}$** (from $6\\text{ MHz}$ crystal, 2024 Q200!).\n   - **5 Flags:** `S`, `Z`, `AC`, `P`, `CY` (has **Zero flag**, unlike 8051 PSW! 2024 Q198!).\n   - **5 Hardware Interrupts (Priority):** `TRAP` (RST 4.5, non-maskable, edge+level, vector `0024H`) > `RST 7.5` (`003CH`) > `RST 6.5` (`0034H`) > `RST 5.5` (`002CH`) > `INTR` (**non-vectored**, 2024 Q196!).\n2. **Intel 8086 (16-bit $\\mu$P):** $20$-bit address bus (**$1\\text{ MB}$** memory); split into **BIU** (6-byte instruction prefetch queue enabling pipelining, segment registers CS/DS/SS/ES) and **EU** (ALU, general registers, 9 active flags). Physical address $= \\text{Segment} \\times 10\\text{H} + \\text{Offset}$.\n3. **Intel 8051 (8-bit $\\mu$C):** On-chip **$4\\text{ KB}$ ROM, $128\\text{ B}$ RAM**, 4 register banks, two 16-bit timers (`T0, T1`), 1 full-duplex UART, 4 parallel ports (`P0–P3`), 5 interrupts. **PSW flags:** `CY, AC, F0, RS1, RS0, OV, -, P` (**NO Zero flag**!).\n   - Key ALP: `RRC A` rotates right **through Carry** (2024 Q197!); `DJNZ Rn, rel` decrements and jumps if **NOT zero** (2024 Q199!).",
+      "tamilExplanation": "**8085:** 16-bit முகவரி (64 KB), 3 MHz வேகம், 5 Flags (`S, Z, AC, P, CY`), `INTR` மட்டுமே Non-vectored interrupt. **8086:** 20-bit முகவரி (1 MB), BIU + EU (6-byte queue pipelining). **8051 Microcontroller:** 4 KB ROM + 128 B RAM + Timers + I/O ஒரே சிப்பில் இருக்கும்; இதில் **Zero Flag இல்லை** (2024 Q198!).",
+      "workingPrinciples": "In 8085, `AD0–AD7` are time-multiplexed; `ALE` (Address Latch Enable) latches lower byte `A0–A7` during T1. In 8051, `MOV A, #data` uses immediate `#`, whereas `MOV A, addr` uses direct RAM.",
+      "applications": "Substation numerical protection relays, smart meter MCUs, industrial motor control, and embedded instrumentation.",
+      "diagrams": [
+        {
+          "title": "8085 vs 8086 vs 8051 Architecture Comparison",
+          "blocks": [
+            { "label": "8085 (8-bit μP)", "detail": "16-bit Addr (64KB) | 3 MHz | Has Zero Flag" },
+            { "label": "8086 (16-bit μP)", "detail": "20-bit Addr (1MB) | BIU+EU (6B Queue)" },
+            { "label": "8051 (8-bit μC)", "detail": "On-chip 4KB ROM + 128B RAM | No Z Flag" }
+          ],
+          "caption": "Microcontrollers integrate RAM, ROM, Timers, and I/O on a single chip (2024 Q187)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "8085 vs 8086 vs 8051 Key Specs",
+          "headers": ["Specification", "8085", "8086", "8051"],
+          "rows": [
+            ["Data / Address Bus", "8-bit / 16-bit ($64\\text{ KB}$)", "16-bit / 20-bit ($1\\text{ MB}$)", "8-bit / 16-bit ($64\\text{ KB}$ ext)"],
+            ["On-Chip Memory", "None", "None", "$4\\text{ KB}$ ROM + $128\\text{ B}$ RAM"],
+            ["Zero Flag in Status Reg?", "**Yes** (`Z`)", "**Yes** (`ZF`)", "**No** (uses `JZ`/`JNZ` on Acc)"],
+            ["Interrupt Vectors", "TRAP, RST 7.5/6.5/5.5 (INTR non-vec)", "256 interrupts (IVT)", "5 sources (`IE0, TF0, IE1, TF1, RI/TI`)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Trace 8051 code: `CLR C`, `MOV A, #26H`, then `RRC A` three times. Find final value of `A`.",
+          "solution": "$26\\text{H} = 0010\\,0110_2$, $C=0$. 1st `RRC`: $0001\\,0011_2 = 13\\text{H}, C=0$. 2nd `RRC`: $0000\\,1001_2 = 09\\text{H}, C=1$. 3rd `RRC`: $1000\\,0100_2 = 84\\text{H}, C=1$ (2024 Q197!).",
+          "answer": "$84\\text{H}$"
+        }
+      ],
+      "examPoints": [
+        "Vector address of any 8085 `RST n` = **$n \\times 8$** in hex (e.g., `RST 7.5`: $7.5 \\times 8 = 60 = 003\\text{CH}$; `TRAP = RST 4.5`: $4.5 \\times 8 = 36 = 0024\\text{H}$).",
+        "`INTR` is the **only non-vectored** hardware interrupt in 8085 (2024 Q196).",
+        "8086 physical address $= 16 \\times \\text{Segment} + \\text{Offset}$."
+      ],
+      "commonMistakes": [
+        "Confusing `RR A` (8-bit rotate without carry) with `RRC A` (9-bit rotate through carry)."
+      ],
+      "quickRevisionNotes": "8085: 64KB, 3 MHz, Z flag, INTR non-vectored, RST n = 8n. 8086: 1MB, BIU/EU. 8051: 4KB ROM/128B RAM, no Z flag.",
+      "formulas": [
+        {
+          "title": "Addressable Memory & 8086 Physical Address",
+          "formulaLatex": "\\text{Memory Size} = 2^{n_{\\text{addr}}}\\;\\text{bytes}, \\qquad \\text{PA}_{8086} = (\\text{Segment} \\times 10\\text{H}) + \\text{Offset}",
+          "symbols": [
+            { "symbol": "n_{\\text{addr}}", "meaning": "Address bus width", "unit": "bits" }
+          ],
+          "unitsNote": "$2^{16} = 64\\text{ K}$; $2^{20} = 1\\text{ M}$.",
+          "shortcutTip": "Shift 16-bit segment register left by 4 bits (append one hex `0`) and add 16-bit offset.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In the Intel 8086 microprocessor, if the Code Segment register `CS = 2500H` and the Instruction Pointer `IP = 1234H`, the 20-bit physical address fetched is",
+          "optionA": "`3734H`",
+          "optionB": "`26234H`",
+          "optionC": "`14834H`",
+          "optionD": "`25123H`",
+          "correctOption": "B",
+          "explanation": "Physical address $= 2500\\text{H} \\times 10\\text{H} + 1234\\text{H} = 25000\\text{H} + 1234\\text{H} = 26234\\text{H}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u9-interfacing-8255-8253-8279-8257": {
+      "conceptOverview": "Peripheral ICs expand microprocessor capabilities: **8255 PPI** (parallel I/O), **8253/8254 PIT** (timers/counters), **8279** (keyboard/display controller), and **8257 DMA** (high-speed memory transfer without CPU overhead), alongside modern **ARM and PIC** embedded basics.",
+      "fundamentalsToAe": "1. **8255 Programmable Peripheral Interface (PPI):** 24 I/O pins (Port A, Port B, Port C-upper, Port C-lower). Address lines `(A₁, A₀)`: `00` = Port A, `01` = Port B, `10` = Port C, `11` = **Control Word Register (CWR)** (2024 Q192!).\n   - **Control Word ($D_7 = 1$ for I/O mode, $D_7 = 0$ for BSR mode on Port C only! 2024 Q191!):**\n     - $D_6 D_5$: Mode A (`00`=Mode 0 simple I/O, `01`=Mode 1 strobed, `1x`=Mode 2 bidirectional); $D_4$: PA (`1`=in, `0`=out); $D_3$: PC upper; $D_2$: Mode B (`0`=Mode 0, `1`=Mode 1); $D_1$: PB; $D_0$: PC lower. All ports Output in Mode 0 $\\Rightarrow$ **`80H`** (2024 Q194!).\n2. **8253 Programmable Interval Timer:** Three independent 16-bit down-counters (Counter 0, 1, 2); 6 operating modes (Mode 0: Interrupt on terminal count, Mode 2: Rate generator, Mode 3: **Square-wave generator**).\n3. **8279 Keyboard/Display Interface:** Scans up to 64-key matrix with hardware debouncing + 16-digit 7-segment display refresh (2024 Q190!).\n4. **8257 DMA Controller:** 4-channel Direct Memory Access using `HOLD`/`HLDA` pins to bypass CPU for fast bulk RAM-peripheral transfer.\n5. **Embedded Basics (ARM & PIC):** **ARM** (32/64-bit **RISC**, load-store architecture, pipelined, huge register set, Cortex-M for embedded); **PIC** (Microchip Harvard-architecture RISC microcontroller, separate program & data buses!).",
+      "tamilExplanation": "**8255 PPI:** `A₁A₀ = 11` எனில் Control Register. $D_7 = 1$ (I/O mode: Mode 0 எளிய I/O; அனைத்து Port-களும் Output எனில் **`80H`**); $D_7 = 0$ (BSR mode — Port C பின்-களை மட்டுமே Set/Reset செய்யும்). **8253:** 3×16-bit Timer; **8279:** Keyboard/Display; **8257:** DMA (`HOLD/HLDA`). **PIC & ARM** RISC அடிப்படையிலானவை.",
+      "workingPrinciples": "During DMA transfer (`8257`), the controller asserts `HOLD` to the 8085 CPU, waits for `HLDA`, takes over address/data/control buses, transfers bytes directly, and releases `HOLD`.",
+      "applications": "Keypad/LCD HMI panels (8279), PWM/baud-rate timing (8253), industrial relay banks (8255), and ARM Cortex-M / PIC smart-grid RTUs.",
+      "diagrams": [
+        {
+          "title": "8255 Control Word Bit Map & Interfacing Chips",
+          "blocks": [
+            { "label": "8255 PPI", "detail": "D7=1 I/O | D7=0 BSR (Port C) | A₁A₀=11 CWR" },
+            { "label": "8253 Timer", "detail": "Three 16-bit counters (Mode 3 = Square Wave)" },
+            { "label": "8279 Kbd/Disp", "detail": "64-key debounce + 16-char display scan" },
+            { "label": "8257 DMA", "detail": "4 channels using HOLD / HLDA bus grant" }
+          ],
+          "caption": "All ports Output Mode 0 in 8255 = 1000 0000₂ = 80H."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "ARM vs PIC Embedded Processors (Basics)",
+          "headers": ["Feature", "ARM (e.g., Cortex-M)", "PIC Microcontroller"],
+          "rows": [
+            ["ISA Style", "32-bit RISC (Load-Store, Thumb-2)", "8/16/32-bit RISC (compact instruction set)"],
+            ["Bus Architecture", "Modified Harvard / Von Neumann (Cortex-M)", "Pure **Harvard** (separate program & data memory)"],
+            ["Power & Niche", "High performance, IoT, EVs, RTOS", "Low-cost, simple industrial & appliance control"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Find the 8255 control word if Port A is Mode 1 Input, Port C upper is Input, Port B is Mode 0 Output, and Port C lower is Output.",
+          "solution": "$D_7=1$ (I/O), $D_6D_5=01$ (PA Mode 1), $D_4=1$ (PA in), $D_3=1$ (PCu in), $D_2=0$ (PB Mode 0), $D_1=0$ (PB out), $D_0=0$ (PCl out). Binary $= 1011\\,1000_2 = \\text{B8H}$.",
+          "answer": "`B8H`"
+        }
+      ],
+      "examPoints": [
+        "**BSR mode ($D_7=0$)** in 8255 works **exclusively on Port C** (2024 Q191!).",
+        "In 8255 Mode 1/2 (strobed I/O), **Port C** lines act as handshaking control signals (`STB, IBF, INTR, OBF, ACK`).",
+        "In 8253, **8254** adds a Read-Back command; both have **three 16-bit counters**."
+      ],
+      "commonMistakes": [
+        "Mixing up `8255` (PPI), `8253` (Timer), `8257` (DMA), `8259` (Interrupt Controller), and `8279` (Keyboard/Display)."
+      ],
+      "quickRevisionNotes": "8255: `A₁A₀=11` CWR, `80H`=all out Mode 0, BSR=Port C. 8253=3×16-bit Timer. 8279=Kbd/Disp. 8257=DMA. ARM/PIC=RISC.",
+      "formulas": [
+        {
+          "title": "8255 Control Word Layout",
+          "formulaLatex": "\\text{CW} = [D_7=1\\mid D_6D_5(\\text{Mode A})\\mid D_4(PA)\\mid D_3(PC_u)\\mid D_2(\\text{Mode B})\\mid D_1(PB)\\mid D_0(PC_l)]",
+          "symbols": [
+            { "symbol": "1 / 0", "meaning": "Direction bit: $1 = \\text{Input}$, $0 = \\text{Output}$", "unit": "bit" }
+          ],
+          "unitsNote": "If $D_7 = 0$, bits $D_3D_2D_1$ select Port C bit (0–7) and $D_0$ sets/resets it.",
+          "shortcutTip": "Mnemonic: **1 = In** (`I` looks like `1`), **0 = Out** (`O` looks like `0`)!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which peripheral IC is specifically designed to transfer blocks of data directly between I/O and memory without continuous CPU intervention?",
+          "optionA": "8253",
+          "optionB": "8255",
+          "optionC": "8257",
+          "optionD": "8279",
+          "correctOption": "C",
+          "explanation": "Intel 8257 is a 4-channel Direct Memory Access (DMA) controller; 8253 is a timer, 8255 is a PPI, and 8279 is a keyboard/display controller.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u9-signals-systems-dft-fft": {
+      "conceptOverview": "Signals are classified by **Energy vs Power**, periodicity, and symmetry; systems by **Linearity, Time-Invariance, Causality, and Stability**. The **Discrete Fourier Transform (DFT)** maps finite $N$-point sequences to the frequency domain, computed efficiently via **Fast Fourier Transform (FFT)**.",
+      "fundamentalsToAe": "1. **Energy vs Power Signals:**\n   - **Energy Signal:** Finite energy $0 < E < \\infty$ and $P = 0$ (e.g., decaying exponential $(0.8)^n u(n)$, 2024 Q188!).\n   - **Power Signal:** Finite nonzero average power $0 < P < \\infty$ and $E = \\infty$ (e.g., periodic sinusoids, step $u(n)$).\n   - **Neither:** Growing unbounded signals (e.g., $e^{2t} u(t)$ or $r(t) = t u(t)$!).\n2. **System Properties:** Linear (additivity + homogeneity); Time-Invariant; **Causal** (output depends only on present & past inputs); **BIBO Stable** ($\\sum_{n=-\\infty}^{\\infty} |h(n)| < \\infty$).\n3. **DFT ($N$-point) & Properties:**\n   - $X(k) = \\sum_{n=0}^{N-1} x(n) W_N^{kn}$, where twiddle factor $W_N = e^{-j2\\pi/N}$ (**periodicity $W_N^{k+N}=W_N^k$, symmetry $W_N^{k+N/2}=-W_N^k$**).\n   - **Parseval's Theorem:** $\\sum_{n=0}^{N-1} |x(n)|^2 = \\frac{1}{N} \\sum_{k=0}^{N-1} |X(k)|^2$ (2024 Q186!).\n   - **Circular Convolution** in time $\\leftrightarrow$ Multiplication in DFT; Linear convolution of lengths $L$ and $M$ gives length **$L + M - 1$** (computed via DFT by zero-padding to $N \\ge L+M-1$!).\n4. **Radix-2 FFT Complexity:** Direct DFT needs **$N^2$** complex multiplications and **$N(N-1)$** additions; Radix-2 FFT (DIT / DIF) reduces this to **$\\frac{N}{2}\\log_2 N$** complex multiplications and **$N\\log_2 N$** additions!",
+      "tamilExplanation": "**Energy Signal:** வரையறுக்கப்பட்ட ஆற்றல் ($0 < E < \\infty, P = 0$ — எ.கா. $(0.8)^n u(n)$). **Power Signal:** வரையறுக்கப்பட்ட சராசரி திறன் ($0 < P < \\infty, E = \\infty$ — எ.கா. சைன் அலை). **FFT (Fast Fourier Transform):** நேரடி DFT-க்கு $N^2$ பெருக்கல்கள் தேவை; Radix-2 FFT அதை **$\\frac{N}{2}\\log_2 N$** ஆகக் குறைக்கும்.",
+      "workingPrinciples": "Bit-reversal reordering appears at the input in Decimation-in-Time (DIT) FFT and at the output in Decimation-in-Frequency (DIF) FFT.",
+      "applications": "Power-quality harmonic analyzers, spectrum analyzers, digital protection phasor estimation (PMU), and OFDM wireless communication.",
+      "diagrams": [
+        {
+          "title": "Direct DFT vs Radix-2 FFT Computational Savings",
+          "blocks": [
+            { "label": "Direct DFT", "detail": "N² complex mults | N(N−1) adds" },
+            { "label": "Radix-2 FFT", "detail": "(N/2)log₂N mults | N log₂N adds" },
+            { "label": "Linear Conv Length", "detail": "L + M − 1 (Zero-pad DFT to ≥ L+M−1)" }
+          ],
+          "caption": "For N = 1024, FFT needs 5,120 mults vs 1,048,576 for direct DFT (>200× speedup!)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Energy Signal vs Power Signal",
+          "headers": ["Property", "Energy Signal", "Power Signal"],
+          "rows": [
+            ["Total Energy $E$", "$0 < E < \\infty$", "$\\infty$"],
+            ["Average Power $P$", "$0$", "$0 < P < \\infty$"],
+            ["Examples", "Time-limited pulses, $a^n u(n)$ ($|a|<1$)", "Periodic waves, $u(n)$, $e^{j\\omega_0 n}$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "How many complex multiplications are saved by using a $64$-point Radix-2 FFT instead of direct DFT computation?",
+          "solution": "Direct DFT: $N^2 = 64^2 = 4096$. Radix-2 FFT: $\\frac{N}{2}\\log_2 N = 32 \\times 6 = 192$. Speedup factor $= 4096 / 192 \\approx 21.33\\times$ ($3904$ fewer multiplications).",
+          "answer": "$192$ vs $4096$ ($3904$ saved)"
+        }
+      ],
+      "examPoints": [
+        "No signal can be BOTH an energy signal and a power signal simultaneously (though unbounded signals like $t u(t)$ are **neither**!).",
+        "Sum of two periodic signals is periodic **iff** the ratio of their periods $T_1 / T_2$ is a **rational number**!",
+        "BIBO stability of discrete LTI system requires $\\sum |h(n)| < \\infty$ (all ROC poles strictly inside unit circle $|z| < 1$ for causal systems)."
+      ],
+      "commonMistakes": [
+        "Forgetting the $\\frac{1}{N}$ factor in Parseval's theorem for unnormalized DFT: $\\sum |x(n)|^2 = \\frac{1}{N}\\sum |X(k)|^2$."
+      ],
+      "quickRevisionNotes": "Energy: $E<\\infty, P=0$; Power: $P<\\infty, E=\\infty$. Linear conv length $= L+M-1$. FFT mults $= \\frac{N}{2}\\log_2 N$. Parseval: $\\frac{1}{N}\\sum |X(k)|^2$.",
+      "formulas": [
+        {
+          "title": "Parseval's DFT Relation & FFT Complexity",
+          "formulaLatex": "\\sum_{n=0}^{N-1} |x(n)|^2 = \\frac{1}{N}\\sum_{k=0}^{N-1} |X(k)|^2, \\qquad M_{\\text{FFT}} = \\frac{N}{2}\\log_2 N",
+          "symbols": [
+            { "symbol": "N", "meaning": "DFT/FFT length (power of 2 for radix-2)", "unit": "samples" }
+          ],
+          "unitsNote": "Twiddle factor $W_N = e^{-j2\\pi/N}$.",
+          "shortcutTip": "If $L_x=4$ and $L_h=4$, convolution length is $4+4-1 = 7$ (see 2024 Q189!).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "The number of complex multiplications required to compute a $256$-point DFT using the Radix-2 FFT algorithm is",
+          "optionA": "$65,536$",
+          "optionB": "$2,048$",
+          "optionC": "$1,024$",
+          "optionD": "$512$",
+          "correctOption": "C",
+          "explanation": "$M_{\\text{FFT}} = \\frac{N}{2}\\log_2 N = \\frac{256}{2} \\times 8 = 128 \\times 8 = 1024$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u9-fir-iir-butterworth-chebyshev": {
+      "conceptOverview": "Digital filters shape signal spectra using either **Finite Impulse Response (FIR)** (all-zero, guaranteed stable, exact linear phase) or **Infinite Impulse Response (IIR)** (recursive poles & zeros, sharp cutoff with lower order, designed from **Butterworth** and **Chebyshev** analog prototypes).",
+      "fundamentalsToAe": "1. **FIR Filters:** $y[n] = \\sum_{k=0}^{M-1} b_k x[n-k]$ (non-recursive). **Always BIBO stable** (only poles at $z=0$), can achieve **exact linear phase** (no phase distortion!) if impulse response is symmetric or antisymmetric ($h[n] = \\pm h[M-1-n]$). Designed via **Windowing** (Rectangular, Hamming, Hanning, Blackman, Kaiser) or Frequency Sampling.\n2. **IIR Filters:** Recursive ($y[n]$ depends on past outputs $y[n-k]$); **cannot** have exact linear phase; needs stability check ($|z_p| < 1$); **much lower filter order** than FIR for a given sharp magnitude transition!\n   - **Impulse Invariance** vs **Bilinear Transformation ($s = \\frac{2}{T}\\frac{1-z^{-1}}{1+z^{-1}}$):** Bilinear avoids **aliasing** completely and maps the $j\\Omega$-axis 1-to-1 onto the unit circle, introducing **frequency warping** ($\\Omega = \\frac{2}{T}\\tan(\\omega/2)$ — cured by pre-warping!).\n3. **Analog Prototype Filters:**\n   - **Butterworth:** **Maximally flat** passband AND monotonic stopband; $|H(j\\Omega)|^2 = \\frac{1}{1 + (\\Omega/\\Omega_c)^{2N}}$; minimum passband gain $= \\frac{1}{\\sqrt{1 + \\varepsilon^2}}$ (2025 Q1!); poles lie equally spaced on a **circle** of radius $\\Omega_c$.\n   - **Chebyshev Type I:** **Equiripple passband**, monotonic stopband (steeper transition than Butterworth for same order $N$!); poles lie on an **ellipse**.\n   - **Chebyshev Type II:** Monotonic passband, equiripple stopband.",
+      "tamilExplanation": "**FIR Filter:** எப்போதும் **Stable**, துல்லியமான **Linear Phase** கிடைக்கும் (Windowing முறை). **IIR Filter:** குறைந்த வரிசையிலேயே (Lower Order) கூர்மையான Cutoff கிடைக்கும்; **Bilinear Transformation** Aliasing இல்லாமல் Analog வடிகட்டியை Digital-ஆக மாற்றும். **Butterworth:** Passband தட்டையாக (Maximally flat) இருக்கும், Poles வட்டத்தில் அமையும். **Chebyshev:** Passband-இல் Ripple இருக்கும் ஆனால் Cutoff கூர்மையானது (Poles நீள்வட்டத்தில் அமையும்).",
+      "workingPrinciples": "For identical magnitude attenuation specs, Chebyshev requires lower order $N$ than Butterworth, and IIR requires far lower order than FIR (trading off linear phase).",
+      "applications": "Power-line $50\\text{ Hz}$ notch filtering, protective-relay phasor extraction (FIR cosine/sine windows), anti-aliasing, and audio/telecom DSP.",
+      "diagrams": [
+        {
+          "title": "FIR vs IIR & Butterworth vs Chebyshev",
+          "blocks": [
+            { "label": "FIR Filter", "detail": "All-zero, Always Stable, Exact Linear Phase" },
+            { "label": "IIR Filter", "detail": "Feedback Poles, Lower Order, Nonlinear Phase" },
+            { "label": "Butterworth", "detail": "Maximally Flat PB, Poles on Circle" },
+            { "label": "Chebyshev-I", "detail": "Equiripple PB, Steeper Cutoff, Poles on Ellipse" }
+          ],
+          "caption": "Bilinear transform s = (2/T)(1−z⁻¹)/(1+z⁻¹) avoids aliasing via tan(ω/2) warping."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "FIR vs IIR Digital Filters",
+          "headers": ["Property", "FIR Filter", "IIR Filter"],
+          "rows": [
+            ["Stability", "**Unconditionally stable**", "Must keep poles inside $|z| < 1$"],
+            ["Linear Phase", "**Exact** (symmetric $h[n]$)", "Not possible (except approx via all-pass)"],
+            ["Order for Same Cutoff", "Higher (more MACs)", "**Much lower** (efficient)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "For a Butterworth filter with passband ripple parameter $\\varepsilon = 1$, what is the passband edge magnitude $|H(j\\Omega_p)|$ and dB attenuation?",
+          "solution": "$|H(j\\Omega_p)| = \\frac{1}{\\sqrt{1 + \\varepsilon^2}} = \\frac{1}{\\sqrt{1+1}} = \\frac{1}{\\sqrt{2}} = 0.7071$, which corresponds to $-3.01\\text{ dB}$!",
+          "answer": "$1/\\sqrt{2}$ ($-3\\text{ dB}$)"
+        }
+      ],
+      "examPoints": [
+        "Passband magnitude of a Butterworth filter is $\\frac{1}{\\sqrt{1+\\varepsilon^2}}$ (recall 2025 Q1!).",
+        "Of all windows of fixed length, **Rectangular window** has the narrowest main-lobe width (sharpest transition) but worst sidelobe attenuation ($-13\\text{ dB}$); **Blackman/Kaiser** give deepest stopband attenuation.",
+        "Bilinear transformation maps the entire $j\\Omega$-axis onto the unit circle without aliasing, unlike Impulse Invariance."
+      ],
+      "commonMistakes": [
+        "Writing Butterworth magnitude as $\\frac{1}{1+\\varepsilon^2}$ instead of $\\frac{1}{\\sqrt{1+\\varepsilon^2}}$ (the square root belongs on $|H|$, no square root on $|H|^2$!)."
+      ],
+      "quickRevisionNotes": "FIR: always stable, linear phase. IIR: lower order, Bilinear avoids aliasing. Butterworth: flat passband, circle poles, $|H| = 1/\\sqrt{1+\\varepsilon^2}$. Chebyshev: equiripple, ellipse poles.",
+      "formulas": [
+        {
+          "title": "Butterworth Magnitude & Bilinear Warping",
+          "formulaLatex": "|H(j\\Omega)| = \\frac{1}{\\sqrt{1 + \\varepsilon^2 (\\Omega/\\Omega_p)^{2N}}}, \\qquad \\Omega = \\frac{2}{T}\\tan\\left(\\frac{\\omega}{2}\\right)",
+          "symbols": [
+            { "symbol": "N", "meaning": "Filter order", "unit": "integer" },
+            { "symbol": "\\omega, \\Omega", "meaning": "Digital (rad) and Analog (rad/s) frequencies", "unit": "rad, rad/s" }
+          ],
+          "unitsNote": "At $\\Omega = \\Omega_c$, $|H| = 1/\\sqrt{2}$ ($-3\\text{ dB}$).",
+          "shortcutTip": "Chebyshev Type-I uses Chebyshev polynomials $T_N(\\Omega/\\Omega_p)$ in place of $(\\Omega/\\Omega_p)^N$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which digital filter design method maps the analog $j\\Omega$-axis completely onto the unit circle $|z| = 1$ without causing frequency aliasing?",
+          "optionA": "Impulse invariance method",
+          "optionB": "Bilinear transformation",
+          "optionC": "Backward difference method",
+          "optionD": "Rectangular windowing",
+          "correctOption": "B",
+          "explanation": "Bilinear transformation maps the entire infinite $j\\Omega$-axis one-to-one onto $[-\\pi, \\pi]$ on the unit circle via $\\Omega = \\frac{2}{T}\\tan(\\omega/2)$, completely eliminating aliasing.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u9-digital-comm-pcm-adm-fdm-tdm": {
+      "conceptOverview": "Digital communication converts analog signals into bitstreams via **Pulse Code Modulation (PCM)** or **Adaptive Delta Modulation (ADM)** and shares transmission channels efficiently using **Frequency Division Multiplexing (FDM)** and **Time Division Multiplexing (TDM)**.",
+      "fundamentalsToAe": "1. **Sampling Theorem (Nyquist):** Minimum sampling rate $f_s \\ge 2 f_m$ ($f_N = 2 f_m$ Nyquist rate) to reconstruct a bandlimited signal without **aliasing**.\n2. **Pulse Code Modulation (PCM):** Steps: Sampling $\\to$ Quantizing ($L = 2^n$ levels, step $\\Delta = \\frac{V_{pp}}{2^n}$) $\\to$ Encoding ($n$ bits/sample).\n   - **Bit Rate:** $R_b = n \\cdot f_s$; Minimum baseband BW $= R_b/2$.\n   - **Quantization Noise Power:** $N_q = \\frac{\\Delta^2}{12}$.\n   - **SQNR Improvement:** $\\text{SQNR}_{\\text{dB}} = 6.02\\, n + 1.76\\text{ dB}$ (full-scale sine) — each extra bit improves SQNR by **$4\\times$ ($6\\text{ dB}$)**! Adding $2$ bits ($5 \\to 7$) improves SQNR by **$2^4 = 16\\times$** (2024 Q182!).\n   - **Standard Voice PCM (G.711):** $f_s = 8\\text{ kHz}$, $n = 8\\text{ bits} \\Rightarrow R_b = 64\\text{ kbps}$ (2024 Q185!).\n3. **Delta Modulation (DM) & Adaptive DM (ADM):** DM transmits **1 bit/sample** (staircase tracking). Suffers from **Slope Overload** (step size $\\Delta$ too small for fast signal: $\\Delta f_s < |\\dot{m}(t)|_{\\max}$) and **Granular Noise** ($\\Delta$ too large for flat regions). **ADM** dynamically scales step size $\\Delta$ to cure both!\n4. **Multiplexing:** **FDM** splits channel **bandwidth** into frequency slots (analog/OFDM, needs guard bands); **TDM** splits **time** into frame slots (digital PCM, needs synchronization & guard times; T1 = 24 channels = $1.544\\text{ Mbps}$; E1 = 30+2 channels = $2.048\\text{ Mbps}$).",
+      "tamilExplanation": "**PCM:** Sampling $\\to$ Quantizing $\\to$ Encoding. ஒவ்வொரு கூடுதல் bit-க்கும் SQNR **$6\\text{ dB}$ ($4$ மடங்கு)** உயரும்; குரல் PCM விகிதம் **$64\\text{ kbps}$** ($8\\text{ kHz} \\times 8\\text{ bit}$). **Delta Modulation** 1 bit/sample அனுப்பும்; இதில் ஏற்படும் **Slope Overload** மற்றும் **Granular Noise**-ஐத் தவிர்க்க **Adaptive Delta Modulation (ADM)** பயன்படும். **TDM** நேரத்தைப் பிரித்து டிஜிட்டல் சிக்னல்களை அனுப்பும்.",
+      "workingPrinciples": "Companding ($\\mu$-law in North America, $A$-law in Europe/India) uses non-uniform quantization before PCM encoding so weak speech signals receive fine step sizes and nearly constant SQNR.",
+      "applications": "Telecom voice trunks ($64\\text{ kbps}$ PCM + TDM), power-line carrier FDM telemetry, and adaptive voice coding.",
+      "diagrams": [
+        {
+          "title": "PCM Chain & FDM vs TDM Multiplexing",
+          "blocks": [
+            { "label": "Nyquist Rate", "detail": "fs ≥ 2 fmax (No aliasing)" },
+            { "label": "PCM (n bits)", "detail": "Rb = n·fs | SQNR = 6.02n + 1.76 dB" },
+            { "label": "ADM (1 bit)", "detail": "Adaptive step cures Slope Overload + Granular" },
+            { "label": "FDM vs TDM", "detail": "FDM = Freq slots | TDM = Time slots" }
+          ],
+          "caption": "Increasing PCM word length by Δn bits multiplies SQNR by 2^(2Δn) = 4^(Δn)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "PCM vs Delta Modulation vs ADM",
+          "headers": ["Scheme", "Bits / Sample", "Bandwidth Requirement", "Distortion Types"],
+          "rows": [
+            ["PCM", "$n$ bits ($8$ for voice)", "Higher ($n \\cdot f_s / 2$)", "Quantization noise ($\\Delta^2/12$)"],
+            ["Delta Modulation (DM)", "**$1$ bit**", "Lower (though higher $f_s$ needed)", "Slope overload + Granular noise"],
+            ["Adaptive DM (ADM)", "**$1$ bit**", "Compact", "Minimal (step adapts to signal slope)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $4\\text{ kHz}$ analog signal is sampled at $25\\%$ above Nyquist rate and quantized into $256$ levels via PCM. Find bit rate $R_b$.",
+          "solution": "Nyquist rate $= 2 \\times 4 = 8\\text{ kHz}$; $f_s = 1.25 \\times 8 = 10\\text{ kHz}$. $n = \\log_2(256) = 8\\text{ bits/sample}$. $R_b = 10\\text{ kHz} \\times 8 = 80\\text{ kbps}$.",
+          "answer": "$80\\text{ kbps}$"
+        }
+      ],
+      "examPoints": [
+        "Standard speech PCM bit rate = **$64\\text{ kb/s}$** (2024 Q185!).",
+        "PCM SQNR scales as **$2^{2n}$** (so increasing $n$ by $2$ bits multiplies SQNR by **$2^4 = 16$**, 2024 Q182!).",
+        "In **binary** serial links, baud rate = bit rate (bps) (2024 Q184)."
+      ],
+      "commonMistakes": [
+        "Using $2^{\\Delta n}$ instead of $2^{2\\Delta n}$ when computing linear SQNR improvement factor!"
+      ],
+      "quickRevisionNotes": "Nyquist $f_s \\ge 2f_m$. PCM: $R_b=nf_s$, $64\\text{ kbps}$ speech, $+6\\text{ dB/bit}$ ($4\\times$/bit). ADM fixes slope overload & granular noise. FDM=Freq, TDM=Time.",
+      "formulas": [
+        {
+          "title": "PCM Bit Rate, Quantization Noise & SQNR",
+          "formulaLatex": "R_b = n f_s, \\qquad N_q = \\frac{\\Delta^2}{12}, \\qquad \\text{SQNR}_{\\text{dB}} = 6.02\\,n + 1.76\\;(\\text{dB})",
+          "symbols": [
+            { "symbol": "n", "meaning": "Bits per sample", "unit": "bits" },
+            { "symbol": "\\Delta", "meaning": "Quantization step size $V_{pp}/2^n$", "unit": "V" }
+          ],
+          "unitsNote": "Slope overload avoided in DM when $A_m (2\\pi f_m) \\le \\Delta f_s$.",
+          "shortcutTip": "Adding 1 bit increases SQNR by $+6\\text{ dB}$ ($4\\times$ power ratio).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a Delta Modulation system, 'slope overload distortion' occurs when the",
+          "optionA": "Sampling frequency is much higher than Nyquist rate",
+          "optionB": "Message signal changes faster than the staircase step-size rate $\\Delta f_s$",
+          "optionC": "Message signal remains constant over several samples",
+          "optionD": "Quantizer uses too many bits per sample",
+          "correctOption": "B",
+          "explanation": "If $|dm(t)/dt| > \\Delta f_s$, the fixed step size $\\Delta$ cannot track the steep slope, causing slope overload; granular noise occurs during flat regions.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u9-network-topologies-osi-iot": {
+      "conceptOverview": "Computer and substation data networks rely on physical/logical **Topologies (Bus, Star, Ring, Mesh)**, the **7-Layer OSI Protocol Stack** for interoperable communication, and **IoT Architectures** connecting smart grid sensors, actuators, and cloud analytics.",
+      "fundamentalsToAe": "1. **Network Topologies ($n$ nodes):**\n   - **Mesh:** Dedicated links between every pair $\\Rightarrow$ **$\\frac{n(n-1)}{2}$ links**, **$n-1$ ports per device** (2024 Q183!); highest fault tolerance, costliest cabling.\n   - **Star:** Central hub/switch ($n$ links, 1 port/node); single point of failure at hub.\n   - **Bus:** Single shared backbone coaxial cable with terminators (CSMA/CD).\n   - **Ring:** Unidirectional/bidirectional loop (Token Ring / SONET).\n2. **7-Layer OSI Reference Model (Bottom to Top: `P-D-N-T-S-P-A`):**\n   - **L1 Physical:** Raw bits, voltage levels, cables, hubs/repeaters.\n   - **L2 Data Link:** Frames, **MAC addressing**, error detection (CRC), switches/bridges.\n   - **L3 Network:** Packets, **IP logical addressing & routing**, routers.\n   - **L4 Transport:** Segments, **end-to-end reliability & flow control** (`TCP` reliable, `UDP` fast connectionless).\n   - **L5 Session:** Dialog control, session checkpoints.\n   - **L6 Presentation:** Encryption, compression, data format translation.\n   - **L7 Application:** User-facing services (`HTTP, MQTT, Modbus TCP, IEC 61850 MMS, DNP3`).\n3. **IoT Concepts:** **3-Layer IoT Architecture** = **Perception (Sensors/Actuators) $\\to$ Network (Wi-Fi/ZigBee/LoRa/5G) $\\to$ Application** (Note: **Business Layer** is only in the 5-layer model, NOT 3-layer! 2024 Q181!). Lightweight protocols: **MQTT** (pub/sub over TCP) and **CoAP** (RESTful over UDP).",
+      "tamilExplanation": "**Mesh Topology:** $n$ சாதனங்கள் இருந்தால் ஒவ்வொன்றுக்கும் $(n-1)$ Port-களும் மொத்தம் $\\frac{n(n-1)}{2}$ இணைப்புகளும் தேவை (2024 Q183!). **7-Layer OSI:** Physical (Bits) $\\to$ Data Link (Frames/MAC) $\\to$ Network (Packets/IP/Router) $\\to$ Transport (TCP/UDP) $\\to$ Session $\\to$ Presentation $\\to$ Application. **3-அடுக்கு IoT:** Perception, Network, Application (Business Layer 3-அடுக்கில் இல்லை!).",
+      "workingPrinciples": "Each OSI layer encapsulates data from the layer above with its own header (and L2 trailer), enabling modular hardware/software interoperability.",
+      "applications": "Substation SCADA (IEC 61850 / DNP3 over TCP/IP), smart-home/AMI LoRaWAN & MQTT IoT gateways, and Ethernet ring networks.",
+      "diagrams": [
+        {
+          "title": "7-Layer OSI Stack & 3-Layer IoT Stack",
+          "blocks": [
+            { "label": "L7–L5 (App/Pres/Sess)", "detail": "HTTP, MQTT, Encryption, Dialog" },
+            { "label": "L4 Transport", "detail": "TCP (Reliable) / UDP (Fast)" },
+            { "label": "L3 Network", "detail": "IP Packets & Routers" },
+            { "label": "L2–L1 (Link/Phys)", "detail": "MAC Frames (Switch) | Bits (Hub)" }
+          ],
+          "caption": "3-Layer IoT: Perception → Network → Application (Business layer only in 5-layer IoT)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Network Topologies Comparison ($n$ Devices)",
+          "headers": ["Topology", "Total Cables/Links", "Ports per Device", "Fault Tolerance"],
+          "rows": [
+            ["Mesh", "$\\frac{n(n-1)}{2}$", "$n - 1$", "Highest (redundant paths)"],
+            ["Star", "$n$", "$1$", "Moderate (hub is single point of failure)"],
+            ["Bus", "$1$ backbone + $n$ drops", "$1$", "Low (backbone break halts all)"],
+            ["Ring", "$n$", "$2$", "Moderate (dual-ring improves)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A fully connected mesh network connects $8$ substation RTUs. How many physical duplex links and how many ports per RTU are required?",
+          "solution": "Ports per RTU $= n - 1 = 7$. Total links $= \\frac{n(n-1)}{2} = \\frac{8 \\times 7}{2} = 28$ links.",
+          "answer": "$7$ ports/RTU, $28$ links"
+        }
+      ],
+      "examPoints": [
+        "OSI Layer Mnemonic (1 to 7): **P**lease **D**o **N**ot **T**hrow **S**ausage **P**izza **A**way (Physical, Data Link, Network, Transport, Session, Presentation, Application).",
+        "Switch operates at **Layer 2** (MAC); Router operates at **Layer 3** (IP); Hub/Repeater operates at **Layer 1** (Bits).",
+        "Three-layer IoT has **Perception, Network, Application** (NOT Business Layer, 2024 Q181!)."
+      ],
+      "commonMistakes": [
+        "Assigning **Routing / IP** to Data Link Layer (L2 uses **MAC addresses** and Frames; L3 Network uses **IP** and Packets!)."
+      ],
+      "quickRevisionNotes": "Mesh: $n-1$ ports, $n(n-1)/2$ links. OSI: L1 Bits, L2 Frames/MAC/Switch, L3 Packets/IP/Router, L4 TCP/UDP. 3-layer IoT = Perception + Network + Application.",
+      "formulas": [
+        {
+          "title": "Mesh Links & Ports Per Node",
+          "formulaLatex": "N_{\\text{links,mesh}} = \\frac{n(n - 1)}{2}, \\qquad \\text{Ports/node} = n - 1",
+          "symbols": [
+            { "symbol": "n", "meaning": "Number of networked devices", "unit": "nodes" }
+          ],
+          "unitsNote": "Applies to full duplex point-to-point links.",
+          "shortcutTip": "If a device has $n-1$ ports, it's instantly Mesh!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In the 7-layer OSI model, logical IP addressing and packet routing across interconnected networks are performed at which layer?",
+          "optionA": "Data Link Layer (Layer 2)",
+          "optionB": "Network Layer (Layer 3)",
+          "optionC": "Transport Layer (Layer 4)",
+          "optionD": "Session Layer (Layer 5)",
+          "correctOption": "B",
+          "explanation": "Layer 3 (Network Layer) handles logical addressing (IP) and packet routing; Layer 2 handles physical MAC frames, and Layer 4 handles end-to-end segments (TCP/UDP).",
+          "difficulty": "easy"
+        }
+      ]
+    }
+  }
+}

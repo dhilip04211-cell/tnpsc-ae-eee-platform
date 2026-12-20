@@ -1,0 +1,563 @@
+{
+  "unitNumber": 4,
+  "topics": {
+    "u4-modelling-transfer-function": {
+      "conceptOverview": "**Mathematical Modelling** translates physical mechanical, electrical, thermal, and electromechanical systems into differential equations, and taking the **Laplace Transform** with zero initial conditions yields the **Transfer Function** $G(s) = \\frac{Y(s)}{U(s)}$.",
+      "fundamentalsToAe": "1. **Force-Voltage Analogy (Mesh):** Force $f \\leftrightarrow V$, Velocity $v \\leftrightarrow i$, Mass $M \\leftrightarrow L$, Damper $B \\leftrightarrow R$, Spring $K \\leftrightarrow 1/C$ ($x \\leftrightarrow q$).\n2. **Force-Current Analogy (Nodal):** Force $f \\leftrightarrow I$, Velocity $v \\leftrightarrow V$, Mass $M \\leftrightarrow C$, Damper $B \\leftrightarrow 1/R$, Spring $K \\leftrightarrow 1/L$.\n3. **Transfer Function:** $G(s) = \\frac{Y(s)}{U(s)}\\big|_{\\text{IC}=0} = \\frac{N(s)}{D(s)}$. Roots of $N(s)=0$ are **zeros**; roots of $D(s)=0$ are **poles** (govern stability and natural modes!).\n4. **DC/AC Servomotor Transfer Function:** Armature-controlled DC motor $\\frac{\\Theta(s)}{V_a(s)} = \\frac{K_m}{s(1 + s\\tau_m)}$ (Type 1 system!).",
+      "tamilExplanation": "**Transfer Function** என்பது ஆரம்ப நிலைகள் (Initial conditions) சுழியாக இருக்கும்போது வெளியீட்டின் Laplace transform-க்கும் உள்ளீட்டின் Laplace transform-க்கும் இடையிலான விகிதம் ஆகும். இது நேரியல் மற்றும் நேர-மாறாத (LTI) அமைப்புகளுக்கு மட்டுமே பொருந்தும்.",
+      "workingPrinciples": "A transfer function depends solely on system parameters (not input excitation). Setting $D(s) = 0$ gives the **characteristic equation** whose roots determine transient decay and stability.",
+      "applications": "Armature-controlled DC servomotors, hydraulic actuators, robotic joint positioning, and alternator excitation AVR modeling.",
+      "diagrams": [
+        {
+          "title": "Force-Voltage vs Force-Current Mechanical Analogies",
+          "blocks": [
+            { "label": "Mechanical", "detail": "Mass M | Damper B | Spring K" },
+            { "label": "F-V Analogy", "detail": "M↔L | B↔R | K↔1/C | f↔v | u↔i" },
+            { "label": "F-I Analogy", "detail": "M↔C | B↔1/R | K↔1/L | f↔i | u↔v" }
+          ],
+          "caption": "Force-Current analogy preserves node topology (easier to draw from mechanical nodes)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Electrical-Mechanical Analogies",
+          "headers": ["Mechanical Quantity", "Force-Voltage Analogy", "Force-Current Analogy"],
+          "rows": [
+            ["Force $f$ / Torque $T$", "Voltage $v$", "Current $i$"],
+            ["Velocity $\\dot{x}$ / Angular $\\omega$", "Current $i$", "Voltage $v$"],
+            ["Mass $M$ / Inertia $J$", "Inductance $L$", "Capacitance $C$"],
+            ["Viscous Friction $B$", "Resistance $R$", "Conductance $G = 1/R$"],
+            ["Spring Stiffness $K$", "Elastance $1/C$", "Reciprocal Inductance $1/L$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A system has impulse response $h(t) = 4 e^{-2t} u(t)$. Find its transfer function $G(s)$ and step response.",
+          "solution": "$G(s) = \\mathcal{L}\\{h(t)\\} = \\frac{4}{s+2}$. Step response $Y(s) = \\frac{4}{s(s+2)} = \\frac{2}{s} - \\frac{2}{s+2} \\implies y(t) = 2(1 - e^{-2t})u(t)$.",
+          "answer": "$G(s) = \\frac{4}{s+2}$, $y(t) = 2(1-e^{-2t})u(t)$"
+        }
+      ],
+      "examPoints": [
+        "Transfer function is the Laplace transform of the **unit impulse response** $h(t)$ with zero initial conditions.",
+        "Transfer function is defined **only for Linear Time-Invariant (LTI)** systems and gives no information about internal unobservable/uncontrollable states.",
+        "Open-loop poles at origin give **Type**; closed-loop poles determine **stability**."
+      ],
+      "commonMistakes": [
+        "Forgetting that spring constant $K$ maps to **$1/C$** (not $C$) in Force-Voltage analogy!"
+      ],
+      "quickRevisionNotes": "TF = $\\mathcal{L}\\{\\text{impulse response}\\}$ at IC=0. F-V: $M\\leftrightarrow L, B\\leftrightarrow R, K\\leftrightarrow 1/C$. F-I: $M\\leftrightarrow C, B\\leftrightarrow 1/R, K\\leftrightarrow 1/L$.",
+      "formulas": [
+        {
+          "title": "Closed-Loop Transfer Function & Sensitivity",
+          "formulaLatex": "T(s) = \\frac{C(s)}{R(s)} = \\frac{G(s)}{1 + G(s)H(s)}, \\qquad S_G^T = \\frac{1}{1 + G(s)H(s)}",
+          "symbols": [
+            { "symbol": "G(s)", "meaning": "Forward-path transfer function", "unit": "-" },
+            { "symbol": "H(s)", "meaning": "Feedback-path transfer function", "unit": "-" }
+          ],
+          "unitsNote": "Sign in denominator is $+$ for negative feedback, $-$ for positive feedback.",
+          "shortcutTip": "Negative feedback reduces parameter sensitivity $S_G^T$ by loop gain $(1+GH)$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In the Force-Current analogy of mechanical translational systems, mechanical mass $M$ and spring stiffness $K$ are analogous respectively to",
+          "optionA": "Inductance $L$ and Capacitance $C$",
+          "optionB": "Capacitance $C$ and Reciprocal Inductance $1/L$",
+          "optionC": "Resistance $R$ and Inductance $L$",
+          "optionD": "Capacitance $C$ and Resistance $R$",
+          "correctOption": "B",
+          "explanation": "Force-Current gives $f = M\\frac{dv}{dt} + Bv + K\\int v\\,dt \\leftrightarrow i = C\\frac{de}{dt} + \\frac{e}{R} + \\frac{1}{L}\\int e\\,dt$, so $M \\leftrightarrow C$ and $K \\leftrightarrow 1/L$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u4-block-diagrams-sfg-masons-rule": {
+      "conceptOverview": "**Block Diagrams** and **Signal Flow Graphs (SFGs)** visually represent interconnected transfer functions. **Mason's Gain Formula** solves any SFG directly without stepwise block reduction.",
+      "fundamentalsToAe": "1. **Block Reduction Rules:** Cascade: $G_1 G_2$; Parallel: $G_1 \\pm G_2$; Negative feedback loop: $\\frac{G}{1+GH}$; Moving takeoff point ahead of block $G$ multiplies branch by $G$; Moving summing point ahead of $G$ divides branch by $G$.\n2. **Mason's Gain Formula:** $T = \\frac{1}{\\Delta} \\sum_{k} P_k \\Delta_k$, where:\n   - $P_k$ = gain of $k$-th forward path (no node visited twice).\n   - $\\Delta = 1 - (\\sum L_1) + (\\sum L_2) - (\\sum L_3) + \\dots$, where $L_1$ = individual loop gains, $L_2$ = products of 2 **non-touching** loops, $L_3$ = products of 3 non-touching loops.\n   - $\\Delta_k$ = value of $\\Delta$ after removing all loops that touch the $k$-th forward path.",
+      "tamilExplanation": "**Mason's Gain Formula:** $T = \\frac{\\sum P_k \\Delta_k}{\\Delta}$. இங்கு $P_k$ என்பது முன்னோக்குப் பாதையின் (Forward path) Gain. $\\Delta = 1 - \\text{தனிச் சுற்றுகள்} + \\text{தொடாத இரு சுற்றுகளின் பெருக்கல்}$. சிக்கலான Block Diagram-ஐ சுருக்காமலேயே SFG மூலம் விடை காணலாம்.",
+      "workingPrinciples": "Two loops are **non-touching** if they share zero common nodes. Self-loops count as individual loops ($L_1$).",
+      "applications": "Multi-loop control systems, state-variable simulation diagrams, and feedback amplifier analysis.",
+      "diagrams": [
+        {
+          "title": "Mason's Gain Formula Workflow",
+          "blocks": [
+            { "label": "1. Forward Paths Pk", "detail": "Input → Output without repeating nodes" },
+            { "label": "2. Individual Loops Li", "detail": "Closed directed paths" },
+            { "label": "3. Graph Determinant Δ", "detail": "1 − ΣL₁ + ΣL₂(non-touch) − ..." },
+            { "label": "4. Cofactor Δk", "detail": "Δ excluding loops touching Pk" }
+          ],
+          "caption": "Total Transfer Function T = Σ(Pk Δk) / Δ."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Block Diagram vs Signal Flow Graph",
+          "headers": ["Feature", "Block Diagram", "Signal Flow Graph (SFG)"],
+          "rows": [
+            ["Applicable To", "Linear systems (visual blocks)", "Linear algebraic/Laplace equations"],
+            ["Summing & Takeoff", "Separate circle & dot symbols", "Both represented by a single **Node**"],
+            ["Direct Formula", "Requires iterative algebra", "**Mason's Gain Formula** works in one pass"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "An SFG has one forward path $P_1 = G_1 G_2$, two non-touching loops $L_1 = -G_1 H_1$ and $L_2 = -G_2 H_2$ (both touching $P_1$). Find $T$.",
+          "solution": "$\\Delta = 1 - (L_1 + L_2) + L_1 L_2 = 1 + G_1 H_1 + G_2 H_2 + G_1 G_2 H_1 H_2 = (1 + G_1 H_1)(1 + G_2 H_2)$. Since both loops touch $P_1$, $\\Delta_1 = 1$. Thus $T = \\frac{G_1 G_2}{(1+G_1 H_1)(1+G_2 H_2)}$.",
+          "answer": "$T = \\frac{G_1 G_2}{(1+G_1 H_1)(1+G_2 H_2)}$"
+        }
+      ],
+      "examPoints": [
+        "Every summing point or branch point in a block diagram maps to a **node** in an SFG.",
+        "Always check **self-loops** and **non-touching loop pairs** carefully when computing $\\Delta$."
+      ],
+      "commonMistakes": [
+        "Including touching loops in $\\sum L_2$ (only **non-touching** loop pairs go into $L_2$!).",
+        "Forgetting to include a loop in $\\Delta_k$ when it does NOT touch path $P_k$."
+      ],
+      "quickRevisionNotes": "Mason's Rule: $T = \\frac{1}{\\Delta}\\sum P_k\\Delta_k$; $\\Delta = 1 - \\sum L_1 + \\sum L_2(\\text{non-touching}) - \\dots$.",
+      "formulas": [
+        {
+          "title": "Mason's Gain Formula",
+          "formulaLatex": "T = \\frac{\\sum_{k=1}^N P_k \\Delta_k}{\\Delta}, \\qquad \\Delta = 1 - \\sum L_i + \\sum L_i L_j - \\sum L_i L_j L_m + \\cdots",
+          "symbols": [
+            { "symbol": "P_k", "meaning": "$k$-th forward path gain", "unit": "-" },
+            { "symbol": "\\Delta_k", "meaning": "Path factor for $P_k$", "unit": "-" }
+          ],
+          "unitsNote": "Products $L_i L_j$ are strictly for non-touching loops.",
+          "shortcutTip": "If two loops share even ONE node, they are touching and excluded from $L_i L_j$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In Mason's gain formula, the determinant $\\Delta_k$ for the $k$-th forward path is obtained by",
+          "optionA": "Setting all forward path gains to zero",
+          "optionB": "Evaluating $\\Delta$ after removing all loops that touch the $k$-th forward path",
+          "optionC": "Adding only the loops that touch the $k$-th forward path",
+          "optionD": "Multiplying all individual loop gains",
+          "correctOption": "B",
+          "explanation": "$\\Delta_k$ is the cofactor of the $k$-th forward path, formed from the part of the graph not touching the $k$-th forward path.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u4-time-domain-analysis-steady-state-errors": {
+      "conceptOverview": "**Time-Domain Analysis** characterizes transient speed and overshoot via standard second-order parameters ($\\zeta, \\omega_n, t_r, t_p, M_p, t_s$) and measures final accuracy via **System Type** and **Steady-State Error ($e_{ss}$)**.",
+      "fundamentalsToAe": "1. **Standard Second-Order System:** $T(s) = \\frac{\\omega_n^2}{s^2 + 2\\zeta\\omega_n s + \\omega_n^2}$, damped frequency $\\omega_d = \\omega_n\\sqrt{1-\\zeta^2}$.\n   - **Peak Time:** $t_p = \\frac{\\pi}{\\omega_d}$.\n   - **Max Percentage Overshoot:** $\\%M_p = e^{-\\frac{\\pi\\zeta}{\\sqrt{1-\\zeta^2}}} \\times 100\\%$ (depends ONLY on $\\zeta$!).\n   - **Settling Time:** $t_s(2\\%) = \\frac{4}{\\zeta\\omega_n} = 4\\tau$; $t_s(5\\%) = \\frac{3}{\\zeta\\omega_n}$.\n   - **Rise Time ($0\\text{--}100\\%$ underdamped):** $t_r = \\frac{\\pi - \\theta}{\\omega_d}$ where $\\cos\\theta = \\zeta$.\n2. **System Type & Static Error Constants (Unity Feedback):** Type $N$ = number of open-loop poles at $s = 0$ in $G(s)H(s)$.\n   - **Step ($1/s$):** $K_p = \\lim_{s\\to 0} G(s)H(s)$, $e_{ss} = \\frac{1}{1+K_p}$ (Type 0: $\\frac{1}{1+K_p}$; Type $\\ge 1$: $0$).\n   - **Ramp ($1/s^2$):** $K_v = \\lim_{s\\to 0} s G(s)H(s)$, $e_{ss} = \\frac{1}{K_v}$ (Type 0: $\\infty$; Type 1: $1/K_v$; Type $\\ge 2$: $0$).\n   - **Parabolic ($1/s^3$):** $K_a = \\lim_{s\\to 0} s^2 G(s)H(s)$, $e_{ss} = \\frac{1}{K_a}$ (Type 0,1: $\\infty$; Type 2: $1/K_a$; Type $\\ge 3$: $0$).",
+      "tamilExplanation": "**இரண்டாம் வரிசை அமைப்பு (2nd Order):** அதிகபட்ச Overshoot ($M_p$) என்பது Damping Ratio ($\\zeta$)-ஐ மட்டுமே சார்ந்தது. **Settling Time:** $t_s = \\frac{4}{\\zeta\\omega_n}$ ($2\\%$ band). **System Type:** $G(s)H(s)$-இல் மூலத்தில் ($s=0$) உள்ள Poles எண்ணிக்கை. Type 1 அமைப்புக்கு Step input-இல் Steady-state error $0$; Ramp input-இல் $1/K_v$.",
+      "workingPrinciples": "Increasing gain $K$ reduces steady-state error ($K_v \\uparrow$) and decreases rise time, but lowers $\\zeta$, increasing overshoot ($M_p \\uparrow$) and oscillation.",
+      "applications": "Servo positioners (Type 1 for zero step error), radar tracking antennas (Type 2 for zero ramp error), and AGC turbine governors.",
+      "diagrams": [
+        {
+          "title": "Underdamped Step Response Specifications",
+          "svg": "<svg viewBox='0 0 460 150' xmlns='http://www.w3.org/2000/svg'><line x1='35' y1='125' x2='430' y2='125' stroke='#64748b'/><line x1='35' y1='15' x2='35' y2='125' stroke='#64748b'/><line x1='35' y1='65' x2='420' y2='65' stroke='#94a3b8' stroke-dasharray='4,4'/><path d='M35 125 C65 122, 85 18, 120 22 C150 26, 165 86, 195 78 C225 70, 245 58, 275 64 C305 68, 340 65, 415 65' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><line x1='117' y1='22' x2='117' y2='65' stroke='#b91c1c' stroke-width='1.8'/><text x='124' y='40' font-size='11' font-weight='bold' fill='#b91c1c'>Mp (%OS)</text><text x='117' y='140' text-anchor='middle' font-size='10'>tp</text><text x='305' y='140' text-anchor='middle' font-size='10'>ts = 4/(ζωn)</text><text x='42' y='59' font-size='10' fill='#526581'>1.0 (Final)</text></svg>",
+          "caption": "Optimal engineering damping ratio ζ is typically 0.4 to 0.7 (compromise between speed and overshoot)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Steady-State Error Table (Unity Feedback)",
+          "headers": ["System Type", "Step Input $r(t)=1$", "Ramp Input $r(t)=t$", "Parabolic $r(t)=t^2/2$"],
+          "rows": [
+            ["Type 0", "$\\frac{1}{1 + K_p}$", "$\\infty$", "$\\infty$"],
+            ["Type 1", "$0$", "$\\frac{1}{K_v}$", "$\\infty$"],
+            ["Type 2", "$0$", "$0$", "$\\frac{1}{K_a}$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A unity feedback system has $G(s) = \\frac{100}{s(s+10)}$. Find $\\omega_n$, $\\zeta$, $2\\%$ settling time, and steady-state error for unit ramp input.",
+          "solution": "Characteristic eq: $s^2 + 10s + 100 = 0 \\Rightarrow \\omega_n = 10\\text{ rad/s}$, $2\\zeta\\omega_n = 10 \\Rightarrow \\zeta = 0.5$. $t_s = \\frac{4}{0.5\\times 10} = 0.8\\text{ s}$. Velocity constant $K_v = \\lim_{s\\to 0} s \\frac{100}{s(s+10)} = 10$, so $e_{ss} = \\frac{1}{K_v} = 0.1$.",
+          "answer": "$\\omega_n = 10$, $\\zeta = 0.5$, $t_s = 0.8\\text{ s}$, $e_{ss} = 0.1$"
+        }
+      ],
+      "examPoints": [
+        "Desirable damping ratio for practical control systems (relative stability + speed of response): **$\\zeta = 0.4 \\text{ to } 0.7$** (see 2025 Q95!).",
+        "At $\\zeta = 0$, $\\%M_p = 100\\%$ (sustained oscillation); at $\\zeta = 1$, $\\%M_p = 0\\%$ (critically damped).",
+        "Adding a **pole** at the origin increases System Type by 1 (improves steady-state accuracy, but **degrades** transient stability); adding a **zero** improves transient stability."
+      ],
+      "commonMistakes": [
+        "Computing $K_p, K_v, K_a$ using closed-loop $T(s)$ instead of open-loop $G(s)H(s)$!",
+        "Evaluating $e_{ss}$ with $t^2$ instead of $t^2/2$ for acceleration error (if input is $A t^2/2$, $e_{ss} = A/K_a$; if $A t^2$, $e_{ss} = 2A/K_a$!)."
+      ],
+      "quickRevisionNotes": "$M_p = e^{-\\pi\\zeta/\\sqrt{1-\\zeta^2}}$, $t_p = \\pi/\\omega_d$, $t_s(2\\%)=4/(\\zeta\\omega_n)$. Type = poles at $s=0$ in $G(s)H(s)$.",
+      "formulas": [
+        {
+          "title": "Second-Order Transient & Error Formulas",
+          "formulaLatex": "\\%M_p = 100\\,e^{-\\frac{\\pi\\zeta}{\\sqrt{1-\\zeta^2}}}, \\quad t_p = \\frac{\\pi}{\\omega_n\\sqrt{1-\\zeta^2}}, \\quad t_s(2\\%) = \\frac{4}{\\zeta\\omega_n}",
+          "symbols": [
+            { "symbol": "\\zeta", "meaning": "Damping ratio", "unit": "unitless" },
+            { "symbol": "\\omega_n", "meaning": "Undamped natural frequency", "unit": "rad/s" }
+          ],
+          "unitsNote": "Real part of closed-loop pole is $\\sigma = -\\zeta\\omega_n$.",
+          "shortcutTip": "If $\\zeta = 0.5$, $\\omega_d = 0.866\\omega_n$ and $\\%M_p \\approx 16.3\\%$.",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A unity feedback control system has open-loop transfer function $G(s) = \\frac{20}{s(s+4)}$. Its steady-state error to a unit ramp input $r(t) = t\\,u(t)$ is",
+          "optionA": "$0$",
+          "optionB": "$0.2$",
+          "optionC": "$0.05$",
+          "optionD": "$\\infty$",
+          "correctOption": "B",
+          "explanation": "$K_v = \\lim_{s\\to 0} s \\cdot \\frac{20}{s(s+4)} = 5$. Thus $e_{ss} = \\frac{1}{K_v} = \\frac{1}{5} = 0.2$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u4-stability-routh-hurwitz": {
+      "conceptOverview": "An LTI system is **BIBO stable** if and only if all poles of its closed-loop transfer function lie strictly in the **open left-half $s$-plane (LHP)**. The **Routh-Hurwitz Criterion** determines stability and counts RHP roots algebraically from the characteristic polynomial without factoring.",
+      "fundamentalsToAe": "1. **Necessary Condition:** All coefficients of $a_n s^n + \\dots + a_0 = 0$ must be nonzero and share the **same sign** (if any term is missing or negative while others are positive, immediately unstable!).\n2. **Routh Array:** Construct rows $s^n, s^{n-1}, \\dots, s^0$. **Sufficient Condition:** System is stable iff **every element in the first column has the same sign** (no sign changes). Number of sign changes in the first column equals the exact number of RHP roots!\n3. **Special Case 1 (Zero in first column only):** Replace $0$ with small $\\epsilon > 0$ and take $\\lim_{\\epsilon\\to 0^+}$.\n4. **Special Case 2 (All-Zero Row):** Indicates symmetric roots about the origin ($j\\omega$-axis roots or mirror pairs). Form **Auxiliary Polynomial $A(s)$** from the row just above the zero row, differentiate $\\frac{dA(s)}{ds}$, and replace the zero row with its coefficients. Solving $A(s) = 0$ gives the exact **$j\\omega$-axis oscillation frequency**!",
+      "tamilExplanation": "**Routh-Hurwitz விதி:** சமன்பாட்டின் வேர்களை (Roots) கணக்கிடாமலேயே நிலைப்புத்தன்மையை (Stability) அறியலாம். முதல் நெடுவரிசையில் (First Column) குறியீடு மாற்றம் (Sign change) எதுவும் இல்லை எனில் அமைப்பு **Stable**; எத்தனை குறியீடு மாற்றம் உள்ளதோ அத்தனை Poles வலது அரைத்தளத்தில் (RHP) இருக்கும். ஒரு வரிசை முழுவதும் சுழி (All-zero row) ஆனால் Auxiliary Polynomial $A(s)$ மூலம் அலைவு அதிர்வெண்ணைக் (Oscillation frequency) காணலாம்.",
+      "workingPrinciples": "Substituting $s = z - \\sigma_0$ shifts the $j\\omega$-axis left by $\\sigma_0$, letting Routh-Hurwitz check **relative stability** (all poles left of $\\text{Re}(s) = -\\sigma_0$).",
+      "applications": "Finding maximum stable gain $K_{\\max}$ and sustained oscillation frequency $\\omega_{\\text{osc}}$ in feedback controllers.",
+      "diagrams": [
+        {
+          "title": "s-Plane Pole Locations & Stability",
+          "blocks": [
+            { "label": "Strict LHP (Re < 0)", "detail": "Asymptotically & BIBO Stable" },
+            { "label": "Simple jω-Axis (Re = 0)", "detail": "Marginally Stable (Sustained Osc)" },
+            { "label": "Repeated jω / RHP (Re > 0)", "detail": "Unstable (Unbounded Growth)" }
+          ],
+          "caption": "Routh first-column sign changes = exact count of RHP poles."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Quick Stability Rules by Polynomial Order",
+          "headers": ["Order", "Characteristic Equation", "Necessary & Sufficient Stability Condition"],
+          "rows": [
+            ["1st Order", "$a_1 s + a_0 = 0$", "$a_1, a_0 > 0$"],
+            ["2nd Order", "$a_2 s^2 + a_1 s + a_0 = 0$", "All $a_i > 0$"],
+            ["3rd Order", "$s^3 + a_2 s^2 + a_1 s + a_0 = 0$", "All $a_i > 0$ **AND** $a_2 a_1 > a_0$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Find the range of $K > 0$ for stability of $s^3 + 6 s^2 + 11 s + (6 + K) = 0$, and find oscillation frequency at $K_{\\max}$.",
+          "solution": "For cubic $s^3 + a_2 s^2 + a_1 s + a_0 = 0$: $a_2 a_1 > a_0 \\implies 6 \\times 11 > 6 + K \\implies K < 60$. At $K = 60$, auxiliary equation from $s^2$ row is $6 s^2 + 66 = 0 \\implies s^2 = -11 \\implies \\omega = \\sqrt{11} \\approx 3.32\\text{ rad/s}$.",
+          "answer": "$0 < K < 60$; $\\omega_{\\text{osc}} = \\sqrt{11}\\text{ rad/s}$"
+        }
+      ],
+      "examPoints": [
+        "For a 3rd-order monic polynomial $s^3 + a_2 s^2 + a_1 s + a_0 = 0$, simply memorize **$a_2 a_1 > a_0$** (product of inner coefficients $>$ product of outer coefficients!).",
+        "Repeated poles on the $j\\omega$-axis (e.g., $1/s^2$) make a system **unstable**, NOT marginally stable!"
+      ],
+      "commonMistakes": [
+        "Calling a system with $1/s^2$ (double pole at origin) marginally stable — ramp response grows unboundedly ($t \\cdot u(t)$), so it is **unstable**."
+      ],
+      "quickRevisionNotes": "All coeffs $>0$ is necessary. Cubic shortcut: $a_2 a_1 > a_0$ (at equality, $A(s) = a_2 s^2 + a_0 = 0$ gives $\\omega = \\sqrt{a_0/a_2}$!).",
+      "formulas": [
+        {
+          "title": "3rd-Order Stability & Marginal Frequency Shortcut",
+          "formulaLatex": "a_3 s^3 + a_2 s^2 + a_1 s + a_0 = 0 \\implies \\text{Stable iff } a_2 a_1 > a_3 a_0 \\;(\\text{all } a_i>0)",
+          "symbols": [
+            { "symbol": "a_i", "meaning": "Polynomial coefficients", "unit": "-" }
+          ],
+          "unitsNote": "At marginal stability ($a_2 a_1 = a_3 a_0$), $\\omega_{\\text{osc}} = \\sqrt{a_1 / a_3} = \\sqrt{a_0 / a_2}$.",
+          "shortcutTip": "Product of middle two coefficients must exceed product of outer two!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A feedback control system has characteristic equation $s^3 + 5s^2 + 8s + K = 0$. The system is stable for",
+          "optionA": "$0 < K < 40$",
+          "optionB": "$0 < K < 13$",
+          "optionC": "$K > 40$",
+          "optionD": "$0 < K < 20$",
+          "correctOption": "A",
+          "explanation": "Using the cubic Routh shortcut $a_2 a_1 > a_3 a_0$: $5 \\times 8 > 1 \\times K \\implies K < 40$ (with $K > 0$).",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u4-root-locus": {
+      "conceptOverview": "The **Root Locus** plots the trajectories of all closed-loop poles in the $s$-plane as open-loop gain $K$ varies from $0$ to $\\infty$, revealing both stability limits and transient damping at every gain.",
+      "fundamentalsToAe": "1. **Angle & Magnitude Conditions:** A point $s$ lies on the root locus ($1 + K G(s)H(s) = 0$) iff $\\angle G(s)H(s) = \\pm 180^\\circ(2q+1)$ and $K = \\frac{1}{|G(s)H(s)|}$.\n2. **Key Construction Rules (for $P$ open-loop poles, $Z$ zeros):**\n   - **Branches:** $N = \\max(P, Z)$ branches; start at open-loop poles ($K=0$), end at open-loop zeros ($Z$ finite, $P-Z$ at $\\infty$).\n   - **Real-axis locus:** Exists to the **left of an odd total number** of real open-loop poles + zeros.\n   - **Asymptote Angles:** $\\phi_A = \\frac{(2q+1)180^\\circ}{P - Z}$, $q = 0, 1, \\dots, (P-Z-1)$.\n   - **Centroid:** $\\sigma_A = \\frac{\\sum \\text{Re(poles)} - \\sum \\text{Re(zeros)}}{P - Z}$.\n   - **Breakaway / Break-in Points:** Solve $\\frac{dK}{ds} = 0$ (and verify the root lies on the real-axis locus!).\n   - **Angle of Departure / Arrival:** $\\theta_d = 180^\\circ - \\sum \\theta_p + \\sum \\theta_z$.",
+      "tamilExplanation": "**Root Locus:** Gain $K$ மதிப்பை $0$-லிருந்து $\\infty$ வரை மாற்றும்போது, Closed-loop poles செல்லும் பாதை ஆகும். ஒவ்வொரு கிளையும் Open-loop pole-இல் ($K=0$) தொடங்கி Open-loop zero-இல் ($K=\\infty$) முடியும். மெய் அச்சில் (Real axis) வலதுபுறம் ஒற்றைப்படை எண்ணிக்கையில் Poles+Zeros இருந்தால் மட்டுமே Root locus அமையும்.",
+      "workingPrinciples": "Adding an **open-loop pole** pulls the root locus toward the **right** (decreases stability and slows response), whereas adding an **open-loop zero** pulls the locus toward the **left** (improves relative stability and speeds up response!).",
+      "applications": "Controller gain tuning, lead/lag compensator pole-zero placement, and dominant pole damping design.",
+      "diagrams": [
+        {
+          "title": "Root Locus Essential Rules",
+          "blocks": [
+            { "label": "Start (K=0) → End (K=∞)", "detail": "Poles → Zeros (P − Z go to ∞)" },
+            { "label": "Asymptote Centroid σA", "detail": "(ΣPoles − ΣZeros) / (P − Z)" },
+            { "label": "Asymptote Angles", "detail": "(2q+1)·180° / (P − Z)" },
+            { "label": "Breakaway Point", "detail": "dK/ds = 0 on real-axis locus" }
+          ],
+          "caption": "Adding a left-half zero bends root locus away from jω axis (more stable)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Effect of Adding Poles vs Zeros on Root Locus",
+          "headers": ["Modification", "Locus Shift", "Stability & Settling Time"],
+          "rows": [
+            ["Add open-loop **Pole** (like Integral control)", "Shifts toward **RHP**", "Less stable, larger $t_s$, smaller $e_{ss}$"],
+            ["Add open-loop **Zero** (like PD / Lead)", "Shifts toward **LHP**", "More stable, smaller $M_p$ & $t_s$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "Find the centroid and asymptote angles for $G(s)H(s) = \\frac{K}{s(s+2)(s+4)}$.",
+          "solution": "$P = 3$ poles ($0, -2, -4$), $Z = 0$. $P - Z = 3$. Centroid $\\sigma_A = \\frac{0 + (-2) + (-4) - 0}{3} = -2$. Angles: $\\frac{(2q+1)180^\\circ}{3} = 60^\\circ, 180^\\circ, 300^\\circ$.",
+          "answer": "$\\sigma_A = -2$, angles $= 60^\\circ, 180^\\circ, 300^\\circ$"
+        }
+      ],
+      "examPoints": [
+        "Root locus is always **symmetric about the real axis**.",
+        "If $P - Z = 2$, asymptote angles are $\\pm 90^\\circ$; if $P - Z = 3$, angles are $60^\\circ, 180^\\circ, 300^\\circ$; if $P - Z = 4$, angles are $\\pm 45^\\circ, \\pm 135^\\circ$.",
+        "Check **properness**: if $Z > P$ (improper transfer function like 2025 Q94!), $0$ branches terminate at $\\infty$."
+      ],
+      "commonMistakes": [
+        "Assuming every root of $dK/ds = 0$ is a breakaway point without checking if it satisfies the $180^\\circ$ angle condition on the real axis."
+      ],
+      "quickRevisionNotes": "Starts at poles ($K=0$), ends at zeros ($K=\\infty$). $\\sigma_A = \\frac{\\sum p - \\sum z}{P-Z}$, $\\phi_A = \\frac{(2q+1)180^\\circ}{P-Z}$.",
+      "formulas": [
+        {
+          "title": "Root Locus Centroid & Asymptotes",
+          "formulaLatex": "\\sigma_A = \\frac{\\sum p_i - \\sum z_j}{P - Z}, \\qquad \\phi_A = \\frac{(2q + 1)180^\\circ}{P - Z}, \\qquad K = \\frac{1}{|G(s)H(s)|}",
+          "symbols": [
+            { "symbol": "P, Z", "meaning": "Number of finite open-loop poles & zeros", "unit": "count" },
+            { "symbol": "\\sigma_A", "meaning": "Real-axis asymptote intersection", "unit": "rad/s" }
+          ],
+          "unitsNote": "Valid for standard negative feedback ($K > 0$).",
+          "shortcutTip": "If $G(s)H(s)$ has a complex pole pair and one real pole, breakaway/complex locus circle radius often centers at the zero!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "For an open-loop transfer function $G(s)H(s) = \\frac{K(s+1)}{s(s+3)(s+5)}$, the centroid of the root locus asymptotes is located at",
+          "optionA": "$-3.5$",
+          "optionB": "$-2.33$",
+          "optionC": "$-4.5$",
+          "optionD": "$-2.67$",
+          "correctOption": "A",
+          "explanation": "$P = 3$ ($0, -3, -5$), $Z = 1$ ($-1$). $\\sigma_A = \\frac{(0 - 3 - 5) - (-1)}{3 - 1} = \\frac{-7}{2} = -3.5$.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u4-frequency-domain-nyquist-bode-margins": {
+      "conceptOverview": "**Frequency-Domain Analysis** evaluates $G(j\\omega)H(j\\omega)$ via **Bode Plots** (log-magnitude dB & phase vs $\\log\\omega$) and **Polar/Nyquist Plots**, quantifying relative stability directly with **Gain Margin (GM)** and **Phase Margin (PM)**.",
+      "fundamentalsToAe": "1. **Bode Plot Slopes:** Each factor at origin $s^{\\pm N}$ contributes $\\pm 20N\\text{ dB/decade}$; a real pole $1/(1+s/\\omega_c)$ bends slope by **$-20\\text{ dB/dec}$** above $\\omega_c$ and adds $-90^\\circ$ phase; a real zero adds **$+20\\text{ dB/dec}$** and $+90^\\circ$ phase.\n2. **Gain & Phase Crossover Frequencies:**\n   - **Gain Crossover ($\\omega_{gc}$):** Frequency where $|G(j\\omega)H(j\\omega)| = 1$ (**$0\\text{ dB}$**).\n   - **Phase Crossover ($\\omega_{pc}$):** Frequency where $\\angle G(j\\omega)H(j\\omega) = -180^\\circ$.\n3. **Gain Margin & Phase Margin:**\n   - $\\text{GM} = \\frac{1}{|G(j\\omega_{pc})H(j\\omega_{pc})|}$, in dB: $\\text{GM}_{\\text{dB}} = -20\\log_{10}|GH(j\\omega_{pc})|$.\n   - $\\text{PM} = 180^\\circ + \\angle GH(j\\omega_{gc})$.\n   - For **minimum-phase** systems: Stable iff $\\text{GM} > 1$ ($>0\\text{ dB}$) and $\\text{PM} > 0^\\circ$ (equivalently $\\omega_{gc} < \\omega_{pc}$).\n4. **Nyquist Stability Criterion:** **$Z = N + P$** (or $N = P - Z$ if counterclockwise encirclements of $-1+j0$ are counted positive!), where $P$ = open-loop RHP poles, $Z$ = closed-loop RHP poles, $N$ = **clockwise** encirclements of $(-1, 0)$.",
+      "tamilExplanation": "**Bode Plot:** Gain மற்றும் Phase-ஐ $\\log\\omega$-க்கு எதிராக வரைவது. Gain $0\\text{ dB}$ ஆகும் அதிர்வெண் $\\omega_{gc}$; Phase $-180^\\circ$ ஆகும் அதிர்வெண் $\\omega_{pc}$. **Stable** ஆக இருக்க $\\omega_{gc} < \\omega_{pc}$, அதாவது **GM $> 0\\text{ dB}$ மற்றும் PM $> 0^\\circ$** இருக்க வேண்டும். **Nyquist விதி:** $Z = N + P$ (நேர்மையான நிலைப்புத்தன்மைக்கு $Z = 0$).",
+      "workingPrinciples": "A **non-minimum-phase** system has RHP poles or RHP zeros (or transport delay $e^{-sT}$); its Bode phase drops below minimum-phase systems, making Bode-only margin reading unreliable without checking Nyquist.",
+      "applications": "Experimental frequency-response identification of unknown black-box plants and robust stability margin specification ($\\text{PM} \\approx 30^\\circ\\text{--}60^\\circ$, $\\text{GM} \\ge 6\\text{ dB}$).",
+      "diagrams": [
+        {
+          "title": "Gain Margin & Phase Margin on Bode Plot",
+          "blocks": [
+            { "label": "At ωgc (|GH| = 0 dB)", "detail": "PM = 180° + ∠GH(jωgc)" },
+            { "label": "At ωpc (∠GH = -180°)", "detail": "GM(dB) = −|GH(jωpc)|dB" },
+            { "label": "Minimum-Phase Stable", "detail": "ωgc < ωpc ⇔ GM > 0 dB & PM > 0°" }
+          ],
+          "caption": "If ωgc > ωpc, both GM(dB) and PM are negative → unstable."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Bode Plot vs Nyquist Plot",
+          "headers": ["Feature", "Bode Plot", "Nyquist Plot"],
+          "rows": [
+            ["Axes", "$20\\log|GH|$ & $\\angle GH$ vs $\\log\\omega$", "Imaginary vs Real part of $GH(j\\omega)$"],
+            ["Non-minimum Phase / Open-loop RHP Poles", "Cannot directly decide stability", "**Exact** via $Z = N + P$"],
+            ["Time Delay $e^{-sT}$", "Exact linear phase shift $-\\omega T$ rad", "Spirals into origin (infinite crossings)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "At $\\omega_{pc}$, $|G(j\\omega_{pc})H(j\\omega_{pc})| = 0.5$; at $\\omega_{gc}$, $\\angle G(j\\omega_{gc})H(j\\omega_{gc}) = -135^\\circ$. Find GM (in dB) and PM.",
+          "solution": "$\\text{GM} = 1/0.5 = 2 \\implies \\text{GM}_{\\text{dB}} = 20\\log_{10}(2) \\approx 6.02\\text{ dB}$. $\\text{PM} = 180^\\circ + (-135^\\circ) = 45^\\circ$.",
+          "answer": "$\\text{GM} = 6.02\\text{ dB}$, $\\text{PM} = 45^\\circ$"
+        }
+      ],
+      "examPoints": [
+        "Initial Bode magnitude slope at low frequency directly reveals **System Type** ($-20N\\text{ dB/dec} \\Rightarrow$ Type $N$) and its $0\\text{ dB}$ intercept gives $K_v$ (for Type 1)!",
+        "Resonant peak $M_r = \\frac{1}{2\\zeta\\sqrt{1-\\zeta^2}}$ exists **only when $\\zeta < 0.707$** ($1/\\sqrt{2}$).",
+        "Addition of transport delay $e^{-sT}$ leaves $|G(j\\omega)|$ **unchanged**, decreases PM by $\\omega_{gc} T$ rad, and always reduces stability."
+      ],
+      "commonMistakes": [
+        "Forgetting to convert radians to degrees when computing delay phase shift $-\\omega T \\times \\frac{180^\\circ}{\\pi}$."
+      ],
+      "quickRevisionNotes": "PM $= 180^\\circ + \\angle GH(\\omega_{gc})$; GM $= 1/|GH(\\omega_{pc})|$; Stable min-phase: $\\omega_{gc} < \\omega_{pc}$; Resonant peak exists only for $\\zeta < 0.707$.",
+      "formulas": [
+        {
+          "title": "Gain Margin, Phase Margin & Resonant Peak",
+          "formulaLatex": "\\text{GM}_{\\text{dB}} = -20\\log_{10}|GH(j\\omega_{pc})|, \\quad \\text{PM} = 180^\\circ + \\angle GH(j\\omega_{gc}), \\quad M_r = \\frac{1}{2\\zeta\\sqrt{1-\\zeta^2}}",
+          "symbols": [
+            { "symbol": "\\omega_{gc}", "meaning": "Gain crossover frequency ($0\\text{ dB}$)", "unit": "rad/s" },
+            { "symbol": "\\omega_{pc}", "meaning": "Phase crossover frequency ($-180^\\circ$)", "unit": "rad/s" }
+          ],
+          "unitsNote": "$M_r$ formula holds for $0 < \\zeta \\le 0.707$.",
+          "shortcutTip": "Approximate relation for second-order system: $\\text{PM}^\\circ \\approx 100\\zeta$ (for $\\zeta < 0.6$).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a Bode plot, a Type-2 unity feedback system has an initial low-frequency magnitude slope of",
+          "optionA": "$0\\text{ dB/decade}$",
+          "optionB": "$-20\\text{ dB/decade}$",
+          "optionC": "$-40\\text{ dB/decade}$",
+          "optionD": "$-60\\text{ dB/decade}$",
+          "correctOption": "C",
+          "explanation": "Two poles at the origin ($1/s^2$) contribute $2 \\times (-20) = -40\\text{ dB/decade}$ at low frequencies.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u4-compensators-pi-pd-pid": {
+      "conceptOverview": "**Compensators** (Lead, Lag, Lead-Lag) and **Controllers** (P, PI, PD, PID) reshape open-loop frequency and $s$-plane dynamics to simultaneously meet transient speed/stability and steady-state accuracy specifications.",
+      "fundamentalsToAe": "1. **Phase-Lead Compensator ($G_c(s) = \\frac{1+aTs}{1+Ts}, a > 1$ or $\\frac{s+z}{s+p}$ with $|z| < |p|$):** Zero is **closer to origin** than pole. Acts like a **High-Pass Filter / PD controller**. Increases bandwidth, improves **phase margin**, speeds up transient response, reduces overshoot.\n   - Maximum phase lead occurs at $\\omega_m = \\frac{1}{T\\sqrt{a}} = \\sqrt{\\omega_z \\omega_p}$, with $\\sin\\phi_m = \\frac{a - 1}{a + 1} = \\frac{1 - \\alpha}{1 + \\alpha}$ (where $\\alpha = 1/a < 1$).\n2. **Phase-Lag Compensator ($|p| < |z|$):** Pole is **closer to origin** than zero. Acts like a **Low-Pass Filter / PI controller**. Improves **steady-state accuracy** ($K_v, K_p$ boosted by $1/\\beta$) while attenuating high-frequency gain to push $\\omega_{gc}$ lower without hurting speed too much.\n3. **P, PI, PD, PID Controllers:**\n   - **PI ($K_p + K_i/s$):** Increases system **Type by 1** (eliminates step steady-state error!), but reduces stability margin.\n   - **PD ($K_p + K_d s$):** Adds a finite **zero** (damping), improves transient stability & PM, amplifies high-frequency noise.\n   - **PID:** Combines zero steady-state error (I) + fast transient damping (D).",
+      "tamilExplanation": "**Phase-Lead Compensator:** Zero ஆனது Pole-ஐ விட Origin-க்கு அருகில் இருக்கும் ($|z| < |p|$); இது PD கட்டுப்படுத்தி போல Phase Margin மற்றும் வேகத்தை (Bandwidth) அதிகரிக்கும். **Phase-Lag Compensator:** Pole ஆனது Zero-ஐ விட Origin-க்கு அருகில் இருக்கும் ($|p| < |z|$); இது PI கட்டுப்படுத்தி போல Steady-state error-ஐக் குறைக்கும்.",
+      "workingPrinciples": "In Lead compensation, peak phase boost $\\phi_m$ is aligned right at the new gain crossover $\\omega_{gc}' = \\omega_m = \\sqrt{\\omega_z \\omega_p}$ where the lead network adds $+10\\log_{10}(a)$ dB of gain.",
+      "applications": "PID temperature/speed loops, turbine governor frequency control (PI), and aerospace/robotics servo stabilization (Lead/PD).",
+      "diagrams": [
+        {
+          "title": "Lead vs Lag Pole-Zero Map & Controller Roles",
+          "blocks": [
+            { "label": "Lead / PD", "detail": "Zero closer to origin (|z| < |p|) → Faster + Higher PM" },
+            { "label": "Lag / PI", "detail": "Pole closer to origin (|p| < |z|) → Lower ess + High-f atten" },
+            { "label": "PID", "detail": "Zero steady-state error + Damped fast transient" }
+          ],
+          "caption": "Lead = High-Pass (Transient fix); Lag = Low-Pass (Steady-State fix)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Phase-Lead vs Phase-Lag vs PI/PD Comparison",
+          "headers": ["Network / Controller", "Pole vs Zero Location", "Primary Benefit", "Effect on Bandwidth"],
+          "rows": [
+            ["Phase-Lead / PD", "Zero closer to origin ($|z| < |p|$)", "Increases PM, reduces $M_p$ & $t_s$", "Increases Bandwidth"],
+            ["Phase-Lag / PI", "Pole closer to origin ($|p| < |z|$)", "Reduces $e_{ss}$ (boosts $K_v, K_p$)", "Decreases Bandwidth"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A phase-lead compensator has transfer function $G_c(s) = \\frac{1 + 0.4s}{1 + 0.1s}$. Find $\\omega_m$ and maximum phase lead $\\phi_m$.",
+          "solution": "Here $\\alpha = 0.1/0.4 = 0.25$ ($a = 4$), $T = 0.1$. $\\omega_m = \\frac{1}{\\sqrt{0.4 \\times 0.1}} = \\frac{1}{0.2} = 5\\text{ rad/s}$. $\\sin\\phi_m = \\frac{1 - 0.25}{1 + 0.25} = \\frac{0.75}{1.25} = 0.6 \\implies \\phi_m = \\sin^{-1}(0.6) \\approx 36.87^\\circ$.",
+          "answer": "$\\omega_m = 5\\text{ rad/s}$, $\\phi_m = 36.87^\\circ$"
+        }
+      ],
+      "examPoints": [
+        "Maximum theoretical phase lead of a single-stage passive lead network is **$90^\\circ$** (practically limited to $\\le 60^\\circ$).",
+        "PI controller adds a pole at $s=0$ (increasing Type by 1), whereas PD adds a zero (leaving Type unchanged).",
+        "A tachometer (velocity) feedback loop acts like a **PD** action in the feedback path, increasing damping without introducing a zero in the forward path!"
+      ],
+      "commonMistakes": [
+        "Mixing up $\\omega_m = \\frac{1}{T\\sqrt{\\alpha}}$ vs $\\frac{1}{\\sqrt{\\tau_z \\tau_p}}$ (always remember $\\omega_m = \\sqrt{\\omega_z \\omega_p}$, the geometric mean of the two corner frequencies!)."
+      ],
+      "quickRevisionNotes": "Lead: $|z|<|p|$, HPF, $\\omega_m=\\sqrt{\\omega_z\\omega_p}$, $\\sin\\phi_m = \\frac{1-\\alpha}{1+\\alpha}$, increases BW. Lag: $|p|<|z|$, LPF, reduces $e_{ss}$.",
+      "formulas": [
+        {
+          "title": "Phase-Lead Compensator Design Formulas",
+          "formulaLatex": "\\omega_m = \\sqrt{\\omega_z \\omega_p}, \\qquad \\sin\\phi_m = \\frac{1 - \\alpha}{1 + \\alpha} \\;\\left(\\alpha = \\frac{\\omega_z}{\\omega_p} < 1\\right)",
+          "symbols": [
+            { "symbol": "\\omega_m", "meaning": "Frequency of max phase lead", "unit": "rad/s" },
+            { "symbol": "\\phi_m", "meaning": "Maximum phase lead angle", "unit": "deg" }
+          ],
+          "unitsNote": "Gain of lead compensator at $\\omega_m$ is $1/\\sqrt{\\alpha}$ (or $+10\\log_{10}(1/\\alpha)$ dB).",
+          "shortcutTip": "If $\\alpha = 1/3$, $\\sin\\phi_m = 0.5 \\implies \\phi_m = 30^\\circ$ (very frequent Code 400 number!).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "If the corner frequencies of a phase-lead compensator are $\\omega_z = 2\\text{ rad/s}$ and $\\omega_p = 18\\text{ rad/s}$, the maximum phase lead occurs at",
+          "optionA": "$10\\text{ rad/s}$",
+          "optionB": "$6\\text{ rad/s}$",
+          "optionC": "$9\\text{ rad/s}$",
+          "optionD": "$36\\text{ rad/s}$",
+          "correctOption": "B",
+          "explanation": "$\\omega_m = \\sqrt{\\omega_z \\omega_p} = \\sqrt{2 \\times 18} = \\sqrt{36} = 6\\text{ rad/s}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u4-state-space-analysis": {
+      "conceptOverview": "**State-Space Analysis** models single-input or multi-input/multi-output (MIMO), time-varying, and non-zero-initial-condition systems via first-order vector differential equations: $\\dot{\\mathbf{x}} = \\mathbf{A}\\mathbf{x} + \\mathbf{B}\\mathbf{u}$, $\\mathbf{y} = \\mathbf{C}\\mathbf{x} + \\mathbf{D}\\mathbf{u}$.",
+      "fundamentalsToAe": "1. **Transfer Function from State Space:** $\\mathbf{G}(s) = \\mathbf{C}(s\\mathbf{I} - \\mathbf{A})^{-1}\\mathbf{B} + \\mathbf{D}$.\n2. **Eigenvalues:** Roots of $|\\lambda \\mathbf{I} - \\mathbf{A}| = 0$ are the eigenvalues of $\\mathbf{A}$ (which equal the **poles** of the system if minimal/controllable & observable!).\n3. **State Transition Matrix (STM):** $\\Phi(t) = e^{\\mathbf{A}t} = \\mathcal{L}^{-1}\\{(s\\mathbf{I} - \\mathbf{A})^{-1}\\}$.\n   - **Properties:** $\\Phi(0) = \\mathbf{I}$, $\\Phi^{-1}(t) = \\Phi(-t)$, $\\Phi(t_1 + t_2) = \\Phi(t_1)\\Phi(t_2)$, $\\dot{\\Phi}(t) = \\mathbf{A}\\Phi(t)$.\n4. **Free & Forced Responses:** $\\mathbf{x}(t) = \\underbrace{\\Phi(t)\\mathbf{x}(0)}_{\\text{Free / Zero-Input}} + \\underbrace{\\int_0^t \\Phi(t-\\tau)\\mathbf{B}\\mathbf{u}(\\tau)\\,d\\tau}_{\\text{Forced / Zero-State}}$.\n5. **Kalman's Controllability & Observability ($n$-th order system):**\n   - **Controllability Matrix:** $\\mathbf{Q}_c = [\\mathbf{B} \\;\\; \\mathbf{AB} \\;\\; \\dots \\;\\; \\mathbf{A}^{n-1}\\mathbf{B}]$ $\\Rightarrow$ Completely controllable iff $\\text{rank}(\\mathbf{Q}_c) = n$ ($|\\mathbf{Q}_c| \\neq 0$ for SISO).\n   - **Observability Matrix:** $\\mathbf{Q}_o = [\\mathbf{C}^T \\;\\; \\mathbf{A}^T\\mathbf{C}^T \\;\\; \\dots \\;\\; (\\mathbf{A}^T)^{n-1}\\mathbf{C}^T]$ $\\Rightarrow$ Completely observable iff $\\text{rank}(\\mathbf{Q}_o) = n$.",
+      "tamilExplanation": "**State Space:** $\\dot{\\mathbf{x}} = \\mathbf{A}\\mathbf{x} + \\mathbf{B}\\mathbf{u}$. **State Transition Matrix $\\Phi(t) = e^{\\mathbf{A}t}$** அமைப்பின் இயல்பான (Free) மாற்றத்தைக் காட்டும்; $\\Phi(0) = \\mathbf{I}$. **Controllability ($[B\\; AB]$)** மற்றும் **Observability ($[C; CA]$)** அணிகளின் Rank $n$-ஆக இருந்தால் அமைப்பு முழுமையாகக் கட்டுப்படுத்தக்கூடியதாகவும் கண்காணிக்கக்கூடியதாகவும் இருக்கும்.",
+      "workingPrinciples": "Minimum number of state variables equals the order of the differential equation (or number of independent energy-storage elements). Pole-zero cancellation in $G(s)$ indicates loss of controllability or observability.",
+      "applications": "MIMO power-system stabilizers, optimal LQR control, Kalman state estimation, and digital spacecraft/robotics control.",
+      "diagrams": [
+        {
+          "title": "State-Space Block Structure",
+          "blocks": [
+            { "label": "State Equation", "detail": "ẋ(t) = Ax(t) + Bu(t)" },
+            { "label": "STM Φ(t)", "detail": "e^(At) = L⁻¹{(sI − A)⁻¹}" },
+            { "label": "Output Equation", "detail": "y(t) = Cx(t) + Du(t)" },
+            { "label": "Kalman Rank = n", "detail": "Qc = [B AB...] | Qo = [C; CA...]" }
+          ],
+          "caption": "Free response uses Φ(t)x(0); forced response convolves Φ(t) with Bu(t)."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Classical Transfer Function vs Modern State-Space",
+          "headers": ["Feature", "Transfer Function", "State-Space"],
+          "rows": [
+            ["Initial Conditions", "Must be **zero**", "Handles **non-zero** $\\mathbf{x}(0)$ naturally"],
+            ["System Scope", "LTI, SISO", "LTI / Time-varying, Nonlinear, MIMO"],
+            ["Internal States", "Hidden (cancellation masks instability)", "Fully exposed via $\\mathbf{x}(t)$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "For $\\mathbf{A} = \\begin{bmatrix} 0 & 1 \\\\ -2 & -3 \\end{bmatrix}$, find the eigenvalues and $\\Phi(t) = e^{\\mathbf{A}t}$.",
+          "solution": "$|s\\mathbf{I} - \\mathbf{A}| = s(s+3) + 2 = (s+1)(s+2) = 0 \\implies \\lambda = -1, -2$. $(s\\mathbf{I} - \\mathbf{A})^{-1} = \\frac{1}{(s+1)(s+2)}\\begin{bmatrix} s+3 & 1 \\\\ -2 & s \\end{bmatrix}$. Inverse Laplace gives $\\Phi_{11}(t) = 2e^{-t} - e^{-2t}$, $\\Phi_{12}(t) = e^{-t} - e^{-2t}$, $\\Phi_{21}(t) = -2e^{-t} + 2e^{-2t}$, $\\Phi_{22}(t) = -e^{-t} + 2e^{-2t}$.",
+          "answer": "$\\lambda = -1, -2$; $\\Phi(0) = \\mathbf{I}$ verified"
+        }
+      ],
+      "examPoints": [
+        "Sum of eigenvalues of $\\mathbf{A}$ equals **Trace($\\mathbf{A}$)**; Product of eigenvalues equals **Det($\\mathbf{A}$)** — super fast check!",
+        "State variables of a system are **NOT unique** (any nonsingular similarity transform $\\mathbf{z} = \\mathbf{P}\\mathbf{x}$ gives an equivalent representation with identical eigenvalues and transfer function!).",
+        "State transition matrix ALWAYS satisfies $\\Phi(0) = \\mathbf{I}$ and $\\det\\Phi(t) = e^{\\text{tr}(\\mathbf{A})t} \\neq 0$."
+      ],
+      "commonMistakes": [
+        "Using $\\Phi(t) = e^{\\mathbf{A}t}$ entrywise ($e^{a_{ij}t}$) — only valid when $\\mathbf{A}$ is **diagonal**!"
+      ],
+      "quickRevisionNotes": "Eigenvalues: $\\sum\\lambda = \\text{tr}(A)$, $\\prod\\lambda = \\det(A)$. $\\Phi(t) = \\mathcal{L}^{-1}\\{(sI-A)^{-1}\\}$. Controllable: $\\text{rank}[B\\;AB]=n$; Observable: $\\text{rank}[C;CA]=n$.",
+      "formulas": [
+        {
+          "title": "STM, Transfer Function & Kalman Criteria",
+          "formulaLatex": "\\Phi(t) = \\mathcal{L}^{-1}\\{(s\\mathbf{I}-\\mathbf{A})^{-1}\\}, \\quad \\mathbf{G}(s) = \\mathbf{C}(s\\mathbf{I}-\\mathbf{A})^{-1}\\mathbf{B}+\\mathbf{D}, \\quad \\mathbf{Q}_c = [\\mathbf{B} \\;\\; \\mathbf{AB} \\;\\; \\dots]",
+          "symbols": [
+            { "symbol": "\\Phi(t)", "meaning": "State transition matrix", "unit": "-" },
+            { "symbol": "\\mathbf{Q}_c", "meaning": "Controllability test matrix", "unit": "-" }
+          ],
+          "unitsNote": "Similarity transform $\\mathbf{P}$ preserves eigenvalues, TF, controllability, and observability.",
+          "shortcutTip": "To quickly test a candidate $\\Phi(t)$ in MCQs, check $\\Phi(0) = \\mathbf{I}$ and $\\dot{\\Phi}(0) = \\mathbf{A}$!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which of the following is NOT a valid property of the state transition matrix $\\Phi(t)$ of an LTI system?",
+          "optionA": "$\\Phi(0) = I$",
+          "optionB": "$\\Phi^{-1}(t) = \\Phi(-t)$",
+          "optionC": "$\\Phi(t_1 + t_2) = \\Phi(t_1) + \\Phi(t_2)$",
+          "optionD": "$\\Phi(t_1 + t_2) = \\Phi(t_1)\\Phi(t_2)$",
+          "correctOption": "C",
+          "explanation": "The state transition matrix satisfies the semigroup multiplication property $\\Phi(t_1+t_2) = \\Phi(t_1)\\Phi(t_2)$, NOT addition.",
+          "difficulty": "easy"
+        }
+      ]
+    }
+  }
+}

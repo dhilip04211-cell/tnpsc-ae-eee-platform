@@ -1,0 +1,784 @@
+{
+  "unitNumber": 5,
+  "topics": {
+    "u5-dc-machines-construction-excitation-emf": {
+      "conceptOverview": "DC machines convert mechanical energy to DC electrical energy (generators) or vice versa (motors) via a **commutator** acting as a mechanical rectifier/inverter. Induced EMF and torque depend on pole flux $\\Phi$, total conductors $Z$, speed $N$, and winding parallel paths $A$.",
+      "fundamentalsToAe": "1. **Construction & Windings:** Stator (yoke, field poles, interpoles, compensating winding); Rotor (slotted laminated silicon steel armature + copper commutator + carbon brushes).\n   - **Lap Winding:** $A = P$ (high current, low voltage).\n   - **Wave Winding:** $A = 2$ (high voltage, low current, requires dummy coils if slots/poles don't match; equalizer rings used in Lap only!).\n2. **EMF & Torque Equations:** $E = \\frac{\\Phi Z N}{60}\\left(\\frac{P}{A}\\right)$, $T_a = \\frac{1}{2\\pi}\\Phi Z I_a\\left(\\frac{P}{A}\\right) = \\frac{E_b I_a}{\\omega}$.\n3. **Excitation Methods:** Separately excited, Shunt, Series, Compound (Short-shunt vs Long-shunt; Cumulative vs Differential).\n4. **Armature Reaction:** Distortion of main field flux by armature MMF $\\Rightarrow$ **Cross-magnetizing** (shifts MNA forward in generator, backward in motor!) and **Demagnetizing** ($AT_d/\\text{pole} = \\frac{Z I_c \\theta_m}{360^\\circ}$, $AT_c/\\text{pole} = Z I_c\\left(\\frac{1}{2P} - \\frac{\\theta_m}{360^\\circ}\\right)$). Neutralized by **compensating windings** (pole faces, in series with armature).\n5. **Commutation:** Current reversal in short-circuited coil during $T_c$; reactance voltage $L\\frac{di}{dt}$ causes brush sparking. Improved by **interpoles** (in series with armature; same polarity as next main pole ahead in **generator**, or behind in **motor**!) and high-resistance **carbon brushes**.",
+      "tamilExplanation": "**DC இயந்திரம்:** Lap winding-இல் இணைப் பாதைகள் $A = P$ (அதிக மின்னோட்டம்); Wave winding-இல் $A = 2$ (அதிக மின்னழுத்தம்). **Armature Reaction** முக்கிய காந்தப்புலத்தை வலுவிழக்கச் செய்து (Demagnetizing) MNA-ஐ இடமாற்றம் செய்யும். **Interpoles** எப்போதும் Armature-உடன் தொடர் (Series) இணைப்பில் இருக்கும்; இது தீப்பொறி (Sparking) இல்லாத Commutation-க்கு உதவும்.",
+      "workingPrinciples": "Commutator converts alternating EMF induced in rotating armature coils into unidirectional terminal DC voltage; brushes sit on the Magnetic Neutral Axis (MNA).",
+      "applications": "Traction motors (DC series), rolling mills, paper mills, exciter sets, and variable-speed industrial drives.",
+      "diagrams": [
+        {
+          "title": "DC Machine EMF, Windings & Commutation Summary",
+          "blocks": [
+            { "label": "Lap (A = P)", "detail": "High Current, Equalizer Rings" },
+            { "label": "Wave (A = 2)", "detail": "High Voltage, Dummy Coils" },
+            { "label": "Armature Reaction", "detail": "Cross + Demag → Shift MNA" },
+            { "label": "Interpoles", "detail": "In Series with Armature (Fix sparking)" }
+          ],
+          "caption": "Generator MNA shifts forward with rotation; Motor MNA shifts backward against rotation."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Lap Winding vs Wave Winding",
+          "headers": ["Feature", "Simplex Lap Winding", "Simplex Wave Winding"],
+          "rows": [
+            ["Parallel Paths ($A$)", "$A = P$", "$A = 2$ (always!)"],
+            ["Brush Sets Needed", "$P$ brushes", "$2$ brushes (optional $P$)"],
+            ["Application", "Low voltage, **high current**", "**High voltage**, low current"],
+            ["Auxiliary Items", "**Equalizer rings** (avoid circulating currents)", "**Dummy coils** (mechanical balance)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $4$-pole wave-wound DC generator has $500$ conductors, flux per pole $20\\text{ mWb}$, and runs at $1200\\text{ rpm}$. Find generated EMF.",
+          "solution": "$A = 2$. $E_g = \\frac{\\Phi Z N P}{60 A} = \\frac{0.02 \\times 500 \\times 1200 \\times 4}{60 \\times 2} = 400\\text{ V}$.",
+          "answer": "$400\\text{ V}$"
+        }
+      ],
+      "examPoints": [
+        "Interpole polarity: **Same as next main pole ahead** in a generator; **same as main pole behind** (or opposite to next main pole ahead) in a motor.",
+        "Compensating windings are embedded in **pole faces** and connected in **series with the armature** (just like interpoles!).",
+        "Critical resistance $R_c$ is the maximum field circuit resistance above which a **shunt generator fails to build up voltage**."
+      ],
+      "commonMistakes": [
+        "Using $A=P$ for wave-wound machines instead of $A=2$ (or $2m$ for multiplex).",
+        "Confusing $I_c$ (current per parallel path $= I_a/A$) with total $I_a$ in armature-reaction formulas."
+      ],
+      "quickRevisionNotes": "$E = \\frac{\\Phi ZNP}{60A}$, $T_a = 0.159\\Phi Z I_a (P/A)$. Lap: $A=P$, high $I$. Wave: $A=2$, high $V$. Interpoles & compensating windings = series with armature.",
+      "formulas": [
+        {
+          "title": "DC Machine EMF & Torque Equations",
+          "formulaLatex": "E = \\frac{\\Phi Z N}{60}\\left(\\frac{P}{A}\\right), \\qquad T_a = \\frac{\\Phi Z I_a}{2\\pi}\\left(\\frac{P}{A}\\right)",
+          "symbols": [
+            { "symbol": "\\Phi", "meaning": "Flux per pole", "unit": "Wb" },
+            { "symbol": "Z", "meaning": "Total armature conductors", "unit": "count" },
+            { "symbol": "A", "meaning": "Parallel paths ($P$ lap, $2$ wave)", "unit": "count" }
+          ],
+          "unitsNote": "$1/(2\\pi) \\approx 0.159$; $E I_a = T_a \\omega$.",
+          "shortcutTip": "If speed changes at constant flux, $E_2/E_1 = N_2/N_1$ (2024 Q160!).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a DC machine, compensating windings are placed in the pole shoes and connected",
+          "optionA": "In parallel with the shunt field",
+          "optionB": "In series with the armature",
+          "optionC": "In parallel with the armature",
+          "optionD": "Across the commutator brushes",
+          "correctOption": "B",
+          "explanation": "Both compensating windings and interpole windings carry the full armature current so their opposing MMF scales proportionally with load; hence they are connected in series with the armature.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u5-dc-generators-motors-characteristics": {
+      "conceptOverview": "DC generators and motors exhibit distinct **terminal voltage vs load current** and **speed-torque** characteristics depending on field excitation (**Separately Excited, Shunt, Series, Cumulative/Differential Compound**).",
+      "fundamentalsToAe": "1. **DC Generator Voltage Build-Up & Characteristics:** Self-excited shunt generator builds up iff: (i) residual magnetism exists, (ii) field leads have correct polarity, (iii) $R_f < R_c$ (critical field resistance), and (iv) speed $> N_c$ (critical speed). **Level compound** generator maintains $V_{NL} \\approx V_{FL}$ (with slight rise at half load, or nearly equal!).\n2. **Parallel Operation of DC Generators:** Must have equal terminal voltage and drooping characteristics; **Series/Compound** generators require an **equalizer bar** connecting series field ends for stable load sharing.\n3. **DC Motor Relations:** $V = E_b + I_a R_a$, $N \\propto \\frac{E_b}{\\Phi}$, $T_a \\propto \\Phi I_a$.\n   - **Shunt Motor:** Nearly constant speed ($\\Phi$ constant), $T_a \\propto I_a$.\n   - **Series Motor:** Before saturation $\\Phi \\propto I_a \\Rightarrow$ **$T_a \\propto I_a^2$** (huge starting torque!) and $N \\propto 1/I_a$ (**NEVER start a DC series motor without load** — overspeeds dangerously!).\n   - **Maximum Power Output of DC Motor:** Occurs when back EMF **$E_b = V/2$** (at 50% efficiency!).",
+      "tamilExplanation": "**DC தொடர் மோட்டார் (Series Motor):** தொடக்கத் திருப்புவிசை (Starting Torque) மிக அதிகம் ($T \\propto I_a^2$); எனவே ரயில் இழுவை, கிரேன் ஆகியவற்றில் பயன்படும். ஆனால் சுமை இல்லாமல் (No-load) இயக்கினால் வேகம் அபாயகரமாக உயரும். **DC மோட்டாரில் அதிகபட்ச திறன்** $E_b = V/2$ ஆக இருக்கும்போது கிடைக்கும்.",
+      "workingPrinciples": "In a **differential compound** motor, series flux opposes shunt flux, keeping speed nearly flat or slightly rising with load (risk of instability at heavy overload).",
+      "applications": "Shunt: lathes, blowers, centrifugal pumps; Series: electric traction, cranes, hoists; Cumulative compound: rolling mills, punches, shears.",
+      "diagrams": [
+        {
+          "title": "DC Motor Torque-Current & Speed-Current Curves",
+          "blocks": [
+            { "label": "DC Shunt Motor", "detail": "T ∝ Ia (Linear) | N nearly constant" },
+            { "label": "DC Series Motor", "detail": "T ∝ Ia² (Parabolic) | N ∝ 1/Ia (Runaway at NL!)" },
+            { "label": "Max Power Condition", "detail": "Eb = V / 2 (Mechanical Pm = V²/4Ra)" }
+          ],
+          "caption": "Never open-belt or no-load a DC series motor!"
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "DC Motors Comparison",
+          "headers": ["Type", "Torque Relation", "Speed Regulation", "Typical Applications"],
+          "rows": [
+            ["DC Shunt", "$T \\propto I_a$", "Nearly constant ($5\\text{--}10\\%$)", "Lathes, fans, conveyors"],
+            ["DC Series", "$T \\propto I_a^2$ (unsaturated)", "Wide drop; runaway at no-load", "Traction, cranes, hoists"],
+            ["Cumulative Compound", "High starting + safe NL speed", "Drooping ($15\\text{--}25\\%$)", "Flywheel presses, elevators"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $220\\text{ V}$ DC motor has $R_a = 0.5\\ \\Omega$. Find the armature current and maximum mechanical power developed when $E_b = V/2$.",
+          "solution": "$E_b = 220 / 2 = 110\\text{ V}$. $I_a = \\frac{220 - 110}{0.5} = 220\\text{ A}$. $P_{\\max} = E_b I_a = 110 \\times 220 = 24.2\\text{ kW}$.",
+          "answer": "$I_a = 220\\text{ A}$, $P_{\\max} = 24.2\\text{ kW}$"
+        }
+      ],
+      "examPoints": [
+        "Condition for maximum mechanical power developed by a DC motor: **$E_b = V/2$** (2026 Q194!).",
+        "DC series motor **must never be started on no-load** (belt drive is avoided; direct/geared coupling is used).",
+        "If field circuit of a running DC shunt motor accidentally opens, $\\Phi \\to \\Phi_{\\text{residual}}$ (tiny) $\\Rightarrow$ motor races to dangerous overspeed!"
+      ],
+      "commonMistakes": [
+        "Confusing maximum **power** condition ($E_b = V/2$) with maximum **efficiency** condition (variable loss = constant loss)."
+      ],
+      "quickRevisionNotes": "Series motor: $T\\propto I_a^2$, never run no-load. Max DC motor power at $E_b=V/2$. Parallel DC compound gens need equalizer bar.",
+      "formulas": [
+        {
+          "title": "DC Motor Back EMF & Max Power",
+          "formulaLatex": "V = E_b + I_a R_a, \\qquad P_m = E_b I_a, \\qquad P_{m,\\max} = \\frac{V^2}{4 R_a} \\text{ at } E_b = \\frac{V}{2}",
+          "symbols": [
+            { "symbol": "E_b", "meaning": "Back EMF", "unit": "V" },
+            { "symbol": "R_a", "meaning": "Armature resistance", "unit": "Ω" }
+          ],
+          "unitsNote": "Same algebraic form as DC Maximum Power Transfer Theorem!",
+          "shortcutTip": "If supply voltage is $V$ and $E_b = V/2$, efficiency is $50\\%$ (neglecting field & core losses).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "If the field winding of an unloaded running DC shunt motor accidentally gets open-circuited, the motor will",
+          "optionA": "Stop immediately",
+          "optionB": "Run at dangerously high speed",
+          "optionC": "Continue at the same speed",
+          "optionD": "Reverse its direction of rotation",
+          "correctOption": "B",
+          "explanation": "With field open, flux drops to very small residual flux $\\Phi_{\\text{res}}$. Since $N \\propto E_b / \\Phi$, speed shoots up dangerously.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u5-dc-motors-starting-speed-braking-testing": {
+      "conceptOverview": "DC motors require **starters** to limit huge starting current ($E_b=0$ at $N=0$), **speed control** above/below base speed, **electric braking** (regenerative, dynamic, plugging), and **indirect/direct tests** (Swinburne's, Hopkinson's) to determine losses and efficiency.",
+      "fundamentalsToAe": "1. **Starters:** **3-point starter** (No-Volt Coil in series with shunt field; trips if field opens OR speed control weakens field too much!). **4-point starter** puts NVC in an independent parallel branch so wide field-weakening speed control doesn't falsely trip it!\n2. **Speed Control ($N = \\frac{V - I_a R_a}{k\\Phi}$):**\n   - **Armature Voltage Control (Ward-Leonard / Chopper):** Below base speed, **Constant Torque** drive.\n   - **Field Flux Control:** Above base speed (field weakening), **Constant Power** drive.\n   - **Armature Resistance Control:** Below base speed, poor efficiency.\n3. **Electric Braking:** **Regenerative** ($E_b > V$, energy returned to supply, cannot stop motor to zero); **Dynamic/Rheostatic** (armature disconnected from supply & shorted through $R_B$); **Plugging** (armature leads reversed: $V + E_b$ drives braking current $\\Rightarrow$ highest braking torque, highest energy loss, needs zero-speed switch!).\n4. **Testing:** **Swinburne's Test** (no-load test, low power, cannot apply to DC series motor, misses stray load & saturation effect); **Hopkinson's Test** (back-to-back two identical shunt machines under full-load heat run, draws only total losses from supply!); **Retardation Test** (finds rotational losses & inertia).",
+      "tamilExplanation": "**DC ஸ்டார்டர்:** தொடக்கத்தில் $E_b = 0$ என்பதால் அதிக மின்னோட்டத்தைக் கட்டுப்படுத்த **3-Point / 4-Point Starter** பயன்படும். **வேகக் கட்டுப்பாடு:** Armature கட்டுப்பாடு $\\rightarrow$ அடிப்படை வேகத்திற்குக் கீழே (**Constant Torque**); Field கட்டுப்பாடு $\\rightarrow$ அடிப்படை வேகத்திற்கு மேலே (**Constant Power**). **Swinburne சோதனை** No-load-இல் செய்யப்படுவதால் DC Series மோட்டாருக்குச் செய்ய முடியாது!",
+      "workingPrinciples": "Maximum efficiency of a DC machine occurs when **Variable Copper Loss ($I_a^2 R_a$) = Constant Loss ($W_c$ = Core + Mechanical + Shunt Field Copper Loss)**.",
+      "applications": "Elevators & rolling mills (plugging/Ward-Leonard, see 2024 Q153!), cranes (dynamic braking), and shop-floor efficiency testing.",
+      "diagrams": [
+        {
+          "title": "DC Motor Speed Control Regions (Constant Torque vs Constant Power)",
+          "blocks": [
+            { "label": "0 to Base Speed", "detail": "Armature Voltage Control → Constant Torque" },
+            { "label": "Above Base Speed", "detail": "Field Weakening Control → Constant Power" },
+            { "label": "Max Efficiency", "detail": "Variable Cu Loss = Constant Loss" }
+          ],
+          "caption": "Ward-Leonard / Thyristor-Chopper controls armature voltage below base speed."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Swinburne's vs Hopkinson's Test",
+          "headers": ["Feature", "Swinburne's Test", "Hopkinson's (Back-to-Back) Test"],
+          "rows": [
+            ["Machines Needed", "1 machine (No-load)", "2 identical mechanically coupled machines"],
+            ["Load Condition", "No-load (cannot check temp rise or commutation)", "Full-load (checks temp rise, commutation & stray losses)"],
+            ["Series Motor?", "**Not applicable**", "Requires modified Field/Back-to-back"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $220\\text{ V}$ DC shunt motor has $R_a = 0.4\\ \\Omega$ and constant losses $W_c = 1000\\text{ W}$. At what armature current does maximum efficiency occur?",
+          "solution": "At maximum efficiency, $I_a^2 R_a = W_c \\implies I_a = \\sqrt{\\frac{1000}{0.4}} = \\sqrt{2500} = 50\\text{ A}$.",
+          "answer": "$I_a = 50\\text{ A}$"
+        }
+      ],
+      "examPoints": [
+        "**Swinburne's test** CANNOT be performed on a **DC series motor** (it would overspeed at no-load!).",
+        "In **Plugging** of a DC motor, voltage across armature circuit becomes $V + E_b \\approx 2V$, so external braking resistance must limit current.",
+        "Field control gives **constant power** above base speed; armature voltage control gives **constant torque** below base speed."
+      ],
+      "commonMistakes": [
+        "Treating shunt field copper loss $V I_{sh}$ as variable loss (it is constant in a shunt machine!)."
+      ],
+      "quickRevisionNotes": "3-pt vs 4-pt starter (NVC separate in 4-pt). Armature V ctrl = const T; Field flux ctrl = const P. Swinburne = no-load (not for series). Max $\\eta$: $I_a^2 R_a = W_c$.",
+      "formulas": [
+        {
+          "title": "DC Machine Condition for Maximum Efficiency",
+          "formulaLatex": "I_a^2 R_a = W_{\\text{const}} = P_{\\text{core}} + P_{\\text{mech}} + V I_{sh}, \\qquad I_{a,\\max\\eta} = \\sqrt{\\frac{W_{\\text{const}}}{R_a}}",
+          "symbols": [
+            { "symbol": "W_{\\text{const}}", "meaning": "Constant (no-load + shunt) losses", "unit": "W" },
+            { "symbol": "R_a", "meaning": "Armature circuit resistance", "unit": "Ω" }
+          ],
+          "unitsNote": "Valid for shunt/separately excited DC machines.",
+          "shortcutTip": "Hopkinson's test power drawn from mains equals total losses of BOTH machines!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Above the base speed of a separately excited DC motor, speed control is achieved by field flux weakening, which operates as a",
+          "optionA": "Constant torque drive",
+          "optionB": "Constant power drive",
+          "optionC": "Constant current drive",
+          "optionD": "Constant flux drive",
+          "correctOption": "B",
+          "explanation": "At rated armature voltage and current, weakening flux $\\Phi$ increases speed $N \\propto 1/\\Phi$ while torque drops $T \\propto \\Phi$, keeping shaft power $P = T\\omega$ constant.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u5-transformers-construction-testing-equivalent": {
+      "conceptOverview": "A **Transformer** transfers AC electrical power between magnetically coupled circuits at the same frequency via mutual induction ($E = 4.44 f N \\Phi_m$). Its parameters are extracted from **Open-Circuit (OC)**, **Short-Circuit (SC)**, and **Sumpner's (Back-to-Back)** tests.",
+      "fundamentalsToAe": "1. **EMF & Turns Ratio:** $E_1 = 4.44 f N_1 \\Phi_m$, $E_2 = 4.44 f N_2 \\Phi_m$, $K = \\frac{V_2}{V_1} = \\frac{N_2}{N_1} = \\frac{I_1}{I_2}$ (note: some Indian texts define $a = N_1/N_2$!).\n2. **Impedance Transfer:** $R_2' = R_2 (N_1/N_2)^2$, $X_2' = X_2 (N_1/N_2)^2$.\n3. **Equivalent Circuit:** Shunt magnetizing branch ($R_0, X_0$ carrying core-loss $I_w = I_0\\cos\\phi_0$ and magnetizing $I_m = I_0\\sin\\phi_0$) + series equivalent resistance/reactance ($R_{eq}, X_{eq}$).\n4. **Transformer Tests:**\n   - **OC Test:** Conducted on **LV side** at **rated voltage** & frequency (HV open) $\\rightarrow$ gives **Core (Iron) Loss $P_i$** and shunt branch $R_0, X_0$.\n   - **SC Test:** Conducted on **HV side** at **rated current** (LV shorted, low $5\\text{--}10\\%$ voltage) $\\rightarrow$ gives **Full-load Copper Loss $P_{cu}$** and series impedance $R_{eq}, X_{eq}$.\n   - **Sumpner's Test:** Needs 2 identical transformers $\\rightarrow$ determines **temperature rise** under full-load heat run, plus both core & copper losses simultaneously (2026 Q195!).",
+      "tamilExplanation": "**மின்மாற்றி (Transformer):** அதிர்வெண் மாறாமல் மின்னழுத்தத்தை உயர்த்தவோ குறைக்கவோ பயன்படும் நிலைக் கருவி ($E = 4.44 f N \\Phi_m$). **OC சோதனை** LV பக்கத்தில் Rated Voltage-இல் செய்யப்பட்டு **Core Loss ($P_i$)**-ஐக் கொடுக்கும். **SC சோதனை** HV பக்கத்தில் Rated Current-இல் செய்யப்பட்டு **Copper Loss ($P_{cu}$)**-ஐக் கொடுக்கும். **Sumpner சோதனை** வெப்ப உயர்வை (Temperature rise) அறிய உதவும்.",
+      "workingPrinciples": "Core is built from Cold-Rolled Grain-Oriented (CRGO) silicon steel laminations ($0.3\\text{--}0.5\\text{ mm}$) to minimize hysteresis and eddy-current losses. **Conservator + Breather (Silica Gel)** keep oil dry (healthy silica gel is **blue**; moisture-saturated is **pink**); **Buchholz relay** detects internal gas/oil surge faults.",
+      "applications": "Step-up generator transformers, distribution transformers, impedance matching, and isolation.",
+      "diagrams": [
+        {
+          "title": "Transformer OC, SC & Sumpner's Tests",
+          "blocks": [
+            { "label": "OC Test (LV side)", "detail": "Rated V, HV open → Core Loss Pi & R₀, X₀" },
+            { "label": "SC Test (HV side)", "detail": "Rated I, LV short → Full-load Cu Loss & Zeq" },
+            { "label": "Sumpner's Test", "detail": "2 Transformers → Full-load Temp Rise + Pi + Pcu" }
+          ],
+          "caption": "OC = Iron loss; SC = Copper loss; Sumpner = Temperature rise."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Core-Type vs Shell-Type Transformer",
+          "headers": ["Feature", "Core-Type", "Shell-Type"],
+          "rows": [
+            ["Winding Placement", "Windings surround the core (concentric)", "Core surrounds the windings (sandwiched)"],
+            ["Magnetic Paths", "Single magnetic flux path", "Two parallel flux paths"],
+            ["Cooling & HV Use", "Better cooling, preferred for **HV power transformers**", "Better mechanical support against SC forces"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $50\\text{ Hz}$ single-phase transformer has $100$ primary turns and $500$ secondary turns. If $230\\text{ V}$ is applied to primary, find secondary no-load EMF.",
+          "solution": "$E_2 = E_1 \\frac{N_2}{N_1} = 230 \\times \\frac{500}{100} = 1150\\text{ V}$ (2026 Q198!).",
+          "answer": "$1150\\text{ V}$"
+        }
+      ],
+      "examPoints": [
+        "Transformer **never** works on DC (primary has tiny resistance, zero inductive reactance $\\Rightarrow$ burns out!).",
+        "If supply frequency drops while $V$ stays constant ($V/f$ rises), flux density $B_m$ increases $\\Rightarrow$ core saturates and core loss & magnetizing current surge.",
+        "Sumpner's test measures **temperature rise** (as well as iron and copper losses) without wasting full load power."
+      ],
+      "commonMistakes": [
+        "Inverting the turns ratio $(N_1/N_2)^2$ when referring impedance from secondary to primary."
+      ],
+      "quickRevisionNotes": "$E=4.44fN\\Phi_m$. OC = LV side, Core loss. SC = HV side, Copper loss. Sumpner = Temp rise. Silica gel: Blue (dry) $\\to$ Pink (wet).",
+      "formulas": [
+        {
+          "title": "Transformer EMF & Impedance Referral",
+          "formulaLatex": "E = 4.44\\, f\\, N\\, B_m A_i, \\qquad Z_2' = \\left(\\frac{N_1}{N_2}\\right)^2 Z_2",
+          "symbols": [
+            { "symbol": "f", "meaning": "Supply frequency", "unit": "Hz" },
+            { "symbol": "B_m", "meaning": "Peak core flux density", "unit": "T" }
+          ],
+          "unitsNote": "Core area $A_i$ uses stacking factor ($\\approx 0.9$).",
+          "shortcutTip": "If $V$ and $f$ both scale proportionally ($V/f$ constant), $\\Phi_m$ remains constant!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Sumpner's (back-to-back) test is conducted on two identical transformers primarily to determine",
+          "optionA": "Transformation ratio",
+          "optionB": "Temperature rise under full-load conditions",
+          "optionC": "Insulation resistance",
+          "optionD": "Harmonic content of no-load current",
+          "correctOption": "B",
+          "explanation": "Sumpner's test circulates full-load current and applies rated voltage simultaneously to two transformers, allowing full-load temperature rise testing while supplying only total losses.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u5-transformers-losses-efficiency-regulation-parallel": {
+      "conceptOverview": "Transformer performance is measured by **commercial efficiency**, **all-day efficiency** (for distribution transformers energized 24 hours), **voltage regulation**, and **parallel load sharing**.",
+      "fundamentalsToAe": "1. **Commercial Efficiency at load fraction $x = S/S_{\\text{rated}}$:**\n   $\\eta = \\frac{x\\,S\\cos\\phi}{x\\,S\\cos\\phi + P_i + x^2 P_{cu,FL}}$.\n   - **Maximum Efficiency Condition:** Variable Cu loss = Constant Iron loss ($x^2 P_{cu,FL} = P_i \\implies x = \\sqrt{P_i / P_{cu,FL}}$; $S_{\\max\\eta} = S_{FL}\\sqrt{P_i/P_{cu,FL}}$).\n2. **All-Day Efficiency:** $\\eta_{\\text{all-day}} = \\frac{\\text{kWh output over 24 h}}{\\text{kWh output} + 24 P_i + \\sum t_k (x_k^2 P_{cu,FL})}$ (depends on both **amount of load** and **duration of load**, 2026 Q196!). Distribution transformers are designed with **low iron loss** ($P_i < P_{cu,FL}$) for high all-day efficiency.\n3. **Approximate Voltage Regulation:** $\\%\\text{VR} = \\frac{I_2 (R_{eq2}\\cos\\phi \\pm X_{eq2}\\sin\\phi)}{E_2} \\times 100\\%$ ($+$ for **lagging**, $-$ for **leading** PF!).\n   - **Zero Voltage Regulation** occurs ONLY at leading PF when $\\tan\\phi = R_{eq}/X_{eq}$ ($\\cos\\phi = X_{eq}/Z_{eq}$).\n   - **Maximum Voltage Regulation** occurs at lagging PF when $\\tan\\phi = X_{eq}/R_{eq}$ ($\\cos\\phi = R_{eq}/Z_{eq}$).\n4. **Parallel Operation Conditions:** (i) Same voltage ratio (essential!), (ii) Same polarity (essential!), (iii) Same phase sequence & zero relative phase displacement (essential for 3-phase), (iv) Equal p.u. impedance ($Z_{pu1} = Z_{pu2}$) for proportional kVA load sharing ($S_1 = S_{\\text{total}} \\frac{Z_2}{Z_1 + Z_2}$).",
+      "tamilExplanation": "**உச்ச செயல்திறன் (Max Efficiency):** இரும்பு இழப்பு ($P_i$) = செப்பு இழப்பு ($x^2 P_{cu}$) ஆகும்போது ஏற்படும் ($x = \\sqrt{P_i/P_{cu,FL}}$). **All-Day Efficiency:** 24 மணி நேர ஆற்றல் விகிதம் (Distribution transformer-களுக்கு மிக முக்கியம்). **Zero Voltage Regulation** எப்போதும் **Leading Power Factor**-இல் மட்டுமே கிடைக்கும்.",
+      "workingPrinciples": "Distribution transformers stay connected to the grid 24 hours/day (constant $P_i$), so designing them for maximum efficiency around $50\\%\\text{--}60\\%$ load maximizes all-day energy efficiency.",
+      "applications": "Substation parallel transformer banking, distribution transformer selection, and tap-changer regulation.",
+      "diagrams": [
+        {
+          "title": "Transformer Voltage Regulation vs Power Factor",
+          "blocks": [
+            { "label": "Lagging PF", "detail": "%VR = %R cosφ + %X sinφ (Max at tanφ = X/R)" },
+            { "label": "Unity PF", "detail": "%VR = %R" },
+            { "label": "Leading PF", "detail": "%VR = %R cosφ − %X sinφ (Zero at tanφ = R/X)" }
+          ],
+          "caption": "Negative voltage regulation is possible ONLY for leading power factor loads."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Power Transformer vs Distribution Transformer",
+          "headers": ["Feature", "Power Transformer", "Distribution Transformer"],
+          "rows": [
+            ["Operation Duty", "Full load most of the time (switched)", "Energized 24 hrs/day at varying partial loads"],
+            ["Max Efficiency Point", "Near $100\\%$ full load ($P_i \\approx P_{cu}$)", "Around $50\\%\\text{--}60\\%$ load ($P_i \\ll P_{cu,FL}$)"],
+            ["Key Efficiency Metric", "Commercial efficiency", "**All-day (energy) efficiency**"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $100\\text{ kVA}$ transformer has $P_i = 900\\text{ W}$ and $P_{cu,FL} = 1600\\text{ W}$. At what kVA does maximum efficiency occur?",
+          "solution": "$S_{\\max\\eta} = 100 \\sqrt{\\frac{900}{1600}} = 100 \\times \\frac{3}{4} = 75\\text{ kVA}$ (2024 Q152!).",
+          "answer": "$75\\text{ kVA}$"
+        }
+      ],
+      "examPoints": [
+        "All-day efficiency depends on **amount of load** AND **duration of load** (2026 Q196).",
+        "If two parallel transformers have equal p.u. impedances ($\\text{in terms of their own ratings}$) and same $X/R$ ratio, they share total load in proportion to their **kVA ratings**.",
+        "Zero VR occurs at **leading** PF $\\cos\\phi = X_{eq}/Z_{eq}$; Max VR occurs at **lagging** PF $\\cos\\phi = R_{eq}/Z_{eq}$."
+      ],
+      "commonMistakes": [
+        "Forgetting to square the load fraction $x$ on $P_{cu,FL}$ ($x^2 P_{cu,FL}$) while keeping $P_i$ constant!",
+        "Swapping $\\cos\\phi$ for Max VR ($R/Z$) vs Zero VR ($X/Z$)."
+      ],
+      "quickRevisionNotes": "$S_{\\max\\eta} = S_{FL}\\sqrt{P_i/P_{cu,FL}}$. Zero VR: leading $\\tan\\phi = R/X$; Max VR: lagging $\\tan\\phi = X/R$. Parallel: same polarity & turns ratio mandatory.",
+      "formulas": [
+        {
+          "title": "Max Efficiency Load & Voltage Regulation",
+          "formulaLatex": "S_{\\max\\eta} = S_{FL}\\sqrt{\\frac{P_i}{P_{cu,FL}}}, \\qquad \\%\\text{VR} = \\%R\\cos\\phi \\pm \\%X\\sin\\phi",
+          "symbols": [
+            { "symbol": "P_i", "meaning": "Core/iron loss (constant)", "unit": "W" },
+            { "symbol": "P_{cu,FL}", "meaning": "Full-load copper loss", "unit": "W" }
+          ],
+          "unitsNote": "Use $+$ for lagging PF and $-$ for leading PF.",
+          "shortcutTip": "If $V_{NL} = 240\\text{ V}, V_{FL} = 230\\text{ V}$, $\\%\\text{VR} = \\frac{240-230}{230}\\times 100$ (or $/240$ depending on reg-down vs reg-up convention).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A transformer has $2\\%$ equivalent resistance and $6\\%$ equivalent reactance. At what power factor does zero voltage regulation occur?",
+          "optionA": "$0.316$ lagging",
+          "optionB": "$0.316$ leading",
+          "optionC": "$0.949$ leading",
+          "optionD": "$0.949$ lagging",
+          "correctOption": "C",
+          "explanation": "Zero VR occurs at leading PF with $\\tan\\phi = R/X = 2/6 = 1/3$, so $\\cos\\phi = \\frac{X}{\\sqrt{R^2+X^2}} = \\frac{6}{\\sqrt{40}} = 0.9487$ leading.",
+          "difficulty": "medium"
+        }
+      ]
+    },
+    "u5-three-phase-and-auto-transformers": {
+      "conceptOverview": "**Three-Phase Transformers** connect primary and secondary windings in **Y-Y, $\\Delta$-$\\Delta$, Y-$\\Delta$, $\\Delta$-Y**, **Open-Delta (V-V)**, or **Scott (T-T)** configurations. **Autotransformers** share a common winding section, giving higher efficiency, lower leakage reactance, and higher kVA throughput for small voltage ratios.",
+      "fundamentalsToAe": "1. **Three-Phase Connections & Vector Groups:**\n   - **Y-$\\Delta$:** Used at substation step-down ends; **$\\Delta$-Y:** Used at generating station step-up ends ($\\Delta$ traps **3rd harmonics**, Y provides neutral for grounding!).\n   - **Vector Groups:** `Yd1` ($30^\\circ$ lag), `Yd11` ($30^\\circ$ lead), `Yy0` ($0^\\circ$), `Dd6` ($180^\\circ$). **Never parallel** a $0^\\circ$ (`Yy0`) with a $30^\\circ$ (`Yd1`) bank!\n   - **Open-Delta (V-V):** When 1 unit of a $\\Delta$-$\\Delta$ bank is removed, capacity drops to **$1/\\sqrt{3} = 57.7\\%$** (NOT $66.7\\%$!), and each of the 2 remaining transformers operates at $86.6\\%$ of its rating.\n   - **Scott (T-T) Connection:** Converts 3-phase to **2-phase** (or vice versa) using Main ($50\\%$ tap) and Teaser ($86.6\\%$ turns) transformers.\n2. **Autotransformer ($a = V_H/V_L > 1$):**\n   - **kVA Rating Gain:** $\\frac{\\text{kVA}_{\\text{auto}}}{\\text{kVA}_{2\\text{-wdg}}} = \\frac{a}{a - 1} = \\frac{1}{1 - K}$ (where $K = V_L/V_H < 1$).\n   - **Power Transfer:** $\\text{Inductive power} = (1 - K) P_{\\text{total}}$; $\\text{Conductive power} = K P_{\\text{total}}$.\n   - **Copper Saving:** Weight of Cu in auto $= (1 - K) \\times \\text{Weight of Cu in 2-winding}$ (i.e., **fraction $K$ of copper is saved**!).",
+      "tamilExplanation": "**3-Phase மின்மாற்றி:** $\\Delta$ இணைப்பு 3-வது Harmonics-ஐத் தடுக்கும். **Open-Delta (V-V)** இணைப்பில் ஒரு மின்மாற்றி நீக்கப்பட்டால் திறன் **$57.7\\%$** ($1/\\sqrt{3}$) ஆகக் குறையும். **Scott இணைப்பு** 3-phase-ஐ 2-phase ஆக மாற்றும். **Autotransformer**-இல் ஒரே சுருளின் ஒரு பகுதி பொதுவாக உள்ளதால் **அதிக செயல்திறன் மற்றும் அதிக kVA திறன்** கிடைக்கும் (2026 Q199!); ஆனால் மின் தனிமைப்படுத்தல் (Isolation) இருக்காது.",
+      "workingPrinciples": "In an autotransformer, primary and secondary share both conductive and magnetic paths; when $V_L/V_H$ is close to $1$, most power transfers conductively, cutting core size, losses, and % impedance dramatically.",
+      "applications": "Grid interconnection ($400/220\\text{ kV}$ Y-auto with tertiary $\\Delta$), induction motor autotransformer starting, Variac lab supplies, and 25 kV single-phase railway traction (Scott).",
+      "diagrams": [
+        {
+          "title": "Autotransformer Conductive vs Inductive Power Split",
+          "blocks": [
+            { "label": "Total Output Power P", "detail": "kVA_auto = kVA_2wdg / (1 − K)" },
+            { "label": "Conductive Power", "detail": "K × P (Direct metallic path)" },
+            { "label": "Inductive Power", "detail": "(1 − K) × P (Transformed)" },
+            { "label": "Copper Saved", "detail": "Fraction K = VL / VH saved" }
+          ],
+          "caption": "K = VL / VH < 1; closer K is to 1, greater the kVA gain and copper savings."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Two-Winding Transformer vs Autotransformer",
+          "headers": ["Feature", "Two-Winding", "Autotransformer"],
+          "rows": [
+            ["Electrical Isolation", "Yes (galvanically isolated)", "**No** (common electrical connection — risky if open!)"],
+            ["Efficiency & kVA", "Baseline", "**Higher efficiency & higher kVA** for same core"],
+            ["Short-Circuit Current", "Lower (higher %Z)", "Higher (lower %Z)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $20\\text{ kVA}$, $2000/200\\text{ V}$ two-winding transformer is reconnected as a $2200/2000\\text{ V}$ step-down autotransformer. Find its new kVA rating.",
+          "solution": "$K = V_L/V_H = 2000/2200 = 10/11$. $\\text{kVA}_{\\text{auto}} = \\frac{\\text{kVA}_{2\\text{w}}}{1 - K} = \\frac{20}{1 - 10/11} = 20 \\times 11 = 220\\text{ kVA}$ (of which $200\\text{ kVA}$ is conducted and $20\\text{ kVA}$ transformed!).",
+          "answer": "$220\\text{ kVA}$"
+        }
+      ],
+      "examPoints": [
+        "Open-Delta capacity $= 57.7\\%$ ($1/\\sqrt{3}$) of closed $\\Delta$-$\\Delta$ capacity.",
+        "Scott connection teaser transformer has **$\\frac{\\sqrt{3}}{2} = 0.866$** turns of the main transformer.",
+        "Main advantage of autotransformer over two-winding transformer: **Higher efficiency and higher kVA** (2026 Q199!)."
+      ],
+      "commonMistakes": [
+        "Thinking removing 1 of 3 transformers in $\\Delta$-$\\Delta$ leaves $66.7\\%$ capacity (correct is **$57.7\\%$** because line current = phase current in V-V!)."
+      ],
+      "quickRevisionNotes": "Open-Delta $= 57.7\\%$. Scott: 3$\\phi\\to 2\\phi$, teaser $0.866N$. Auto: $\\text{kVA}_{\\text{auto}} = \\frac{\\text{kVA}_{2w}}{1-K}$, Cu saved $= K = V_L/V_H$.",
+      "formulas": [
+        {
+          "title": "Autotransformer kVA & Power Split",
+          "formulaLatex": "\\text{kVA}_{\\text{auto}} = \\frac{\\text{kVA}_{2\\text{-wdg}}}{1 - K}, \\qquad P_{\\text{ind}} = (1 - K)P, \\qquad P_{\\text{cond}} = K P \\;\\left(K = \\frac{V_L}{V_H} < 1\\right)",
+          "symbols": [
+            { "symbol": "K", "meaning": "Low-to-high voltage ratio $V_L/V_H$", "unit": "unitless" }
+          ],
+          "unitsNote": "Never define $K > 1$ in $(1-K)$; always take $K = V_{\\text{low}}/V_{\\text{high}}$.",
+          "shortcutTip": "If $V_{\\text{in}}=200\\text{ V}, V_{\\text{out}}=220\\text{ V}$, $K = 200/220 = 10/11 \\Rightarrow 11\\times$ kVA rating!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "If one transformer of a $300\\text{ kVA}$ balanced $\\Delta$-$\\Delta$ bank is removed for maintenance, the remaining two transformers operating in Open-Delta (V-V) can supply a maximum balanced load of",
+          "optionA": "$200\\text{ kVA}$",
+          "optionB": "$173.2\\text{ kVA}$",
+          "optionC": "$150\\text{ kVA}$",
+          "optionD": "$100\\text{ kVA}$",
+          "correctOption": "B",
+          "explanation": "Open-Delta capacity $= \\frac{1}{\\sqrt{3}} \\times 300 = 0.57735 \\times 300 = 173.2\\text{ kVA}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u5-induction-machines-rmf-equivalent-tests": {
+      "conceptOverview": "A **Three-Phase Induction Motor** operates via electromagnetic induction from a **Rotating Magnetic Field (RMF)** produced by balanced 3-phase stator currents, revolving at synchronous speed $N_s = \\frac{120 f}{P}$. Rotor speed $N_r = N_s(1 - s)$ always lags $N_s$ ($0 < s < 1$ in motoring).",
+      "fundamentalsToAe": "1. **RMF & Slip:** $N_s = \\frac{120f}{P}$; Slip $s = \\frac{N_s - N_r}{N_s}$; Rotor frequency $f_r = s f$. Relative speed between rotor RMF and stator RMF is **zero**!\n2. **Power Flow & Torque:** Air-gap power $P_g : P_{cu,r} : P_m = 1 : s : (1 - s)$, so rotor copper loss $= s P_g$ and gross mechanical power $P_m = (1 - s) P_g$.\n   - Electromagnetic torque: $T = \\frac{P_g}{\\omega_s} = \\frac{3}{\\omega_s}\\frac{V_{th}^2 (R_2'/s)}{(R_{th} + R_2'/s)^2 + (X_{th} + X_2')^2}$.\n3. **Torque-Speed Characteristics:**\n   - **At low slip ($s$ small):** $T \\propto s$ (linear region).\n   - **Maximum Torque ($T_{\\max}$):** Occurs at $s_m = \\frac{R_2'}{\\sqrt{R_{th}^2 + (X_{th}+X_2')^2}} \\approx \\frac{R_2'}{X_{eq}}$. **$T_{\\max} \\propto \\frac{V^2}{2 X_{eq}}$ is INDEPENDENT of rotor resistance $R_2$!** (Adding $R_2$ only increases $s_m$ to boost starting torque!).\n   - **Voltage Sensitivity:** $T \\propto V^2$ (so $10\\%$ drop in $V$ lowers $T_{\\max}$ by $\\approx 19\\%\\text{--}20\\%$, 2024 Q149!).\n4. **Tests & Equivalent Circuit:**\n   - **No-Load Test:** Rated $V, f$ $\\rightarrow$ rotational (friction+windage) + core losses + magnetizing branch ($R_c, X_m$).\n   - **Blocked-Rotor Test:** Rotor locked ($s=1$), low voltage at reduced frequency $\\rightarrow$ full-load Cu losses + $R_{eq}, X_{eq}$.",
+      "tamilExplanation": "**மூன்று-கட்ட Induction Motor:** Stator உருவாக்கும் சுழலும் காந்தப்புலம் (RMF) $N_s = \\frac{120f}{P}$ வேகத்தில் சுழலும். Slip $s = \\frac{N_s - N_r}{N_s}$; Rotor அதிர்வெண் $f_r = s f$. **திறன் விகிதம்:** $P_g : P_{cu,r} : P_m = 1 : s : (1-s)$. **உச்ச திருப்புவிசை ($T_{\\max}$)** Rotor மின்தடை $R_2$-ஐச் சார்ந்தது **அல்ல**; ஆனால் $V^2$-க்கு நேர்விகிதத்தில் இருக்கும்.",
+      "workingPrinciples": "In the per-phase equivalent circuit, mechanical shaft load is represented by the fictitious variable resistance $R_L' = R_2'\\frac{1-s}{s}$.",
+      "applications": "Workhorse of industry (>80% of industrial drives): pumps, fans, compressors, conveyors, and EV traction.",
+      "diagrams": [
+        {
+          "title": "Induction Motor Power Flow & Torque-Slip Curve",
+          "blocks": [
+            { "label": "Stator Input Pin", "detail": "− Stator Cu & Core Loss" },
+            { "label": "Air-Gap Power Pg", "detail": "Ratio = 1 (Torque = Pg / ωs)" },
+            { "label": "Rotor Cu Loss", "detail": "s × Pg" },
+            { "label": "Mech Power Pm", "detail": "(1 − s) × Pg" }
+          ],
+          "caption": "Rotor Cu loss = s × Pg; Tmax is independent of R₂ while sm = R₂'/Xeq."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Squirrel-Cage vs Slip-Ring (Wound Rotor) Induction Motor",
+          "headers": ["Feature", "Squirrel-Cage IM", "Slip-Ring IM"],
+          "rows": [
+            ["Rotor Construction", "Shorted Al/Cu bars + end rings (skewed)", "3-phase insulated winding + 3 slip rings"],
+            ["External Resistance", "Cannot add external $R$", "External $R$ added for high $T_{\\text{start}}$ & speed control"],
+            ["Maintenance & Cost", "Rugged, brushless, cheap", "Higher cost, brush maintenance"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A $4$-pole, $50\\text{ Hz}$ induction motor runs at $1440\\text{ rpm}$. Find slip, rotor frequency, and rotor copper loss if air-gap power is $20\\text{ kW}$.",
+          "solution": "$N_s = 120(50)/4 = 1500\\text{ rpm}$. $s = \\frac{1500 - 1440}{1500} = 0.04$ ($4\\%$). Rotor frequency $f_r = s f = 0.04 \\times 50 = 2\\text{ Hz}$. $P_{cu,r} = s P_g = 0.04 \\times 20\\text{ kW} = 800\\text{ W}$.",
+          "answer": "$s = 4\\%$, $f_r = 2\\text{ Hz}$, $P_{cu,r} = 800\\text{ W}$"
+        }
+      ],
+      "examPoints": [
+        "Relative speed between stator RMF and rotor RMF is always **ZERO** (both rotate at $N_s$ in space!).",
+        "Condition for $T_{\\text{start}} = T_{\\max}$: $R_2' = X_{eq}$ ($s_m = 1$).",
+        "Skewing rotor slots eliminates **magnetic locking (cogging)** and reduces slot harmonics & noise.",
+        "**Crawling** occurs around $N_s/7$ due to **7th space harmonic**; **Cogging** occurs when stator and rotor slot numbers are equal or integral multiples."
+      ],
+      "commonMistakes": [
+        "Saying rotor RMF rotates at $N_r$ relative to stator (relative to rotor it runs at $s N_s$, so relative to stator it runs at $N_r + s N_s = N_s$!).",
+        "Thinking $T_{\\max}$ increases when rotor resistance $R_2$ increases ($T_{\\max}$ stays constant; only $s_m$ increases!)."
+      ],
+      "quickRevisionNotes": "$N_s = 120f/P$, $f_r = sf$, $P_{cu,r} = s P_g$, $T_{\\max} \\propto V^2/(2X_{eq})$ independent of $R_2$. Crawling = 7th harmonic ($N_s/7$).",
+      "formulas": [
+        {
+          "title": "Induction Motor Slip, Power Split & Max Torque",
+          "formulaLatex": "P_g : P_{cu,r} : P_m = 1 : s : (1 - s), \\qquad T_{\\max} \\approx \\frac{3 V_{ph}^2}{2\\omega_s X_{eq}}, \\qquad s_m \\approx \\frac{R_2'}{X_{eq}}",
+          "symbols": [
+            { "symbol": "s", "meaning": "Per-unit slip $(N_s-N_r)/N_s$", "unit": "unitless" },
+            { "symbol": "\\omega_s", "meaning": "Synchronous angular speed $2\\pi N_s/60$", "unit": "rad/s" }
+          ],
+          "unitsNote": "Ratio $T_{\\text{start}}/T_{\\max} = \\frac{2 s_m}{1 + s_m^2}$ (neglecting $R_1$).",
+          "shortcutTip": "If $T_1$ is torque at slip $s_1$ in linear region, doubling $R_2$ doubles slip for same torque ($s/R_2 = \\text{const}$).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "The air-gap power of a 3-phase induction motor is $40\\text{ kW}$ at a slip of $5\\%$. The rotor copper loss and gross mechanical power developed are respectively",
+          "optionA": "$2\\text{ kW}$ and $38\\text{ kW}$",
+          "optionB": "$4\\text{ kW}$ and $36\\text{ kW}$",
+          "optionC": "$2\\text{ kW}$ and $40\\text{ kW}$",
+          "optionD": "$38\\text{ kW}$ and $2\\text{ kW}$",
+          "correctOption": "A",
+          "explanation": "$P_{cu,r} = s P_g = 0.05 \\times 40 = 2\\text{ kW}$; $P_m = (1 - s) P_g = 0.95 \\times 40 = 38\\text{ kW}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u5-induction-machines-starting-speed-braking": {
+      "conceptOverview": "Because an induction motor draws $5\\text{--}7\\times$ full-load current at standstill ($s=1$), **reduced-voltage starters** are required for large motors. Speed is controlled via stator frequency ($V/f$), pole changing, stator voltage, or rotor slip-power recovery, and braking uses **plugging, DC dynamic, or regenerative** modes.",
+      "fundamentalsToAe": "1. **Starting Methods (Relation: $T_{\\text{st}} / T_{FL} = (I_{\\text{st}} / I_{FL})^2 \\cdot s_{FL}$):**\n   - **DOL Starter:** Small motors ($< 5\\text{ HP}$); full line voltage.\n   - **Stator Resistor/Reactor Starter:** Reduces voltage by $x$ $\\Rightarrow I_{\\text{line}} = x I_{sc}$, $T_{\\text{st}} = x^2 T_{\\text{st,DOL}}$.\n   - **Autotransformer Starter (tap $x < 1$):** Reduces **line** current by **$x^2$** and starting torque by **$x^2$** (best torque per line amp!).\n   - **Star-Delta Starter ($x = 1/\\sqrt{3}$):** Reduces **line** current to **$1/3$** and starting torque to **$1/3$** of DOL!\n   - **Rotor Resistance Starter:** Only for slip-ring motors; raises $T_{\\text{st}}$ while **lowering** $I_{\\text{st}}$!\n2. **Speed Control:**\n   - **Stator Voltage Control ($V$ varied, $f$ fixed):** $T \\propto V^2$, poor efficiency at high slip (fans/pumps).\n   - **Constant $V/f$ Control:** Keeps air-gap flux $\\Phi \\propto V/f$ constant $\\Rightarrow$ **constant $T_{\\max}$** below base speed; above base speed $V$ is capped at rated (**field weakening**).\n   - **Pole Changing:** $N_s = 120f/P$ (discrete steps, squirrel-cage).\n   - **Slip Power Recovery (Slip-ring):** **Kramer drive** (sub-synchronous, constant power/torque) and **Scherbius drive** (sub- & super-synchronous!).\n3. **Braking:** **Regenerative** ($N_r > N_s$, $s < 0$, acts as induction generator feeding grid); **Plugging** (swap any 2 stator phase leads $\\Rightarrow 1 < s < 2$); **DC Dynamic Braking** (disconnect AC, feed DC to stator windings).",
+      "tamilExplanation": "**Star-Delta Starter:** தொடக்க மின்னோட்டம் மற்றும் தொடக்கத் திருப்புவிசை இரண்டும் DOL-இல் **$1/3$ மடங்காகக்** குறையும். **Autotransformer Starter (tap $x$):** $I_{\\text{line}}$ மற்றும் $T_{\\text{st}}$ இரண்டும் $x^2$ மடங்காகும். **V/f கட்டுப்பாட்டில்** காந்தப் பாயம் $\\Phi$ மாறிலியாக இருக்கும். **Regenerative Braking** $N_r > N_s$ ($s < 0$) நிலையில் நடக்கும்.",
+      "workingPrinciples": "During plugging of an induction motor, swapping two stator leads reverses RMF direction, making slip $s' = 2 - s \\approx 2$; rotor frequency doubles to $\\approx 2f$!",
+      "applications": "Star-Delta industrial pump starters, VFD $V/f$ HVAC & conveyor drives, and wind-turbine super-synchronous slip recovery (DFIG / Scherbius).",
+      "diagrams": [
+        {
+          "title": "Reduced-Voltage Starter Comparison",
+          "blocks": [
+            { "label": "DOL", "detail": "Ist = Isc | Tst = Tdol" },
+            { "label": "Stator R/X (x)", "detail": "Iline = x Isc | Tst = x² Tdol" },
+            { "label": "Autotransformer (x)", "detail": "Iline = x² Isc | Tst = x² Tdol" },
+            { "label": "Star-Delta", "detail": "Iline = (1/3) Isc | Tst = (1/3) Tdol" }
+          ],
+          "caption": "Autotransformer and Star-Delta give 3× more torque per line ampere than a stator resistor!"
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Induction Motor Starters Summary",
+          "headers": ["Starter Type", "Line Starting Current", "Starting Torque", "Torque/Line-Amp Advantage"],
+          "rows": [
+            ["DOL", "$I_{sc}$", "$T_{\\text{DOL}}$", "Baseline"],
+            ["Stator Resistor ($x$)", "$x I_{sc}$", "$x^2 T_{\\text{DOL}}$", "Poor (wastes $I^2R$)"],
+            ["Autotransformer ($x$)", "$x^2 I_{sc}$", "$x^2 T_{\\text{DOL}}$", "Best ($I_{\\text{line}}$ scaled by $x^2$)"],
+            ["Star-Delta", "$\\frac{1}{3} I_{sc}$", "$\\frac{1}{3} T_{\\text{DOL}}$", "Equivalent to $x = 1/\\sqrt{3}$ autotransformer"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A 3-phase IM has full-load slip $4\\%$ and DOL starting current $5\\,I_{FL}$. Find starting torque ratio $T_{\\text{st}}/T_{FL}$ with a Star-Delta starter.",
+          "solution": "For DOL: $\\frac{T_{\\text{st,DOL}}}{T_{FL}} = \\left(\\frac{I_{sc}}{I_{FL}}\\right)^2 s_{FL} = 5^2 \\times 0.04 = 1.0$. With Star-Delta starter, $T_{\\text{st},Y} = \\frac{1}{3} T_{\\text{st,DOL}} = 0.333\\,T_{FL}$.",
+          "answer": "$0.333\\,T_{FL}$"
+        }
+      ],
+      "examPoints": [
+        "Notice the classic TNPSC formula: $\\frac{T_{\\text{st}}}{T_{FL}} = \\left(\\frac{I_{\\text{st,motor}}}{I_{FL}}\\right)^2 s_{FL}$.",
+        "Star-Delta starter reduces starting current AND torque to **$1/3$** of DOL (must bring out **6 stator terminals**!).",
+        "In **DC dynamic braking**, stator AC is disconnected and DC is injected into 2 stator leads (no reversing risk, zero torque at standstill)."
+      ],
+      "commonMistakes": [
+        "Saying Star-Delta reduces starting current by $1/\\sqrt{3}$ instead of **$1/3$** (phase current drops by $1/\\sqrt{3}$, AND line current drops by another $1/\\sqrt{3}$ since $I_{L,Y} = I_{ph,Y}$ vs $I_{L,\\Delta} = \\sqrt{3} I_{ph,\\Delta}$!)."
+      ],
+      "quickRevisionNotes": "Star-Delta: $I_{\\text{st}}$ and $T_{\\text{st}} \\to 1/3$. Autotransformer: $x^2 I_{sc}, x^2 T_{\\text{DOL}}$. $T_{\\text{st}}/T_{FL} = (I_{\\text{st}}/I_{FL})^2 s_{FL}$. Plugging: swap 2 leads.",
+      "formulas": [
+        {
+          "title": "Induction Motor Starting Torque vs Full-Load Torque",
+          "formulaLatex": "\\frac{T_{\\text{st,DOL}}}{T_{FL}} = \\left(\\frac{I_{sc}}{I_{FL}}\\right)^2 s_{FL}, \\qquad T_{\\text{st},Y} = \\frac{1}{3} T_{\\text{st,DOL}}, \\qquad I_{\\text{line},Y} = \\frac{1}{3} I_{sc}",
+          "symbols": [
+            { "symbol": "I_{sc}", "meaning": "Blocked-rotor current at rated voltage", "unit": "A" },
+            { "symbol": "s_{FL}", "meaning": "Full-load slip", "unit": "p.u." }
+          ],
+          "unitsNote": "For autotransformer tap $x$, replace $1/3$ with $x^2$.",
+          "shortcutTip": "Autotransformer tap $x = 1/\\sqrt{3} \\approx 57.7\\%$ performs identically to Star-Delta!",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "A 3-phase squirrel-cage induction motor has a DOL starting line current of $60\\text{ A}$ and starting torque of $90\\text{ N}\\cdot\\text{m}$. If started using a Star-Delta starter, the line current and starting torque will be",
+          "optionA": "$20\\text{ A}$ and $30\\text{ N}\\cdot\\text{m}$",
+          "optionB": "$34.6\\text{ A}$ and $30\\text{ N}\\cdot\\text{m}$",
+          "optionC": "$20\\text{ A}$ and $52\\text{ N}\\cdot\\text{m}$",
+          "optionD": "$30\\text{ A}$ and $45\\text{ N}\\cdot\\text{m}$",
+          "correctOption": "A",
+          "explanation": "Both line current and starting torque reduce to $1/3$ of DOL values: $I_Y = 60/3 = 20\\text{ A}$, $T_Y = 90/3 = 30\\text{ N}\\cdot\\text{m}$.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u5-single-phase-and-special-induction-motors": {
+      "conceptOverview": "A single-phase AC winding produces only a pulsating magnetic field, which by **Double Revolving Field Theory** decomposes into two equal counter-rotating fields—giving **zero net starting torque**. Auxiliary phase-splitting or special stator geometries provide self-starting, alongside special machines: **Linear Induction (LIM)**, **Hysteresis**, and **Reluctance Motors**.",
+      "fundamentalsToAe": "1. **Double Revolving Field Theory:** Pulsating field $B_m\\cos\\omega t$ splits into forward ($B_m/2$, slip $s$) and backward ($B_m/2$, slip $2-s$) fields. At $s=1$, $T_f = T_b \\Rightarrow T_{\\text{net}} = 0$ (needs auxiliary winding!).\n2. **Single-Phase IM Types (Increasing Starting Torque):**\n   - **Shaded-Pole Motor:** Lowest torque & efficiency ($5\\text{--}35\\%$); copper shading band shifts flux from unshaded to shaded pole; **cannot reverse direction** easily.\n   - **Split-Phase (Resistance-Start):** High-$R$, low-$L$ aux winding disconnected at $75\\%$ speed by centrifugal switch.\n   - **Capacitor-Start IM:** High starting torque (electrolytic cap + switch).\n   - **Permanent Split Capacitor (PSC):** No centrifugal switch; quiet, high PF, fans/blowers.\n   - **Capacitor-Start Capacitor-Run (2-value):** Best starting + running performance.\n3. **Linear Induction Motor (LIM):** Cut-open flat primary produces linear traveling flux at synchronous velocity $v_s = 2 \\tau_p f$ [m/s]; suffers from **end effect**; used in maglev/sliding doors.\n4. **Hysteresis Motor:** Smooth, unslotted **high-retentivity hard steel rotor** (chrome/cobalt steel, 2024 Q147!); **extremely quiet** (no slots/teeth!), self-starting, pulls smoothly into exact **synchronous speed** ($N_s = 120f/P$, used in clocks/audio).\n5. **Reluctance Motor:** Salient-pole rotor without DC excitation ($X_d > X_q$); starts as IM via squirrel-cage bars and locks at **synchronous speed** via reluctance torque $T \\propto \\sin 2\\delta$.",
+      "tamilExplanation": "**ஒற்றை-கட்ட Induction Motor:** சுழலும் காந்தப்புலம் இல்லாததால் சுயமாகத் தொடங்காது; எனவே **Capacitor** அல்லது Auxiliary winding மூலம் Phase split செய்யப்படும். **Hysteresis Motor:** பள்ளங்கள் இல்லாத கடின எஃகு (High-retentivity hard steel) ரோட்டார் கொண்டது; மிக அமைதியாகச் சுழலும் Synchronous motor. **Linear Induction Motor (LIM):** நேர்கோட்டு வேகம் $v_s = 2 \\tau_p f$.",
+      "workingPrinciples": "In single-phase motors, the centrifugal switch opens at $\\approx 75\\%$ of synchronous speed to disconnect the short-time-rated starting capacitor/auxiliary winding.",
+      "applications": "Ceiling fans (PSC), compressors/refrigerators (Capacitor-start/run), hair dryers (Shaded-pole/Universal), clocks & turntables (Hysteresis), and maglev/conveyors (LIM).",
+      "diagrams": [
+        {
+          "title": "Special Motors Comparison Overview",
+          "blocks": [
+            { "label": "1φ IM (Aux + Cap)", "detail": "Splits phase ~90° for starting torque" },
+            { "label": "Linear IM (LIM)", "detail": "Linear speed vs = 2 τp f (m/s)" },
+            { "label": "Hysteresis Motor", "detail": "Smooth hard-steel rotor → silent sync" },
+            { "label": "Reluctance Motor", "detail": "Salient rotor, no DC field, sync speed" }
+          ],
+          "caption": "Both Hysteresis and Reluctance motors run at exact synchronous speed without DC excitation."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Single-Phase & Special Motors Comparison",
+          "headers": ["Motor Type", "Speed", "Starting Torque", "Key Design Feature"],
+          "rows": [
+            ["Shaded-Pole", "Sub-synchronous", "Very low", "Copper shading ring; cheapest, fixed direction"],
+            ["Capacitor-Start IM", "Sub-synchronous", "Very high ($300\\%\\text{--}400\\%$)", "Centrifugal switch opens at $75\\% N_s$"],
+            ["Hysteresis Motor", "**Exact Synchronous**", "Constant from $s=1$ to $0$", "Unslotted hard steel rotor; noise-free"],
+            ["Reluctance Motor", "**Exact Synchronous**", "Induction cage start", "Salient rotor; reluctance torque $\\propto \\sin 2\\delta$"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A 3-phase Linear Induction Motor has pole pitch $\\tau_p = 0.1\\text{ m}$ and operates at $50\\text{ Hz}$ with $10\\%$ slip. Find linear speed.",
+          "solution": "Synchronous linear velocity $v_s = 2 \\tau_p f = 2 \\times 0.1 \\times 50 = 10\\text{ m/s}$. Actual velocity $v = v_s(1 - s) = 10(1 - 0.1) = 9\\text{ m/s}$.",
+          "answer": "$9\\text{ m/s}$"
+        }
+      ],
+      "examPoints": [
+        "Rotor of a **hysteresis motor** is made of **high-retentivity hard steel** (no teeth, no windings, silent operation — 2024 Q147!).",
+        "In a shaded-pole motor, rotor moves from the **unshaded** part toward the **shaded** part.",
+        "**Universal motor** (AC series) runs on **both AC and DC** (vacuum cleaners, mixers)."
+      ],
+      "commonMistakes": [
+        "Confusing Hysteresis motor (runs at **synchronous** speed) with Induction motor (runs below synchronous speed)."
+      ],
+      "quickRevisionNotes": "1φ IM: Double revolving field $\\to 0$ starting torque without aux winding. Shaded pole: unshaded $\\to$ shaded. LIM: $v_s = 2\\tau_p f$. Hysteresis: hard steel, silent sync.",
+      "formulas": [
+        {
+          "title": "LIM Velocity & Reluctance Torque",
+          "formulaLatex": "v_s = 2\\tau_p f \\;(\\text{m/s}), \\qquad T_{\\text{rel}} \\propto \\left(\\frac{1}{X_q} - \\frac{1}{X_d}\\right)\\sin 2\\delta",
+          "symbols": [
+            { "symbol": "\\tau_p", "meaning": "Pole pitch", "unit": "m" },
+            { "symbol": "\\delta", "meaning": "Torque/load angle", "unit": "rad" }
+          ],
+          "unitsNote": "Note LIM $v_s$ is independent of number of poles!",
+          "shortcutTip": "Reluctance torque peaks at $\\delta = 45^\\circ$ (since $\\sin 2\\delta = \\sin 90^\\circ = 1$).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "In a single-phase shaded-pole induction motor, the direction of rotation of the rotor is always",
+          "optionA": "From the shaded portion to the unshaded portion of the pole",
+          "optionB": "From the unshaded portion to the shaded portion of the pole",
+          "optionC": "Reversible simply by reversing supply polarity",
+          "optionD": "Zero without a centrifugal switch",
+          "correctOption": "B",
+          "explanation": "Induced current in the shading coil delays the flux in the shaded part, creating a sweep of flux from the unshaded pole face toward the shaded pole face.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u5-synchronous-machines-regulation-parallel": {
+      "conceptOverview": "**Synchronous Machines** operate strictly at synchronous speed $N_s = 120f/P$. Alternator voltage regulation depends on armature reaction, winding factors ($K_p, K_d$), and synchronous reactance ($X_s$); **parallel operation** requires synchronization and governs active/reactive power sharing.",
+      "fundamentalsToAe": "1. **Construction:** **Cylindrical (Non-salient)** rotor (2–4 poles, high speed $1500/3000\\text{ rpm}$, thermal/turbo-alternators); **Salient-pole** rotor (many poles, low speed, hydro-alternators, $X_d > X_q$).\n2. **Winding Factors:** $E = 4.44 f N_{ph} \\Phi K_p K_d$, where **Pitch Factor** $K_p = \\cos(\\alpha/2)$ (eliminates $n$-th harmonic if chording $\\alpha = 180^\\circ/n$) and **Distribution Factor** $K_d = \\frac{\\sin(m\\beta/2)}{m\\sin(\\beta/2)}$.\n3. **Armature Reaction in Alternator (Generator!):**\n   - **UPF:** Cross-magnetizing.\n   - **Zero PF Lagging:** Purely **Demagnetizing** (drops terminal voltage!).\n   - **Zero PF Leading:** Purely **Magnetizing** (raises terminal voltage $\\Rightarrow$ negative VR!).\n4. **Voltage Regulation Methods:** **EMF (Synchronous Impedance)** method (pessimistic — gives higher VR than actual); **MMF (Ampere-Turn)** method (optimistic — gives lower VR); **ZPF / Potier Triangle** method (most accurate!).\n5. **Power-Angle & Parallel Operation:** $P = \\frac{E_f V_t}{X_s}\\sin\\delta$ (cylindrical); **Two-Reaction Theory** (salient): $P = \\frac{E_f V_t}{X_d}\\sin\\delta + \\frac{V_t^2}{2}\\left(\\frac{1}{X_q} - \\frac{1}{X_d}\\right)\\sin 2\\delta$. **Infinite bus:** Changing **steam/governor input** alters **$P$** (and $\\delta$); changing **field excitation $I_f$** alters **$Q$ and PF**!",
+      "tamilExplanation": "**Synchronous Generator (Alternator):** $E = 4.44 f N \\Phi K_p K_d$. இதில் **EMF முறை** அதிக Regulation மதிப்பையும் (Pessimistic), **MMF முறை** குறைந்த மதிப்பையும் (Optimistic) தரும்; **ZPF (Potier)** மிகத் துல்லியமானது. Infinite bus-உடன் இணைக்கப்பட்ட மின்னாக்கியில் **Excitation ($I_f$)-ஐ மாற்றினால் Reactive Power ($Q$) & Power Factor மாறும்**; **Governor (Steam input)-ஐ மாற்றினால் Real Power ($P$) மாறும்**.",
+      "workingPrinciples": "Synchronization conditions before closing breaker: equal voltage magnitude, equal frequency, same phase sequence, and zero phase difference (checked via synchroscope or dark/bright lamp method).",
+      "applications": "Grid-connected hydro/thermal/nuclear turbo-alternators, reactive power control, and isolated diesel gensets.",
+      "diagrams": [
+        {
+          "title": "Alternator Parallel Operation Controls (Infinite Bus)",
+          "blocks": [
+            { "label": "Governor / Prime Mover", "detail": "Controls Active Power P & δ" },
+            { "label": "Field Excitation If", "detail": "Controls Reactive Power Q & PF" },
+            { "label": "Damper Winding", "detail": "Suppresses Hunting & Starts Sync Motor" }
+          ],
+          "caption": "P depends mainly on torque angle δ; Q depends mainly on excitation magnitude |Ef|."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "Voltage Regulation Methods of Alternators",
+          "headers": ["Method", "Tests Required", "Accuracy Bias"],
+          "rows": [
+            ["EMF (Synchronous Impedance)", "OCC + SCC", "**Pessimistic** (higher VR than actual)"],
+            ["MMF (Ampere-Turn)", "OCC + SCC", "**Optimistic** (lower VR than actual)"],
+            ["ZPF (Potier Triangle)", "OCC + ZPF Curve", "**Most accurate** (separates $X_l$ and $F_a$)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "To eliminate the 5th harmonic completely from an alternator's EMF, what short-pitch chording angle $\\alpha$ is required?",
+          "solution": "$K_{p5} = \\cos\\left(\\frac{5\\alpha}{2}\\right) = 0 \\implies \\frac{5\\alpha}{2} = 90^\\circ \\implies \\alpha = \\frac{180^\\circ}{5} = 36^\\circ$ (electrical).",
+          "answer": "$\\alpha = 36^\\circ$ electrical (coil span $= 144^\\circ$)"
+        }
+      ],
+      "examPoints": [
+        "Short-circuit ratio $\\text{SCR} = \\frac{1}{X_{s,\\text{pu}}}$. Higher SCR means lower $X_s$, higher steady-state stability, better VR, and larger/heavier machine.",
+        "Synchronous reactance $X_s = X_a + X_l$ (2024 Q143!).",
+        "In a **synchronous generator**, lagging PF load causes **demagnetizing** armature reaction; in a **synchronous motor**, lagging PF causes **magnetizing** armature reaction!"
+      ],
+      "commonMistakes": [
+        "Thinking changing excitation on an infinite-bus alternator changes MW output significantly (it changes **MVAR / PF**; governor changes MW!)."
+      ],
+      "quickRevisionNotes": "$K_p=\\cos(\\alpha/2)$, $K_d=\\frac{\\sin(m\\beta/2)}{m\\sin(\\beta/2)}$, $P=\\frac{EV}{X_s}\\sin\\delta$, $\\text{SCR}=1/X_{s,\\text{pu}}$. EMF=pessimistic, MMF=optimistic, ZPF=accurate.",
+      "formulas": [
+        {
+          "title": "Alternator EMF, Winding Factors & Power Angle",
+          "formulaLatex": "E_{ph} = 4.44 f N_{ph} \\Phi K_p K_d, \\qquad P = \\frac{E_f V_t}{X_s}\\sin\\delta, \\qquad \\text{SCR} = \\frac{1}{X_{s,\\text{pu}}}",
+          "symbols": [
+            { "symbol": "K_p", "meaning": "Pitch factor $\\cos(\\alpha/2)$", "unit": "≤ 1" },
+            { "symbol": "K_d", "meaning": "Distribution factor $\\frac{\\sin(m\\beta/2)}{m\\sin(\\beta/2)}$", "unit": "≤ 1" }
+          ],
+          "unitsNote": "$P_{\\max} = \\frac{E_f V_t}{X_s}$ occurs at $\\delta = 90^\\circ$ (cylindrical rotor).",
+          "shortcutTip": "To boost $P_{\\max}$: increase excitation $E_f$ OR decrease reactance $X_s$ (parallel lines / series cap).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "Which method of determining voltage regulation of an alternator is known as the 'pessimistic method' because it predicts a higher regulation than actual?",
+          "optionA": "MMF (Ampere-turn) method",
+          "optionB": "EMF (Synchronous impedance) method",
+          "optionC": "Zero Power Factor (Potier) method",
+          "optionD": "Two-reaction method",
+          "correctOption": "B",
+          "explanation": "The EMF method uses unsaturated $X_s$ (higher than saturated value), predicting a larger internal drop and hence a higher (pessimistic) voltage regulation.",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    "u5-synchronous-motor-v-curves-pmsm-bldc-stepper": {
+      "conceptOverview": "A **Synchronous Motor** runs at exact constant synchronous speed and can operate at lagging, unity, or **leading power factor** by varying DC field excitation (**V and Inverted-V Curves**). Modern permanent-magnet and digital drives include **PMSM**, **PMBLDC**, and **Stepper Motors**.",
+      "fundamentalsToAe": "1. **V & Inverted-V Curves (Constant Shaft Load):**\n   - **V-Curve:** Plots **Armature Current $I_a$ (Y-axis) vs Field Current $I_f$ (X-axis)** (2024 Q144!). Minimum $I_a$ occurs at **Unity Power Factor**.\n   - **Inverted-V Curve:** Plots **Power Factor $\\cos\\phi$ vs Field Current $I_f$**.\n   - **Under-excited ($E_b < V$):** Operates at **lagging PF**.\n   - **Over-excited ($E_b > V$):** Operates at **leading PF**! Running an unloaded over-excited synchronous motor acts as a **Synchronous Condenser** for grid PF correction.\n2. **Starting & Hunting:** Not self-starting; uses **damper windings** in pole faces (starts as squirrel-cage IM, also damps out rotor oscillations / **hunting**, 2024 Q145!).\n3. **PMSM vs BLDC:**\n   - **PMSM:** Sinusoidal back-EMF, excited by 3-phase **sinusoidal AC** (FOC/vector control), smooth low-ripple torque.\n   - **PMBLDC:** Trapezoidal back-EMF ($120^\\circ$ flat top), excited by **quasi-square $120^\\circ$ DC** currents switched via **Hall-effect** rotor position sensors (electronic commutation!).\n4. **Stepper Motor:** Incremental open-loop digital actuator (VR, PM, Hybrid). **Step Angle:** $\\theta_s = \\frac{360^\\circ}{N_p \\cdot N_r}$ (or $\\frac{|N_s - N_r|}{N_s N_r} \\times 360^\\circ$ for VR). Speed: $N_{\\text{rpm}} = \\frac{f_{\\text{pulse}} \\times 60}{\\text{steps/rev}}$. **Holding torque** is max static torque when energized; **Detent torque** is residual torque when unenergized (2024 Q141–Q142!).",
+      "tamilExplanation": "**Synchronous Motor V-Curve:** X-அச்சில் Field current ($I_f$) மற்றும் Y-அச்சில் Armature current ($I_a$). **Over-excited** நிலையில் மோட்டார் **Leading Power Factor**-இல் இயங்கும் (Synchronous Condenser). **BLDC மோட்டாரில்** Brush-க்குப் பதிலாக Hall-effect sensor மூலம் Electronic commutation நடைபெறும் (Trapezoidal Back EMF). **Stepper Motor** வேகம் $N = \\frac{\\text{Pulse rate} \\times 60}{360^\\circ / \\text{Step angle}}$.",
+      "workingPrinciples": "Because rotor locks onto the rotating stator field, synchronous motor speed does not drop with load up to pull-out torque ($\\delta = 90^\\circ$).",
+      "applications": "Power factor correction (Synchronous condenser), EV traction & servo drives (PMSM/BLDC), CNC/3D-printers/robotics (Stepper motors).",
+      "diagrams": [
+        {
+          "title": "Synchronous Motor V-Curve & Inverted-V Curve",
+          "svg": "<svg viewBox='0 0 460 150' xmlns='http://www.w3.org/2000/svg'><line x1='40' y1='125' x2='220' y2='125' stroke='#64748b'/><line x1='40' y1='20' x2='40' y2='125' stroke='#64748b'/><path d='M55 35 Q110 105 130 92 Q150 105 205 35' fill='none' stroke='#1d4ed8' stroke-width='2.5'/><line x1='130' y1='25' x2='130' y2='125' stroke='#15803d' stroke-dasharray='4,3'/><text x='130' y='140' text-anchor='middle' font-size='10' fill='#15803d'>Normal If (UPF)</text><text x='75' y='40' font-size='10' fill='#b91c1c'>Lag</text><text x='170' y='40' font-size='10' fill='#1d4ed8'>Lead</text><text x='20' y='30' font-size='11'>Ia</text><line x1='265' y1='125' x2='445' y2='125' stroke='#64748b'/><line x1='265' y1='20' x2='265' y2='125' stroke='#64748b'/><path d='M280 108 Q335 35 355 35 Q375 35 430 108' fill='none' stroke='#b45309' stroke-width='2.5'/><text x='355' y='25' text-anchor='middle' font-size='11' font-weight='bold' fill='#b45309'>cosφ = 1 (Inv-V)</text><text x='355' y='140' text-anchor='middle' font-size='10'>Field Current If</text></svg>",
+          "caption": "Minimum Ia and maximum PF (= 1) occur at normal excitation."
+        }
+      ],
+      "comparisons": [
+        {
+          "title": "PMSM vs PMBLDC Motor",
+          "headers": ["Feature", "PMSM", "PMBLDC"],
+          "rows": [
+            ["Back-EMF Waveform", "**Sinusoidal**", "**Trapezoidal** ($120^\\circ$ flat)"],
+            ["Stator Current Supply", "Continuous 3-phase sinusoidal AC", "Quasi-square $120^\\circ$ switched DC"],
+            ["Position Sensor", "High-res Encoder / Resolver", "3 Hall-effect sensors ($60^\\circ$ steps)"],
+            ["Torque Ripple", "Very low", "Slightly higher (commutation ripple)"]
+          ]
+        }
+      ],
+      "solvedExamples": [
+        {
+          "problem": "A stepper motor has a step angle of $1.8^\\circ$ and receives pulses at $1200\\text{ steps/sec}$. Find its speed in rpm.",
+          "solution": "Steps/rev $= 360 / 1.8 = 200$. Speed $N = \\frac{1200 \\times 60}{200} = 360\\text{ rpm}$.",
+          "answer": "$360\\text{ rpm}$"
+        }
+      ],
+      "examPoints": [
+        "V-curve axes: **Y-axis = Armature current ($I_a$)**, **X-axis = Field current ($I_f$)** (2024 Q144).",
+        "Over-excited synchronous motor draws **leading** current (behaves like a capacitor).",
+        "Holding torque vs Detent torque: Holding torque applies with windings **energized** (2024 Q142); Detent torque applies with windings **unenergized**."
+      ],
+      "commonMistakes": [
+        "Thinking an over-excited synchronous **generator** operates at leading PF (it delivers lagging current; an over-excited synchronous **motor** draws leading current!)."
+      ],
+      "quickRevisionNotes": "V-curve: $I_a$ vs $I_f$ (min at UPF); Over-excited sync motor = leading PF. PMSM = sine EMF; BLDC = trapezoidal EMF + Hall sensors. Stepper $N = \\frac{f\\cdot 60}{360/\\theta_s}$.",
+      "formulas": [
+        {
+          "title": "Stepper Motor Speed & Step Angle",
+          "formulaLatex": "\\text{Steps/rev} = \\frac{360^\\circ}{\\theta_s}, \\qquad N\\text{ (rpm)} = \\frac{f_{\\text{pulse}} \\times 60}{\\text{Steps/rev}} = \\frac{f_{\\text{pulse}} \\cdot \\theta_s}{6}",
+          "symbols": [
+            { "symbol": "\\theta_s", "meaning": "Step angle", "unit": "deg" },
+            { "symbol": "f_{\\text{pulse}}", "meaning": "Stepping pulse frequency", "unit": "steps/s" }
+          ],
+          "unitsNote": "For VR stepper: $\\theta_s = \\frac{|N_s - N_r|}{N_s N_r} \\times 360^\\circ$.",
+          "shortcutTip": "$N = f_{\\text{pulse}} \\cdot \\theta_s / 6$: check $300 \\times 15 / 6 = 750\\text{ rpm}$ (instant answer for 2024 Q141!).",
+          "isHighYield": true
+        }
+      ],
+      "practiceQuestions": [
+        {
+          "questionText": "An over-excited synchronous motor running at no load is used as a synchronous condenser because it draws",
+          "optionA": "Lagging current at low power factor",
+          "optionB": "Leading current at near-zero power factor",
+          "optionC": "Unity power factor current",
+          "optionD": "Zero armature current",
+          "correctOption": "B",
+          "explanation": "An over-excited unloaded synchronous motor draws current leading the supply voltage by nearly $90^\\circ$, supplying reactive VARs just like a shunt capacitor bank.",
+          "difficulty": "easy"
+        }
+      ]
+    }
+  }
+}

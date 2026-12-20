@@ -1,0 +1,908 @@
+[
+  {
+    "unitNumber": 1,
+    "romanNumeral": "I",
+    "title": "Electrical Circuits",
+    "questionWeightage": 25,
+    "officialSyllabusText": "Circuit elements – Kirchoff’s Laws – Mesh and Nodal Analysis – Network Theorems and Applications for DC and AC circuits: Thevenin’s Theorem, Norton’s Theorem, Superposition Theorem, Maximum Power Transfer Theorem – Sinusoidal Steady State Analysis of RL–RC-RLC Circuits - Resonant Circuits –Natural and Forced Response – Transient Response of RL-RC-RLC Circuits – Two – port networks – Three Phase Circuits – Star - delta transformation – real and reactive power – power factor",
+    "topics": [
+      {
+        "slug": "u1-circuit-elements-kirchhoffs-laws",
+        "title": "Circuit Elements and Kirchhoff's Laws",
+        "officialPhrase": "Circuit elements – Kirchoff’s Laws",
+        "subtopics": [
+          { "title": "Active and Passive Circuit Elements (R, L, C, Independent & Dependent Sources)", "officialPhrase": "Circuit elements" },
+          { "title": "Kirchhoff's Current Law (KCL) and Kirchhoff's Voltage Law (KVL)", "officialPhrase": "Kirchoff’s Laws" }
+        ]
+      },
+      {
+        "slug": "u1-mesh-and-nodal-analysis",
+        "title": "Mesh and Nodal Analysis",
+        "officialPhrase": "Mesh and Nodal Analysis",
+        "subtopics": [
+          { "title": "Mesh Analysis & Supermesh", "officialPhrase": "Mesh Analysis" },
+          { "title": "Nodal Analysis & Supernode", "officialPhrase": "Nodal Analysis" }
+        ]
+      },
+      {
+        "slug": "u1-thevenin-norton-theorems",
+        "title": "Thevenin's and Norton's Theorems (DC & AC)",
+        "officialPhrase": "Network Theorems and Applications for DC and AC circuits: Thevenin’s Theorem, Norton’s Theorem",
+        "subtopics": [
+          { "title": "Thevenin's Equivalent Circuit (Independent & Dependent Sources)", "officialPhrase": "Thevenin’s Theorem" },
+          { "title": "Norton's Equivalent Circuit & Source Transformation", "officialPhrase": "Norton’s Theorem" }
+        ]
+      },
+      {
+        "slug": "u1-superposition-max-power-transfer",
+        "title": "Superposition and Maximum Power Transfer Theorems",
+        "officialPhrase": "Superposition Theorem, Maximum Power Transfer Theorem",
+        "subtopics": [
+          { "title": "Superposition Theorem for Linear DC & AC Networks", "officialPhrase": "Superposition Theorem" },
+          { "title": "Maximum Power Transfer Theorem (DC & Complex AC Loads)", "officialPhrase": "Maximum Power Transfer Theorem" }
+        ]
+      },
+      {
+        "slug": "u1-sinusoidal-steady-state-rl-rc-rlc",
+        "title": "Sinusoidal Steady-State Analysis of RL, RC, and RLC Circuits",
+        "officialPhrase": "Sinusoidal Steady State Analysis of RL–RC-RLC Circuits",
+        "subtopics": [
+          { "title": "Phasors, Impedance, Admittance & Phasor Diagrams", "officialPhrase": "Sinusoidal Steady State Analysis" },
+          { "title": "Series and Parallel RL, RC, RLC AC Circuits", "officialPhrase": "RL–RC-RLC Circuits" }
+        ]
+      },
+      {
+        "slug": "u1-resonant-circuits",
+        "title": "Resonant Circuits (Series & Parallel Resonance)",
+        "officialPhrase": "Resonant Circuits",
+        "subtopics": [
+          { "title": "Series Resonance, Quality Factor (Q), Bandwidth & Selectivity", "officialPhrase": "Resonant Circuits" },
+          { "title": "Parallel Resonance & Tank Circuit Analysis", "officialPhrase": "Resonant Circuits" }
+        ]
+      },
+      {
+        "slug": "u1-natural-forced-transient-response",
+        "title": "Natural, Forced, and Transient Response of RL, RC, and RLC Circuits",
+        "officialPhrase": "Natural and Forced Response – Transient Response of RL-RC-RLC Circuits",
+        "subtopics": [
+          { "title": "Natural and Forced Response & Initial/Final Conditions", "officialPhrase": "Natural and Forced Response" },
+          { "title": "First-Order RL and RC Transients & Time Constant", "officialPhrase": "Transient Response of RL-RC-RLC Circuits" },
+          { "title": "Second-Order RLC Transients (Underdamped, Critically Damped, Overdamped)", "officialPhrase": "Transient Response of RL-RC-RLC Circuits" }
+        ]
+      },
+      {
+        "slug": "u1-two-port-networks",
+        "title": "Two-Port Networks",
+        "officialPhrase": "Two – port networks",
+        "subtopics": [
+          { "title": "Z, Y, h, g, and ABCD (Transmission) Parameters", "officialPhrase": "Two – port networks" },
+          { "title": "Symmetry, Reciprocity Conditions & Interconnection of Two-Port Networks", "officialPhrase": "Two – port networks" }
+        ]
+      },
+      {
+        "slug": "u1-three-phase-circuits-star-delta",
+        "title": "Three-Phase Circuits and Star-Delta Transformation",
+        "officialPhrase": "Three Phase Circuits – Star - delta transformation",
+        "subtopics": [
+          { "title": "Balanced & Unbalanced 3-Phase Star and Delta Connections", "officialPhrase": "Three Phase Circuits" },
+          { "title": "Star-Delta and Delta-Star Transformations", "officialPhrase": "Star - delta transformation" }
+        ]
+      },
+      {
+        "slug": "u1-real-reactive-power-power-factor",
+        "title": "Real Power, Reactive Power, and Power Factor",
+        "officialPhrase": "real and reactive power – power factor",
+        "subtopics": [
+          { "title": "Active (Real), Reactive, and Apparent Power & Power Triangle", "officialPhrase": "real and reactive power" },
+          { "title": "Power Factor, Complex Power & Two-Wattmeter Power Measurement", "officialPhrase": "power factor" }
+        ]
+      }
+    ]
+  },
+  {
+    "unitNumber": 2,
+    "romanNumeral": "II",
+    "title": "Electric and Magnetic Fields",
+    "questionWeightage": 20,
+    "officialSyllabusText": "Coulomb's Law – Electric Field Intensity – Electric Flux Density - Gauss's Law – Divergence – Electric Field and Potential due to Point, Line, Plane and Spherical Charge Distributions – Effect of Dielectric Medium – Capacitance of Simple Configurations – Magnetic Circuits – Magneto motive force – Reluctance - Faraday’s laws - Lenz’s law – Biot ‐ Savart’s law - Ampere’s law - Fleming’s Left and Right Hand Rule – Lorentz force – Inductance – Self and Mutual Inductance – Dot Convention – Coupled Circuits",
+    "topics": [
+      {
+        "slug": "u2-coulombs-law-electric-field-flux-density",
+        "title": "Coulomb's Law, Electric Field Intensity, and Electric Flux Density",
+        "officialPhrase": "Coulomb's Law – Electric Field Intensity – Electric Flux Density",
+        "subtopics": [
+          { "title": "Coulomb's Law & Electrostatic Force", "officialPhrase": "Coulomb's Law" },
+          { "title": "Electric Field Intensity (E)", "officialPhrase": "Electric Field Intensity" },
+          { "title": "Electric Flux Density (D) & Constitutive Relation", "officialPhrase": "Electric Flux Density" }
+        ]
+      },
+      {
+        "slug": "u2-gauss-law-and-divergence",
+        "title": "Gauss's Law and Divergence",
+        "officialPhrase": "Gauss's Law – Divergence",
+        "subtopics": [
+          { "title": "Gauss's Law in Integral & Point Form", "officialPhrase": "Gauss's Law" },
+          { "title": "Divergence & Divergence Theorem (Maxwell's First Equation)", "officialPhrase": "Divergence" }
+        ]
+      },
+      {
+        "slug": "u2-charge-distributions-field-potential",
+        "title": "Electric Field and Potential due to Charge Distributions",
+        "officialPhrase": "Electric Field and Potential due to Point, Line, Plane and Spherical Charge Distributions",
+        "subtopics": [
+          { "title": "Point and Line Charge Distributions", "officialPhrase": "Point, Line" },
+          { "title": "Surface/Plane and Spherical Charge Distributions", "officialPhrase": "Plane and Spherical Charge Distributions" },
+          { "title": "Electric Potential, Potential Gradient & Work Done", "officialPhrase": "Electric Field and Potential" }
+        ]
+      },
+      {
+        "slug": "u2-dielectric-medium-capacitance",
+        "title": "Effect of Dielectric Medium and Capacitance of Simple Configurations",
+        "officialPhrase": "Effect of Dielectric Medium – Capacitance of Simple Configurations",
+        "subtopics": [
+          { "title": "Polarization, Permittivity & Dielectric Boundary Conditions", "officialPhrase": "Effect of Dielectric Medium" },
+          { "title": "Capacitance of Parallel-Plate, Coaxial, Spherical & Two-Wire Configurations", "officialPhrase": "Capacitance of Simple Configurations" }
+        ]
+      },
+      {
+        "slug": "u2-magnetic-circuits-mmf-reluctance",
+        "title": "Magnetic Circuits, Magnetomotive Force, and Reluctance",
+        "officialPhrase": "Magnetic Circuits – Magneto motive force – Reluctance",
+        "subtopics": [
+          { "title": "Magnetic Circuits & Analogy with Electric Circuits", "officialPhrase": "Magnetic Circuits" },
+          { "title": "Magnetomotive Force (MMF), Reluctance, Permeance & B-H Curve", "officialPhrase": "Magneto motive force – Reluctance" }
+        ]
+      },
+      {
+        "slug": "u2-faradays-lenz-laws",
+        "title": "Faraday's Laws and Lenz's Law",
+        "officialPhrase": "Faraday’s laws - Lenz’s law",
+        "subtopics": [
+          { "title": "Faraday's Laws of Electromagnetic Induction (Static & Dynamic EMF)", "officialPhrase": "Faraday’s laws" },
+          { "title": "Lenz's Law & Energy Conservation in Induced EMF", "officialPhrase": "Lenz’s law" }
+        ]
+      },
+      {
+        "slug": "u2-biot-savart-amperes-law",
+        "title": "Biot-Savart's Law and Ampere's Circuital Law",
+        "officialPhrase": "Biot ‐ Savart’s law - Ampere’s law",
+        "subtopics": [
+          { "title": "Biot-Savart's Law & Magnetic Field of Straight/Circular Conductors", "officialPhrase": "Biot ‐ Savart’s law" },
+          { "title": "Ampere's Circuital Law (Integral & Point Form / Curl)", "officialPhrase": "Ampere’s law" }
+        ]
+      },
+      {
+        "slug": "u2-flemings-rules-lorentz-force",
+        "title": "Fleming's Rules and Lorentz Force",
+        "officialPhrase": "Fleming’s Left and Right Hand Rule – Lorentz force",
+        "subtopics": [
+          { "title": "Fleming's Left-Hand Rule (Motor) & Right-Hand Rule (Generator)", "officialPhrase": "Fleming’s Left and Right Hand Rule" },
+          { "title": "Lorentz Force on Moving Charges & Current-Carrying Conductors", "officialPhrase": "Lorentz force" }
+        ]
+      },
+      {
+        "slug": "u2-inductance-self-mutual",
+        "title": "Inductance: Self and Mutual Inductance",
+        "officialPhrase": "Inductance – Self and Mutual Inductance",
+        "subtopics": [
+          { "title": "Self-Inductance (Solenoid, Toroid, Coaxial Cable, Energy Stored)", "officialPhrase": "Inductance – Self" },
+          { "title": "Mutual Inductance & Coefficient of Coupling (k)", "officialPhrase": "Mutual Inductance" }
+        ]
+      },
+      {
+        "slug": "u2-dot-convention-coupled-circuits",
+        "title": "Dot Convention and Coupled Circuits",
+        "officialPhrase": "Dot Convention – Coupled Circuits",
+        "subtopics": [
+          { "title": "Dot Convention & Polarity of Induced Voltage", "officialPhrase": "Dot Convention" },
+          { "title": "Series/Parallel Aiding & Opposing Coupled Circuits and T-Equivalents", "officialPhrase": "Coupled Circuits" }
+        ]
+      }
+    ]
+  },
+  {
+    "unitNumber": 3,
+    "romanNumeral": "III",
+    "title": "Measurements and Instrumentation",
+    "questionWeightage": 20,
+    "officialSyllabusText": "Units and Standards – Static and Dynamic Characteristics – Types of Errors – Error Analysis – Measurement of Current, Voltage, Power, Power – factor and Energy – Indicating instruments – Measurement of Resistance, Inductance, Capacitance and Frequency – Bridge Measurements – Instrument Transformers – Electronic Measuring Instruments – Multi meters – True RMS meter – Spectrum Analyzer – Power Quality Analyser – Recording Instruments - X-Y Recorder –Magnetic Recorders – Digital Data Recorder – Oscilloscopes – DSO – LED and LCD Display – Transducers and their applications to the Measurement of Non –Electrical Quantities like Temperature, Pressure, Flow-rate, Displacement, Acceleration, Noise level – Data Acquisition Systems – A/D and D/A Converters –Data Transmission Systems – PLC – smart meters",
+    "topics": [
+      {
+        "slug": "u3-units-standards-characteristics-errors",
+        "title": "Units, Standards, Instrument Characteristics, and Error Analysis",
+        "officialPhrase": "Units and Standards – Static and Dynamic Characteristics – Types of Errors – Error Analysis",
+        "subtopics": [
+          { "title": "SI Units, Fundamental & Derived Standards", "officialPhrase": "Units and Standards" },
+          { "title": "Static Characteristics (Accuracy, Precision, Sensitivity, Resolution, Linearity) & Dynamic Characteristics", "officialPhrase": "Static and Dynamic Characteristics" },
+          { "title": "Types of Errors (Gross, Systematic, Random) & Statistical Error Analysis", "officialPhrase": "Types of Errors – Error Analysis" }
+        ]
+      },
+      {
+        "slug": "u3-indicating-instruments-v-i-p-pf-e",
+        "title": "Indicating Instruments and Measurement of V, I, Power, PF, and Energy",
+        "officialPhrase": "Measurement of Current, Voltage, Power, Power – factor and Energy – Indicating instruments",
+        "subtopics": [
+          { "title": "PMMC, Moving Iron, Electrodynamometer & Electrostatic Indicating Instruments", "officialPhrase": "Indicating instruments" },
+          { "title": "Measurement of Current & Voltage (Shunts, Multipliers)", "officialPhrase": "Measurement of Current, Voltage" },
+          { "title": "Wattmeters (Power), Power Factor Meters & Energy Meters", "officialPhrase": "Power, Power – factor and Energy" }
+        ]
+      },
+      {
+        "slug": "u3-measurement-rlcf-bridges",
+        "title": "Measurement of R, L, C, Frequency and Bridge Measurements",
+        "officialPhrase": "Measurement of Resistance, Inductance, Capacitance and Frequency – Bridge Measurements",
+        "subtopics": [
+          { "title": "Low, Medium & High Resistance Measurement (Wheatstone, Kelvin Double, Megger)", "officialPhrase": "Measurement of Resistance" },
+          { "title": "AC Bridges for Inductance, Capacitance & Frequency (Maxwell, Hay, Anderson, Schering, Wien)", "officialPhrase": "Inductance, Capacitance and Frequency – Bridge Measurements" }
+        ]
+      },
+      {
+        "slug": "u3-instrument-transformers",
+        "title": "Instrument Transformers (CT and PT)",
+        "officialPhrase": "Instrument Transformers",
+        "subtopics": [
+          { "title": "Current Transformers (CT) – Ratio & Phase Angle Errors", "officialPhrase": "Instrument Transformers" },
+          { "title": "Potential Transformers (PT) & Burden Calculations", "officialPhrase": "Instrument Transformers" }
+        ]
+      },
+      {
+        "slug": "u3-electronic-measuring-instruments",
+        "title": "Electronic Measuring Instruments (Multimeters, True RMS, Spectrum & PQ Analyzers)",
+        "officialPhrase": "Electronic Measuring Instruments – Multi meters – True RMS meter – Spectrum Analyzer – Power Quality Analyser",
+        "subtopics": [
+          { "title": "Analog/Digital Multimeters & True RMS Meters", "officialPhrase": "Multi meters – True RMS meter" },
+          { "title": "Spectrum Analyzer & Power Quality Analyser", "officialPhrase": "Spectrum Analyzer – Power Quality Analyser" }
+        ]
+      },
+      {
+        "slug": "u3-recorders-oscilloscopes-displays",
+        "title": "Recording Instruments, Oscilloscopes (CRO/DSO), and LED/LCD Displays",
+        "officialPhrase": "Recording Instruments - X-Y Recorder –Magnetic Recorders – Digital Data Recorder – Oscilloscopes – DSO – LED and LCD Display",
+        "subtopics": [
+          { "title": "X-Y Recorder, Magnetic Recorders & Digital Data Recorder", "officialPhrase": "Recording Instruments - X-Y Recorder –Magnetic Recorders – Digital Data Recorder" },
+          { "title": "CRO, Lissajous Figures & Digital Storage Oscilloscope (DSO)", "officialPhrase": "Oscilloscopes – DSO" },
+          { "title": "LED and LCD Display Technologies", "officialPhrase": "LED and LCD Display" }
+        ]
+      },
+      {
+        "slug": "u3-transducers-non-electrical-quantities",
+        "title": "Transducers for Non-Electrical Quantities",
+        "officialPhrase": "Transducers and their applications to the Measurement of Non –Electrical Quantities like Temperature, Pressure, Flow-rate, Displacement, Acceleration, Noise level",
+        "subtopics": [
+          { "title": "Temperature Transducers (RTD, Thermocouple, Thermistor)", "officialPhrase": "Temperature" },
+          { "title": "Pressure, Flow-Rate & Noise Level Transducers", "officialPhrase": "Pressure, Flow-rate, Noise level" },
+          { "title": "Displacement (LVDT, Strain Gauge, Capacitive) & Acceleration (Piezoelectric) Transducers", "officialPhrase": "Displacement, Acceleration" }
+        ]
+      },
+      {
+        "slug": "u3-das-adc-dac-data-transmission",
+        "title": "Data Acquisition Systems, A/D & D/A Converters, and Data Transmission",
+        "officialPhrase": "Data Acquisition Systems – A/D and D/A Converters –Data Transmission Systems",
+        "subtopics": [
+          { "title": "Data Acquisition Systems (DAS) & Sample-and-Hold", "officialPhrase": "Data Acquisition Systems" },
+          { "title": "D/A Converters (Weighted Resistor, R-2R) & A/D Converters (Flash, SAR, Dual-Slope)", "officialPhrase": "A/D and D/A Converters" },
+          { "title": "Data Transmission Systems & Telemetry", "officialPhrase": "Data Transmission Systems" }
+        ]
+      },
+      {
+        "slug": "u3-plc-and-smart-meters",
+        "title": "Programmable Logic Controllers (PLC) and Smart Meters",
+        "officialPhrase": "PLC – smart meters",
+        "subtopics": [
+          { "title": "PLC Architecture, Scan Cycle & Ladder Logic", "officialPhrase": "PLC" },
+          { "title": "Smart Meters, AMI & Digital Energy Metering", "officialPhrase": "smart meters" }
+        ]
+      }
+    ]
+  },
+  {
+    "unitNumber": 4,
+    "romanNumeral": "IV",
+    "title": "Control Systems",
+    "questionWeightage": 15,
+    "officialSyllabusText": "Mathematical Modelling of Physical Systems – Transfer Function - Block Diagrams and Signal Flow Graphs and their Reduction using Mason’s Rule –Time Domain and Frequency Domain Analysis of Linear Time Invariant (LTI) System – Errors for Different Type of Inputs and Stability Criteria for Feedback Systems – Stability Analysis Using Routh – Hurwitz Array – Nyquist Plot and Bode Plot – Root Locus–Gain and Phase Margin – Basic Concepts of Compensator Design –PI, PD and PID Controllers – State Variable formulation – state transition matrix –Eigen values and Eigen vectors – free and forced responses of Time Invariant systems –controllability and observability.",
+    "topics": [
+      {
+        "slug": "u4-modelling-transfer-function",
+        "title": "Mathematical Modelling of Physical Systems and Transfer Functions",
+        "officialPhrase": "Mathematical Modelling of Physical Systems – Transfer Function",
+        "subtopics": [
+          { "title": "Mechanical, Electrical & Electromechanical Analogies (Force-Voltage / Force-Current)", "officialPhrase": "Mathematical Modelling of Physical Systems" },
+          { "title": "Transfer Function, Poles, Zeros & Characteristic Equation", "officialPhrase": "Transfer Function" }
+        ]
+      },
+      {
+        "slug": "u4-block-diagrams-sfg-masons-rule",
+        "title": "Block Diagrams, Signal Flow Graphs, and Mason's Gain Formula",
+        "officialPhrase": "Block Diagrams and Signal Flow Graphs and their Reduction using Mason’s Rule",
+        "subtopics": [
+          { "title": "Block Diagram Reduction Rules & Feedback Sensitivity", "officialPhrase": "Block Diagrams" },
+          { "title": "Signal Flow Graphs (SFG) & Mason's Gain Formula", "officialPhrase": "Signal Flow Graphs and their Reduction using Mason’s Rule" }
+        ]
+      },
+      {
+        "slug": "u4-time-domain-analysis-steady-state-errors",
+        "title": "Time-Domain Analysis of LTI Systems and Steady-State Errors",
+        "officialPhrase": "Time Domain and Frequency Domain Analysis of Linear Time Invariant (LTI) System – Errors for Different Type of Inputs",
+        "subtopics": [
+          { "title": "First-Order & Second-Order Time Response (Rise, Peak, Settling Time, Overshoot)", "officialPhrase": "Time Domain Analysis of Linear Time Invariant (LTI) System" },
+          { "title": "System Type, Static Error Constants (Kp, Kv, Ka) & Steady-State Errors", "officialPhrase": "Errors for Different Type of Inputs" }
+        ]
+      },
+      {
+        "slug": "u4-stability-routh-hurwitz",
+        "title": "Stability Criteria and Routh-Hurwitz Stability Criterion",
+        "officialPhrase": "Stability Criteria for Feedback Systems – Stability Analysis Using Routh – Hurwitz Array",
+        "subtopics": [
+          { "title": "BIBO & Asymptotic Stability, Necessary & Sufficient Conditions", "officialPhrase": "Stability Criteria for Feedback Systems" },
+          { "title": "Routh-Hurwitz Array & Special Cases (Zero Row, Relative Stability)", "officialPhrase": "Stability Analysis Using Routh – Hurwitz Array" }
+        ]
+      },
+      {
+        "slug": "u4-root-locus",
+        "title": "Root Locus Technique",
+        "officialPhrase": "Root Locus",
+        "subtopics": [
+          { "title": "Angle & Magnitude Conditions, Asymptotes, Centroid, Breakaway Points", "officialPhrase": "Root Locus" },
+          { "title": "Addition of Poles/Zeros & Stability Range from Root Locus", "officialPhrase": "Root Locus" }
+        ]
+      },
+      {
+        "slug": "u4-frequency-domain-nyquist-bode-margins",
+        "title": "Frequency Domain Analysis: Bode Plot, Nyquist Plot, Gain & Phase Margins",
+        "officialPhrase": "Frequency Domain Analysis of Linear Time Invariant (LTI) System – Nyquist Plot and Bode Plot – Gain and Phase Margin",
+        "subtopics": [
+          { "title": "Frequency Response Specifications (Resonant Peak, Bandwidth)", "officialPhrase": "Frequency Domain Analysis" },
+          { "title": "Bode Plots (Magnitude & Phase Asymptotes, Corner Frequencies)", "officialPhrase": "Bode Plot" },
+          { "title": "Polar & Nyquist Plots, Nyquist Stability Criterion", "officialPhrase": "Nyquist Plot" },
+          { "title": "Gain Margin (GM), Phase Margin (PM) & Crossover Frequencies", "officialPhrase": "Gain and Phase Margin" }
+        ]
+      },
+      {
+        "slug": "u4-compensators-pi-pd-pid",
+        "title": "Compensator Design and PI, PD, PID Controllers",
+        "officialPhrase": "Basic Concepts of Compensator Design –PI, PD and PID Controllers",
+        "subtopics": [
+          { "title": "Lead, Lag, and Lead-Lag Compensators", "officialPhrase": "Basic Concepts of Compensator Design" },
+          { "title": "P, PI, PD, and PID Controllers & Effects on System Response", "officialPhrase": "PI, PD and PID Controllers" }
+        ]
+      },
+      {
+        "slug": "u4-state-space-analysis",
+        "title": "State Variable Formulation, STM, Eigenvalues, Responses, Controllability & Observability",
+        "officialPhrase": "State Variable formulation – state transition matrix –Eigen values and Eigen vectors – free and forced responses of Time Invariant systems –controllability and observability",
+        "subtopics": [
+          { "title": "State-Space Representation & Transfer Function Matrix", "officialPhrase": "State Variable formulation" },
+          { "title": "State Transition Matrix (STM), Eigenvalues & Eigenvectors", "officialPhrase": "state transition matrix –Eigen values and Eigen vectors" },
+          { "title": "Free (Zero-Input) and Forced (Zero-State) Responses of LTI Systems", "officialPhrase": "free and forced responses of Time Invariant systems" },
+          { "title": "Kalman's Controllability and Observability Tests", "officialPhrase": "controllability and observability" }
+        ]
+      }
+    ]
+  },
+  {
+    "unitNumber": 5,
+    "romanNumeral": "V",
+    "title": "Electrical Machines",
+    "questionWeightage": 25,
+    "officialSyllabusText": "D.C. Machines – Construction, Excitation methods – Armature Reaction and Commutation – Characteristics and Performance Analysis – Generators and Motors – Starting, Speed Control and braking – Testing – Losses and Efficiency. Transformers – Types – Construction and Operation – Testing – Equivalent Circuits – Losses and Efficiency – All day efficiency – Regulation – Parallel Operation –Three Phase Transformers – Auto-transformer. Induction Machines – Construction, Principle of operation – Rotating Magnetic Field – Performance, Torque – Speed Characteristics, No-load and Blocked Rotor tests, Equivalent Circuit – Starting, Speed Control and braking – Single-Phase Induction Motors –Linear Induction Motors – Hysteresis Motors – Reluctance Motors. Synchronous Machines –Construction – Operating characteristics and Performance analysis –Efficiency and Voltage regulation – Parallel operation – V and inverted V curves of synchronous motors – Power factor improvement – permanent magnet synchronous motor –Permanent magnet brushless dc motor – stepper motor",
+    "topics": [
+      {
+        "slug": "u5-dc-machines-construction-excitation-emf",
+        "title": "DC Machines: Construction, Excitation Methods, Armature Reaction & Commutation",
+        "officialPhrase": "D.C. Machines – Construction, Excitation methods – Armature Reaction and Commutation",
+        "subtopics": [
+          { "title": "Construction, Lap & Wave Windings, EMF & Torque Equations", "officialPhrase": "Construction, Excitation methods" },
+          { "title": "Armature Reaction (Demagnetizing & Cross-Magnetizing) and Commutation", "officialPhrase": "Armature Reaction and Commutation" }
+        ]
+      },
+      {
+        "slug": "u5-dc-generators-motors-characteristics",
+        "title": "DC Generators & Motors: Characteristics and Performance Analysis",
+        "officialPhrase": "Characteristics and Performance Analysis – Generators and Motors",
+        "subtopics": [
+          { "title": "DC Generator Characteristics (OCC, Internal & External, Critical Resistance)", "officialPhrase": "Generators" },
+          { "title": "DC Motor Characteristics (Shunt, Series, Compound) & Torque-Speed Curves", "officialPhrase": "Motors" }
+        ]
+      },
+      {
+        "slug": "u5-dc-motors-starting-speed-braking-testing",
+        "title": "DC Machines: Starting, Speed Control, Braking, Testing, Losses & Efficiency",
+        "officialPhrase": "Starting, Speed Control and braking – Testing – Losses and Efficiency",
+        "subtopics": [
+          { "title": "3-Point & 4-Point Starters, Speed Control (Flux, Armature, Ward-Leonard) & Braking", "officialPhrase": "Starting, Speed Control and braking" },
+          { "title": "Swinburne's, Hopkinson's, Brake Test, Losses & Maximum Efficiency", "officialPhrase": "Testing – Losses and Efficiency" }
+        ]
+      },
+      {
+        "slug": "u5-transformers-construction-testing-equivalent",
+        "title": "Transformers: Types, Construction, Operation, Testing & Equivalent Circuit",
+        "officialPhrase": "Transformers – Types – Construction and Operation – Testing – Equivalent Circuits",
+        "subtopics": [
+          { "title": "Types, Core/Shell Construction, EMF Equation & Phasor Diagram", "officialPhrase": "Types – Construction and Operation" },
+          { "title": "OC, SC, Sumpner's Tests & Exact/Approximate Equivalent Circuits", "officialPhrase": "Testing – Equivalent Circuits" }
+        ]
+      },
+      {
+        "slug": "u5-transformers-losses-efficiency-regulation-parallel",
+        "title": "Transformers: Losses, Efficiency, All-Day Efficiency, Regulation & Parallel Operation",
+        "officialPhrase": "Losses and Efficiency – All day efficiency – Regulation – Parallel Operation",
+        "subtopics": [
+          { "title": "Core & Copper Losses, Commercial Efficiency & All-Day Efficiency", "officialPhrase": "Losses and Efficiency – All day efficiency" },
+          { "title": "Voltage Regulation & Conditions for Parallel Operation (Load Sharing)", "officialPhrase": "Regulation – Parallel Operation" }
+        ]
+      },
+      {
+        "slug": "u5-three-phase-and-auto-transformers",
+        "title": "Three-Phase Transformers and Autotransformers",
+        "officialPhrase": "Three Phase Transformers – Auto-transformer",
+        "subtopics": [
+          { "title": "Three-Phase Connections (Y-Y, Y-Δ, Δ-Y, Δ-Δ, Scott, Open-Delta, Vector Groups)", "officialPhrase": "Three Phase Transformers" },
+          { "title": "Autotransformers: VA Rating, Copper Saving & Conductive/Inductive Power", "officialPhrase": "Auto-transformer" }
+        ]
+      },
+      {
+        "slug": "u5-induction-machines-rmf-equivalent-tests",
+        "title": "Three-Phase Induction Motors: Principle, RMF, Torque-Speed, Tests & Equivalent Circuit",
+        "officialPhrase": "Induction Machines – Construction, Principle of operation – Rotating Magnetic Field – Performance, Torque – Speed Characteristics, No-load and Blocked Rotor tests, Equivalent Circuit",
+        "subtopics": [
+          { "title": "Construction, Rotating Magnetic Field (RMF) & Slip", "officialPhrase": "Construction, Principle of operation – Rotating Magnetic Field" },
+          { "title": "Torque-Speed Characteristics, Maximum Torque, Power Flow & Equivalent Circuit", "officialPhrase": "Performance, Torque – Speed Characteristics, Equivalent Circuit" },
+          { "title": "No-Load and Blocked Rotor Tests & Circle Diagram", "officialPhrase": "No-load and Blocked Rotor tests" }
+        ]
+      },
+      {
+        "slug": "u5-induction-machines-starting-speed-braking",
+        "title": "Induction Motors: Starting, Speed Control, and Braking",
+        "officialPhrase": "Starting, Speed Control and braking",
+        "subtopics": [
+          { "title": "DOL, Stator Resistor, Autotransformer, Star-Delta & Rotor Resistance Starters", "officialPhrase": "Starting" },
+          { "title": "Speed Control (Pole Changing, Frequency, Rotor EMF Injection, Kramer/Scherbius) & Braking", "officialPhrase": "Speed Control and braking" }
+        ]
+      },
+      {
+        "slug": "u5-single-phase-and-special-induction-motors",
+        "title": "Single-Phase Induction Motors, Linear Induction, Hysteresis & Reluctance Motors",
+        "officialPhrase": "Single-Phase Induction Motors –Linear Induction Motors – Hysteresis Motors – Reluctance Motors",
+        "subtopics": [
+          { "title": "Double Revolving Field Theory & Single-Phase IM Types (Split-Phase, Capacitor, Shaded-Pole)", "officialPhrase": "Single-Phase Induction Motors" },
+          { "title": "Linear Induction Motors (LIM), Hysteresis Motors & Reluctance Motors", "officialPhrase": "Linear Induction Motors – Hysteresis Motors – Reluctance Motors" }
+        ]
+      },
+      {
+        "slug": "u5-synchronous-machines-regulation-parallel",
+        "title": "Synchronous Machines: Construction, Performance, Regulation & Parallel Operation",
+        "officialPhrase": "Synchronous Machines –Construction – Operating characteristics and Performance analysis –Efficiency and Voltage regulation – Parallel operation",
+        "subtopics": [
+          { "title": "Construction (Salient/Cylindrical), Pitch/Distribution Factors & Armature Reaction", "officialPhrase": "Construction – Operating characteristics and Performance analysis" },
+          { "title": "Voltage Regulation (EMF, MMF, ZPF/Potier, ASA) & Two-Reaction Theory", "officialPhrase": "Efficiency and Voltage regulation" },
+          { "title": "Synchronization, Parallel Operation & Power-Angle Characteristics", "officialPhrase": "Parallel operation" }
+        ]
+      },
+      {
+        "slug": "u5-synchronous-motor-v-curves-pmsm-bldc-stepper",
+        "title": "Synchronous Motor V-Curves, Power Factor Improvement, PMSM, BLDC & Stepper Motor",
+        "officialPhrase": "V and inverted V curves of synchronous motors – Power factor improvement – permanent magnet synchronous motor –Permanent magnet brushless dc motor – stepper motor",
+        "subtopics": [
+          { "title": "V and Inverted-V Curves, Synchronous Condenser & Power Factor Improvement", "officialPhrase": "V and inverted V curves of synchronous motors – Power factor improvement" },
+          { "title": "Permanent Magnet Synchronous Motor (PMSM) & PMBLDC Motor", "officialPhrase": "permanent magnet synchronous motor –Permanent magnet brushless dc motor" },
+          { "title": "Stepper Motors (VR, PM, Hybrid) & Step Angle", "officialPhrase": "stepper motor" }
+        ]
+      }
+    ]
+  },
+  {
+    "unitNumber": 6,
+    "romanNumeral": "VI",
+    "title": "Power Systems",
+    "questionWeightage": 30,
+    "officialSyllabusText": "Single Line Diagram of Power System – Per Unit Quantities –Power Generation Types - Hydro, Thermal and Nuclear Stations – Pumped storage plants –Co generation – Economic and operating factors – Modelling and performance characteristics of Power transmission lines and Cables - HVDC transmission – Mechanical Design of Transmission Lines - Sag – Insulators - ZBus and YBus formulation – Load flow studies – Shunt and Series Compensation –Symmetrical and Unsymmetrical Faults Analysis – Transient and Steady – State Stability of Power Systems – Equal Area Criterion – Voltage and Frequency Control – Power System Transients – Power System Protection – Circuit Breakers – Relays classification of protection schemes - overcurrent, distance, differential and carrier – Equipment protection - transformer, generator, motor, busbars and transmission line – AC and DC Distribution – deregulation –energy conservation and energy auditing",
+    "topics": [
+      {
+        "slug": "u6-sld-and-per-unit-quantities",
+        "title": "Single Line Diagram and Per-Unit Quantities",
+        "officialPhrase": "Single Line Diagram of Power System – Per Unit Quantities",
+        "subtopics": [
+          { "title": "Single Line Diagram (SLD) & Impedance/Reactance Diagrams", "officialPhrase": "Single Line Diagram of Power System" },
+          { "title": "Per-Unit (p.u.) System & Change of Base Calculations", "officialPhrase": "Per Unit Quantities" }
+        ]
+      },
+      {
+        "slug": "u6-power-generation-stations-economic-factors",
+        "title": "Power Generation (Hydro, Thermal, Nuclear, Pumped Storage, Cogeneration) & Economic Factors",
+        "officialPhrase": "Power Generation Types - Hydro, Thermal and Nuclear Stations – Pumped storage plants –Co generation – Economic and operating factors",
+        "subtopics": [
+          { "title": "Hydro, Thermal, Nuclear, Pumped Storage & Cogeneration Plants", "officialPhrase": "Power Generation Types - Hydro, Thermal and Nuclear Stations – Pumped storage plants –Co generation" },
+          { "title": "Load Factor, Diversity Factor, Demand Factor, Plant Use & Economic Load Dispatch", "officialPhrase": "Economic and operating factors" }
+        ]
+      },
+      {
+        "slug": "u6-transmission-lines-cables-hvdc",
+        "title": "Modelling & Performance of Transmission Lines, Underground Cables, and HVDC",
+        "officialPhrase": "Modelling and performance characteristics of Power transmission lines and Cables - HVDC transmission",
+        "subtopics": [
+          { "title": "Line Parameters (R, L, C), Skin/Proximity/Ferranti Effects & Corona", "officialPhrase": "Modelling and performance characteristics of Power transmission lines" },
+          { "title": "Short, Medium & Long Line ABCD Models, Surge Impedance Loading (SIL)", "officialPhrase": "Modelling and performance characteristics of Power transmission lines" },
+          { "title": "Underground Cables (Insulation Resistance, Capacitance, Grading) & HVDC Transmission", "officialPhrase": "Cables - HVDC transmission" }
+        ]
+      },
+      {
+        "slug": "u6-mechanical-design-sag-insulators",
+        "title": "Mechanical Design of Transmission Lines: Sag and Insulators",
+        "officialPhrase": "Mechanical Design of Transmission Lines - Sag – Insulators",
+        "subtopics": [
+          { "title": "Sag and Tension Calculations (Level & Unequal Supports, Wind/Ice Loading)", "officialPhrase": "Mechanical Design of Transmission Lines - Sag" },
+          { "title": "Overhead Line Insulators, Voltage Distribution & String Efficiency", "officialPhrase": "Insulators" }
+        ]
+      },
+      {
+        "slug": "u6-zbus-ybus-load-flow-compensation",
+        "title": "YBus & ZBus Formulation, Load Flow Studies, and Shunt/Series Compensation",
+        "officialPhrase": "ZBus and YBus formulation – Load flow studies – Shunt and Series Compensation",
+        "subtopics": [
+          { "title": "Y-Bus & Z-Bus Matrix Formulation & Sparsity", "officialPhrase": "ZBus and YBus formulation" },
+          { "title": "Load Flow Studies (Bus Types, Gauss-Seidel, Newton-Raphson, Fast Decoupled)", "officialPhrase": "Load flow studies" },
+          { "title": "Shunt and Series Compensation & FACTS Overview", "officialPhrase": "Shunt and Series Compensation" }
+        ]
+      },
+      {
+        "slug": "u6-symmetrical-unsymmetrical-faults",
+        "title": "Symmetrical and Unsymmetrical Fault Analysis",
+        "officialPhrase": "Symmetrical and Unsymmetrical Faults Analysis",
+        "subtopics": [
+          { "title": "Symmetrical 3-Phase Faults, Short-Circuit MVA & Reactors", "officialPhrase": "Symmetrical Faults Analysis" },
+          { "title": "Symmetrical Components (Positive, Negative, Zero Sequence) & L-G, L-L, L-L-G Faults", "officialPhrase": "Unsymmetrical Faults Analysis" }
+        ]
+      },
+      {
+        "slug": "u6-power-system-stability-equal-area",
+        "title": "Power System Stability and Equal Area Criterion",
+        "officialPhrase": "Transient and Steady – State Stability of Power Systems – Equal Area Criterion",
+        "subtopics": [
+          { "title": "Steady-State Stability Limit, Swing Equation & Inertia Constant (H, M)", "officialPhrase": "Transient and Steady – State Stability of Power Systems" },
+          { "title": "Equal Area Criterion & Critical Clearing Angle/Time", "officialPhrase": "Equal Area Criterion" }
+        ]
+      },
+      {
+        "slug": "u6-voltage-frequency-control-transients",
+        "title": "Voltage & Frequency Control and Power System Transients",
+        "officialPhrase": "Voltage and Frequency Control – Power System Transients",
+        "subtopics": [
+          { "title": "Automatic Voltage Regulator (AVR) & Automatic Load Frequency Control (ALFC)", "officialPhrase": "Voltage and Frequency Control" },
+          { "title": "Travelling Waves, Lightning, Switching Surges & Surge Arresters", "officialPhrase": "Power System Transients" }
+        ]
+      },
+      {
+        "slug": "u6-circuit-breakers-and-relays",
+        "title": "Power System Protection: Circuit Breakers and Protective Relays",
+        "officialPhrase": "Power System Protection – Circuit Breakers – Relays classification of protection schemes - overcurrent, distance, differential and carrier",
+        "subtopics": [
+          { "title": "Circuit Breakers (Arc Extinction, RRRV, SF6, Vacuum, Air Blast, Oil CB)", "officialPhrase": "Circuit Breakers" },
+          { "title": "Overcurrent, Directional, Distance (Impedance/Mho), Differential & Carrier Relays", "officialPhrase": "Relays classification of protection schemes - overcurrent, distance, differential and carrier" }
+        ]
+      },
+      {
+        "slug": "u6-equipment-protection",
+        "title": "Equipment Protection (Transformer, Generator, Motor, Busbar & Line)",
+        "officialPhrase": "Equipment protection - transformer, generator, motor, busbars and transmission line",
+        "subtopics": [
+          { "title": "Transformer (Buchholz, Differential) & Generator Protection (Stator/Rotor)", "officialPhrase": "transformer, generator" },
+          { "title": "Motor, Busbar Zone & Transmission Line Protection", "officialPhrase": "motor, busbars and transmission line" }
+        ]
+      },
+      {
+        "slug": "u6-distribution-deregulation-energy-audit",
+        "title": "AC/DC Distribution, Deregulation, Energy Conservation & Energy Auditing",
+        "officialPhrase": "AC and DC Distribution – deregulation –energy conservation and energy auditing",
+        "subtopics": [
+          { "title": "Radial, Ring-Main & Interconnected AC/DC Distributors", "officialPhrase": "AC and DC Distribution" },
+          { "title": "Power System Deregulation & Electricity Markets", "officialPhrase": "deregulation" },
+          { "title": "Energy Conservation & Energy Auditing (Payback, EC Act)", "officialPhrase": "energy conservation and energy auditing" }
+        ]
+      }
+    ]
+  },
+  {
+    "unitNumber": 7,
+    "romanNumeral": "VII",
+    "title": "Analog and Digital Electronics",
+    "questionWeightage": 15,
+    "officialSyllabusText": "Semiconductor Devices – PN junctions – Transistors – FET – Zener, Photo diodes and their applications – Rectifier circuits – Voltage regulators – Multipliers. Biasing circuits – Small signal amplifiers – Frequency response – Multi stage amplifiers –Coupling methods – Large signal amplifiers – Push-pull amplifiers – Feedback amplifiers – Oscillators – Operational amplifiers and its applications – Precision rectifiers – Multi vibrators – Voltage Controlled Oscillator -Timer.Digitallogicgatefamilies(DTL,TTL,ECL,MOS,CMOS)–Logicgates-Simplification of Logic Functions – Design of Combinational circuits – Sequential logic circuits –latch – Flipflops – Counters – Registers – multiplexers and demultiplexers –Schmitt triggers – Memories (ROM,PLA and FPGA).",
+    "topics": [
+      {
+        "slug": "u7-semiconductor-devices-pn-bjt-fet-zener-photo",
+        "title": "Semiconductor Devices: PN Junction, BJT, FET, Zener & Photodiodes",
+        "officialPhrase": "Semiconductor Devices – PN junctions – Transistors – FET – Zener, Photo diodes and their applications",
+        "subtopics": [
+          { "title": "PN Junction Diode, Zener Diode (Voltage Regulation) & Photodiode/LED", "officialPhrase": "PN junctions – Zener, Photo diodes and their applications" },
+          { "title": "BJT (CE, CB, CC) & JFET/MOSFET Characteristics and Parameters", "officialPhrase": "Transistors – FET" }
+        ]
+      },
+      {
+        "slug": "u7-rectifiers-regulators-multipliers",
+        "title": "Rectifier Circuits, Voltage Regulators, and Voltage Multipliers",
+        "officialPhrase": "Rectifier circuits – Voltage regulators – Multipliers",
+        "subtopics": [
+          { "title": "Half-Wave, Full-Wave & Bridge Rectifiers with Filters", "officialPhrase": "Rectifier circuits" },
+          { "title": "Linear/IC Voltage Regulators (78xx/79xx, Zener) & Voltage Multipliers", "officialPhrase": "Voltage regulators – Multipliers" }
+        ]
+      },
+      {
+        "slug": "u7-biasing-small-signal-multistage-amplifiers",
+        "title": "Biasing, Small-Signal Amplifiers, Frequency Response & Multistage Coupling",
+        "officialPhrase": "Biasing circuits – Small signal amplifiers – Frequency response – Multi stage amplifiers –Coupling methods",
+        "subtopics": [
+          { "title": "BJT/FET Biasing & Thermal Stability", "officialPhrase": "Biasing circuits" },
+          { "title": "Small-Signal Models (h-parameter, hybrid-pi) & Frequency Response", "officialPhrase": "Small signal amplifiers – Frequency response" },
+          { "title": "Multistage Amplifiers & RC/Transformer/Direct Coupling", "officialPhrase": "Multi stage amplifiers –Coupling methods" }
+        ]
+      },
+      {
+        "slug": "u7-large-signal-push-pull-feedback-oscillators",
+        "title": "Large-Signal/Push-Pull Amplifiers, Feedback Amplifiers & Oscillators",
+        "officialPhrase": "Large signal amplifiers – Push-pull amplifiers – Feedback amplifiers – Oscillators",
+        "subtopics": [
+          { "title": "Class A, B, AB, C & Push-Pull Power Amplifiers", "officialPhrase": "Large signal amplifiers – Push-pull amplifiers" },
+          { "title": "Negative Feedback Topologies & Barkhausen Criterion / Oscillators (RC, LC, Crystal)", "officialPhrase": "Feedback amplifiers – Oscillators" }
+        ]
+      },
+      {
+        "slug": "u7-opamp-applications-precision-vco-555",
+        "title": "Operational Amplifiers, Precision Rectifiers, Multivibrators, VCO & Timer",
+        "officialPhrase": "Operational amplifiers and its applications – Precision rectifiers – Multi vibrators – Voltage Controlled Oscillator -Timer",
+        "subtopics": [
+          { "title": "Ideal/Practical Op-Amp, Inverting/Non-Inverting, Summing, Integrator, Differentiator & Active Filters", "officialPhrase": "Operational amplifiers and its applications" },
+          { "title": "Precision Rectifiers, Astable/Monostable/Bistable Multivibrators, VCO & 555 Timer", "officialPhrase": "Precision rectifiers – Multi vibrators – Voltage Controlled Oscillator -Timer" }
+        ]
+      },
+      {
+        "slug": "u7-digital-logic-families-gates-simplification",
+        "title": "Digital Logic Families, Logic Gates & Boolean Simplification",
+        "officialPhrase": "Digital logic gate families (DTL, TTL, ECL, MOS, CMOS) – Logic gates - Simplification of Logic Functions",
+        "subtopics": [
+          { "title": "Logic Families (DTL, TTL, ECL, MOS, CMOS) – Fan-out, Noise Margin, Propagation Delay", "officialPhrase": "Digital logic gate families (DTL, TTL, ECL, MOS, CMOS)" },
+          { "title": "Number Systems, Logic Gates, Boolean Algebra & K-Map Simplification", "officialPhrase": "Logic gates - Simplification of Logic Functions" }
+        ]
+      },
+      {
+        "slug": "u7-combinational-circuits-mux-demux",
+        "title": "Combinational Logic Circuits, Multiplexers, and Demultiplexers",
+        "officialPhrase": "Design of Combinational circuits – multiplexers and demultiplexers",
+        "subtopics": [
+          { "title": "Adders, Subtractors, Comparators, Encoders, Decoders & Code Converters", "officialPhrase": "Design of Combinational circuits" },
+          { "title": "Multiplexers (MUX) and Demultiplexers (DEMUX)", "officialPhrase": "multiplexers and demultiplexers" }
+        ]
+      },
+      {
+        "slug": "u7-sequential-circuits-counters-registers-schmitt",
+        "title": "Sequential Circuits: Latches, Flip-Flops, Counters, Registers & Schmitt Triggers",
+        "officialPhrase": "Sequential logic circuits –latch – Flipflops – Counters – Registers –Schmitt triggers",
+        "subtopics": [
+          { "title": "Latches & Flip-Flops (SR, JK, D, T, Master-Slave)", "officialPhrase": "latch – Flipflops" },
+          { "title": "Asynchronous/Synchronous Counters, Shift Registers & Schmitt Triggers", "officialPhrase": "Counters – Registers –Schmitt triggers" }
+        ]
+      },
+      {
+        "slug": "u7-memories-rom-pla-fpga",
+        "title": "Memories and Programmable Logic (ROM, PLA, and FPGA)",
+        "officialPhrase": "Memories (ROM,PLA and FPGA)",
+        "subtopics": [
+          { "title": "ROM, RAM, PROM, EPROM & Memory Organization", "officialPhrase": "ROM" },
+          { "title": "PLA, PAL, CPLD and FPGA Architectures", "officialPhrase": "PLA and FPGA" }
+        ]
+      }
+    ]
+  },
+  {
+    "unitNumber": 8,
+    "romanNumeral": "VIII",
+    "title": "Power Electronics and Drives",
+    "questionWeightage": 15,
+    "officialSyllabusText": "Principle of Operation and Static and dynamic behavior of Power Semi conductor devices – Power Diode, DIAC, SCR, TRIAC, GTO, MOSFET and IGBT – Single and Three Phase AC to DC Converters – uncontrolled and controlled rectifiers –performance parameters – Single and Three Phase AC to AC converters – Switched Mode Power Supplies – buck, boost and buck-boost converter topologies –switching losses – Inverters – Single and Three Phase Inverters – Voltage control –Pulse Width Modulation techniques – harmonic elimination techniques –Uninterrupted Power Supplies – Electrical drives – motor load dynamics – load torque characteristics – Speed Control of DCD rives – Converter/Chopper fed dc motor drives – Speed control of AC drives – induction motor drives – stator voltage control and V/f control- synchronous motor drives - V/f control, self control, margin angle control and power factor control",
+    "topics": [
+      {
+        "slug": "u8-power-semiconductor-devices",
+        "title": "Power Semiconductor Devices (Diode, DIAC, SCR, TRIAC, GTO, MOSFET, IGBT)",
+        "officialPhrase": "Principle of Operation and Static and dynamic behavior of Power Semi conductor devices – Power Diode, DIAC, SCR, TRIAC, GTO, MOSFET and IGBT",
+        "subtopics": [
+          { "title": "Power Diode, DIAC, SCR (Two-Transistor Model, Latching/Holding, Triggering & Commutation)", "officialPhrase": "Power Diode, DIAC, SCR" },
+          { "title": "TRIAC, GTO, Power MOSFET, IGBT & IGCT Static/Dynamic Characteristics", "officialPhrase": "TRIAC, GTO, MOSFET and IGBT" }
+        ]
+      },
+      {
+        "slug": "u8-ac-to-dc-converters-rectifiers",
+        "title": "Single and Three-Phase AC-to-DC Converters (Uncontrolled & Controlled Rectifiers)",
+        "officialPhrase": "Single and Three Phase AC to DC Converters – uncontrolled and controlled rectifiers –performance parameters",
+        "subtopics": [
+          { "title": "Single-Phase Half-Wave, Semi-Converter & Full-Converter (R, RL, RLE Loads)", "officialPhrase": "Single Phase AC to DC Converters" },
+          { "title": "Three-Phase Controlled/Uncontrolled Rectifiers, Overlap & Performance Parameters", "officialPhrase": "Three Phase AC to DC Converters – performance parameters" }
+        ]
+      },
+      {
+        "slug": "u8-ac-to-ac-converters",
+        "title": "Single and Three-Phase AC-to-AC Converters (Voltage Controllers & Cycloconverters)",
+        "officialPhrase": "Single and Three Phase AC to AC converters",
+        "subtopics": [
+          { "title": "AC Voltage Controllers (Phase-Angle & Integral-Cycle Control)", "officialPhrase": "Single and Three Phase AC to AC converters" },
+          { "title": "Single & Three-Phase Cycloconverters", "officialPhrase": "Single and Three Phase AC to AC converters" }
+        ]
+      },
+      {
+        "slug": "u8-smps-dc-dc-converters-switching-losses",
+        "title": "SMPS & DC-DC Converters (Buck, Boost, Buck-Boost) and Switching Losses",
+        "officialPhrase": "Switched Mode Power Supplies – buck, boost and buck-boost converter topologies –switching losses",
+        "subtopics": [
+          { "title": "Buck, Boost, and Buck-Boost Converters (CCM & DCM Analysis)", "officialPhrase": "buck, boost and buck-boost converter topologies" },
+          { "title": "SMPS Topologies (Flyback, Forward) & Switching/Conduction Losses", "officialPhrase": "Switched Mode Power Supplies – switching losses" }
+        ]
+      },
+      {
+        "slug": "u8-inverters-pwm-harmonics-ups",
+        "title": "Inverters, Voltage Control, PWM, Harmonic Elimination & UPS",
+        "officialPhrase": "Inverters – Single and Three Phase Inverters – Voltage control –Pulse Width Modulation techniques – harmonic elimination techniques –Uninterrupted Power Supplies",
+        "subtopics": [
+          { "title": "Single-Phase & Three-Phase VSI (180° & 120° Conduction) & CSI", "officialPhrase": "Single and Three Phase Inverters" },
+          { "title": "Single/Multiple/Sinusoidal PWM & Selective Harmonic Elimination", "officialPhrase": "Voltage control –Pulse Width Modulation techniques – harmonic elimination techniques" },
+          { "title": "Uninterruptible Power Supplies (Online & Offline UPS)", "officialPhrase": "Uninterrupted Power Supplies" }
+        ]
+      },
+      {
+        "slug": "u8-electrical-drives-dynamics-dc-drives",
+        "title": "Electrical Drives Dynamics & Speed Control of DC Drives",
+        "officialPhrase": "Electrical drives – motor load dynamics – load torque characteristics – Speed Control of DC Drives – Converter/Chopper fed dc motor drives",
+        "subtopics": [
+          { "title": "Four-Quadrant Operation, Motor-Load Dynamics & Load Torque Characteristics", "officialPhrase": "Electrical drives – motor load dynamics – load torque characteristics" },
+          { "title": "Converter-Fed & Chopper-Fed DC Motor Drives", "officialPhrase": "Speed Control of DC Drives – Converter/Chopper fed dc motor drives" }
+        ]
+      },
+      {
+        "slug": "u8-ac-drives-induction-synchronous",
+        "title": "Speed Control of AC Drives (Induction & Synchronous Motor Drives)",
+        "officialPhrase": "Speed control of AC drives – induction motor drives – stator voltage control and V/f control- synchronous motor drives - V/f control, self control, margin angle control and power factor control",
+        "subtopics": [
+          { "title": "Induction Motor Drives (Stator Voltage Control, V/f Control, Slip Power Recovery)", "officialPhrase": "induction motor drives – stator voltage control and V/f control" },
+          { "title": "Synchronous Motor Drives (V/f, Self-Control, Margin Angle & Power Factor Control)", "officialPhrase": "synchronous motor drives - V/f control, self control, margin angle control and power factor control" }
+        ]
+      }
+    ]
+  },
+  {
+    "unitNumber": 9,
+    "romanNumeral": "IX",
+    "title": "Digital Processors and Communication",
+    "questionWeightage": 10,
+    "officialSyllabusText": "Architecture of 8085, 8086 and 8051 – Instruction Sets – Assembly Language Programming – Interfacing for memory and I/O: 8255 Programmable Peripheral Interface – 8253 Programmable Timer Interface – 8279 Programmable Keyboard and Display Interface – 8257 Direct Memory Access Interface – Embedded processors (ARM and PIC basics only). Classification of Signals and systems –Properties of Discrete Fourier Transforms - FFT Computation – FIR Filters–IIR Filters: Butterworth Filters – Chebyshev Filters. Digital Communication Systems: Pulse Code Modulation and Demodulation –Adaptive Delta Modulation – Frequency Division and Time Division Multiplexing –Data Communication Network Topologies -7-layer OSI Protocol - IoT concepts",
+    "topics": [
+      {
+        "slug": "u9-8085-8086-8051-architecture-alp",
+        "title": "Architecture, Instruction Sets & ALP of 8085, 8086, and 8051",
+        "officialPhrase": "Architecture of 8085, 8086 and 8051 – Instruction Sets – Assembly Language Programming",
+        "subtopics": [
+          { "title": "8085 Microprocessor Architecture, Flags, Interrupts, Addressing Modes & ALP", "officialPhrase": "Architecture of 8085" },
+          { "title": "8086 16-bit Microprocessor (BIU/EU, Segmented Memory, Pipelining)", "officialPhrase": "8086" },
+          { "title": "8051 Microcontroller (Memory, SFRs, Timers, Serial Port, Interrupts & ALP)", "officialPhrase": "8051 – Instruction Sets – Assembly Language Programming" }
+        ]
+      },
+      {
+        "slug": "u9-interfacing-8255-8253-8279-8257",
+        "title": "Memory & I/O Interfacing (8255, 8253, 8279, 8257) and ARM/PIC Basics",
+        "officialPhrase": "Interfacing for memory and I/O: 8255 Programmable Peripheral Interface – 8253 Programmable Timer Interface – 8279 Programmable Keyboard and Display Interface – 8257 Direct Memory Access Interface – Embedded processors (ARM and PIC basics only)",
+        "subtopics": [
+          { "title": "8255 PPI (Control Word, Modes 0/1/2, BSR) & 8253 Timer/Counter", "officialPhrase": "8255 Programmable Peripheral Interface – 8253 Programmable Timer Interface" },
+          { "title": "8279 Keyboard/Display Interface & 8257 DMA Controller", "officialPhrase": "8279 Programmable Keyboard and Display Interface – 8257 Direct Memory Access Interface" },
+          { "title": "ARM & PIC Embedded Processor Basics", "officialPhrase": "Embedded processors (ARM and PIC basics only)" }
+        ]
+      },
+      {
+        "slug": "u9-signals-systems-dft-fft",
+        "title": "Signals & Systems, DFT Properties, and FFT Computation",
+        "officialPhrase": "Classification of Signals and systems –Properties of Discrete Fourier Transforms - FFT Computation",
+        "subtopics": [
+          { "title": "Classification of Signals (Energy/Power, Periodic, Even/Odd) & Systems (LTI, Causal, Stable)", "officialPhrase": "Classification of Signals and systems" },
+          { "title": "DFT Properties (Circular Shift, Parseval, Convolution) & Radix-2 FFT (DIT/DIF)", "officialPhrase": "Properties of Discrete Fourier Transforms - FFT Computation" }
+        ]
+      },
+      {
+        "slug": "u9-fir-iir-butterworth-chebyshev",
+        "title": "Digital Filters: FIR Filters and IIR Filters (Butterworth & Chebyshev)",
+        "officialPhrase": "FIR Filters–IIR Filters: Butterworth Filters – Chebyshev Filters",
+        "subtopics": [
+          { "title": "FIR Filters (Linear Phase, Windowing Methods)", "officialPhrase": "FIR Filters" },
+          { "title": "IIR Filters: Butterworth & Chebyshev Approximations, Bilinear Transformation", "officialPhrase": "IIR Filters: Butterworth Filters – Chebyshev Filters" }
+        ]
+      },
+      {
+        "slug": "u9-digital-comm-pcm-adm-fdm-tdm",
+        "title": "Digital Communication: PCM, Adaptive Delta Modulation, FDM & TDM",
+        "officialPhrase": "Digital Communication Systems: Pulse Code Modulation and Demodulation –Adaptive Delta Modulation – Frequency Division and Time Division Multiplexing",
+        "subtopics": [
+          { "title": "Sampling Theorem, Pulse Code Modulation (PCM) & Quantization Noise", "officialPhrase": "Pulse Code Modulation and Demodulation" },
+          { "title": "Delta Modulation & Adaptive Delta Modulation (ADM)", "officialPhrase": "Adaptive Delta Modulation" },
+          { "title": "Frequency Division Multiplexing (FDM) & Time Division Multiplexing (TDM)", "officialPhrase": "Frequency Division and Time Division Multiplexing" }
+        ]
+      },
+      {
+        "slug": "u9-network-topologies-osi-iot",
+        "title": "Data Communication Topologies, 7-Layer OSI Protocol & IoT Concepts",
+        "officialPhrase": "Data Communication Network Topologies -7-layer OSI Protocol - IoT concepts",
+        "subtopics": [
+          { "title": "Network Topologies (Bus, Star, Ring, Mesh, Hybrid)", "officialPhrase": "Data Communication Network Topologies" },
+          { "title": "7-Layer OSI Reference Model & Protocols", "officialPhrase": "7-layer OSI Protocol" },
+          { "title": "IoT Architecture, Sensors, MQTT/CoAP & Smart Grid IoT", "officialPhrase": "IoT concepts" }
+        ]
+      }
+    ]
+  },
+  {
+    "unitNumber": 10,
+    "romanNumeral": "X",
+    "title": "Renewable Energy Sources and Storage Devices",
+    "questionWeightage": 25,
+    "officialSyllabusText": "Renewable Energy – Sources and Features – Solar Radiation Spectrum – Radiation Measurement – Solar Photovoltaic Cell – principle of operation – types – MPPT –Microhydel – Operating principle – Wind Energy – components –wind power turbine types – MPPT – Site Selection – Types of Wind Generators – smart grid –Electric vehicles - V2G and G2V – Fuel Cells – Batteries – types and characteristics – Super Capacitors.",
+    "topics": [
+      {
+        "slug": "u10-renewable-sources-solar-radiation",
+        "title": "Renewable Energy Sources, Solar Radiation Spectrum & Measurement",
+        "officialPhrase": "Renewable Energy – Sources and Features – Solar Radiation Spectrum – Radiation Measurement",
+        "subtopics": [
+          { "title": "Renewable Energy Sources, Features & Environmental Impact", "officialPhrase": "Renewable Energy – Sources and Features" },
+          { "title": "Solar Radiation Spectrum, Air Mass, Pyranometer & Pyrheliometer", "officialPhrase": "Solar Radiation Spectrum – Radiation Measurement" }
+        ]
+      },
+      {
+        "slug": "u10-solar-pv-cell-mppt",
+        "title": "Solar Photovoltaic (PV) Cell: Principle, Types, I-V Curves & MPPT",
+        "officialPhrase": "Solar Photovoltaic Cell – principle of operation – types – MPPT",
+        "subtopics": [
+          { "title": "PV Cell Operation, Equivalent Circuit, Fill Factor & Efficiency", "officialPhrase": "Solar Photovoltaic Cell – principle of operation" },
+          { "title": "PV Cell Types (Mono/Polycrystalline, Thin-Film) & MPPT Algorithms (P&O, IncCond)", "officialPhrase": "types – MPPT" }
+        ]
+      },
+      {
+        "slug": "u10-microhydel-power",
+        "title": "Microhydel Power Systems",
+        "officialPhrase": "Microhydel – Operating principle",
+        "subtopics": [
+          { "title": "Micro-Hydel Operating Principle, Head/Flow Power Formula & Turbines (Pelton, Francis, Kaplan, Crossflow)", "officialPhrase": "Microhydel – Operating principle" }
+        ]
+      },
+      {
+        "slug": "u10-wind-energy-turbines-mppt-generators",
+        "title": "Wind Energy: Components, Turbine Types, MPPT, Site Selection & Generators",
+        "officialPhrase": "Wind Energy – components –wind power turbine types – MPPT – Site Selection – Types of Wind Generators",
+        "subtopics": [
+          { "title": "Wind Power Equation, Betz Limit (Cp = 59.3%) & Site Selection", "officialPhrase": "Wind Energy – components – Site Selection" },
+          { "title": "HAWT vs VAWT Turbines, Tip-Speed Ratio & Wind MPPT", "officialPhrase": "wind power turbine types – MPPT" },
+          { "title": "Types of Wind Generators (SCIG, DFIG, PMSG)", "officialPhrase": "Types of Wind Generators" }
+        ]
+      },
+      {
+        "slug": "u10-smart-grid-electric-vehicles-v2g-g2v",
+        "title": "Smart Grid and Electric Vehicles (V2G and G2V)",
+        "officialPhrase": "smart grid –Electric vehicles - V2G and G2V",
+        "subtopics": [
+          { "title": "Smart Grid Architecture, Self-Healing, Microgrids & PMU/SCADA", "officialPhrase": "smart grid" },
+          { "title": "Electric Vehicles (BEV, HEV, PHEV), G2V Charging & V2G Bidirectional Power Flow", "officialPhrase": "Electric vehicles - V2G and G2V" }
+        ]
+      },
+      {
+        "slug": "u10-fuel-cells",
+        "title": "Fuel Cells: Principle, Types, Efficiency & Applications",
+        "officialPhrase": "Fuel Cells",
+        "subtopics": [
+          { "title": "Electrochemical Principle, Thermodynamics (Not Carnot Limited) & EMF", "officialPhrase": "Fuel Cells" },
+          { "title": "Types of Fuel Cells (PEMFC, AFC, PAFC, MCFC, SOFC) & Ratings", "officialPhrase": "Fuel Cells" }
+        ]
+      },
+      {
+        "slug": "u10-batteries-and-supercapacitors",
+        "title": "Batteries (Types & Characteristics) and Supercapacitors",
+        "officialPhrase": "Batteries – types and characteristics – Super Capacitors",
+        "subtopics": [
+          { "title": "Battery Types (Lead-Acid, NiCd, NiMH, Li-Ion, Flow) & Ah/C-Rate/SoC/DoD Characteristics", "officialPhrase": "Batteries – types and characteristics" },
+          { "title": "Supercapacitors (EDLC, Pseudocapacitors) – Power Density vs Energy Density", "officialPhrase": "Super Capacitors" }
+        ]
+      }
+    ]
+  }
+]
