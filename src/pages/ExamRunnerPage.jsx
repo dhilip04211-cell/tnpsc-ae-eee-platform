@@ -10,7 +10,9 @@ import {
   CheckCircle2,
   XCircle,
   MinusCircle,
-  BarChart3
+  BarChart3,
+  LayoutGrid,
+  X
 } from 'lucide-react';
 import { api } from '../utils/api';
 import MathText from '../components/MathText';
@@ -35,7 +37,9 @@ export default function ExamRunnerPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [submitError, setSubmitError] = useState('');
   const [reviewFilter, setReviewFilter] = useState('all');
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const latestRef = useRef({ answers: {}, reviewFlags: {}, currentIdx: 0, remainingSec: 0, durationSec: 0 });
 
@@ -150,8 +154,9 @@ export default function ExamRunnerPage() {
       });
       setAttempt(res.attempt);
       setQuestions(res.questions || []);
+      setSubmitError('');
     } catch (e) {
-      alert(e.message);
+      setSubmitError(e.message || 'Failed to submit exam.');
     } finally {
       setSubmitting(false);
     }
@@ -363,11 +368,26 @@ export default function ExamRunnerPage() {
             <Clock size={17} />
             <span>{formatTimer(remainingSec)}</span>
           </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm cbt-palette-toggle-btn"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Open question palette"
+          >
+            <LayoutGrid size={16} />
+            <span>{answeredCount}/{questions.length}</span>
+          </button>
           <button type="button" className="btn btn-primary" onClick={() => handleSubmit(false)} disabled={submitting}>
-            <Send size={15} /> Submit Test
+            <Send size={15} /> Submit
           </button>
         </div>
       </div>
+
+      {submitError && (
+        <div className="error-state mt-8" style={{ marginBottom: '12px', padding: '12px 16px' }}>
+          {submitError}
+        </div>
+      )}
 
       <div className="cbt-workspace">
         {/* Main Question Area */}
@@ -452,9 +472,27 @@ export default function ExamRunnerPage() {
           </div>
         </div>
 
-        {/* Navigation Palette */}
-        <aside className="cbt-palette-pane">
-          <h4>Question Palette</h4>
+        {/* Navigation Palette (sticky sidebar on desktop, bottom sheet on mobile) */}
+        {paletteOpen && (
+          <div
+            className="cbt-palette-backdrop"
+            onClick={() => setPaletteOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+        <aside className={`cbt-palette-pane ${paletteOpen ? 'palette-open' : ''}`}>
+          <div className="sheet-grab-handle cbt-sheet-handle" aria-hidden="true" />
+          <div className="cbt-palette-head">
+            <h4>Question Palette</h4>
+            <button
+              type="button"
+              className="icon-btn cbt-palette-close-btn"
+              onClick={() => setPaletteOpen(false)}
+              aria-label="Close question palette"
+            >
+              <X size={18} />
+            </button>
+          </div>
           <div className="palette-legend">
             <span><i className="dot dot-ans" /> Answered ({answeredCount})</span>
             <span><i className="dot dot-rev" /> Review ({flaggedCount})</span>
@@ -475,7 +513,10 @@ export default function ExamRunnerPage() {
                   key={item.key}
                   type="button"
                   className={cls}
-                  onClick={() => setCurrentIdx(idx)}
+                  onClick={() => {
+                    setCurrentIdx(idx);
+                    setPaletteOpen(false);
+                  }}
                 >
                   {idx + 1}
                 </button>

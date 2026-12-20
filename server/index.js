@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { getDb, initSchema, ROOT_DIR, safeJsonParse, getTodayDateStr } from './db.js';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -19,7 +20,10 @@ const MIME_TYPES = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8'
 };
 
 function sendJson(res, status, data) {
@@ -1405,7 +1409,12 @@ function serveStaticFile(reqPath, res) {
     }
     if (fs.existsSync(target)) {
       const ext = path.extname(target).toLowerCase();
-      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+      const base = path.basename(target);
+      const headers = { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' };
+      if (base === 'sw.js' || base === 'registerSW.js' || base === 'manifest.webmanifest' || base === 'index.html') {
+        headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+      }
+      res.writeHead(200, headers);
       fs.createReadStream(target).pipe(res);
       return true;
     }
@@ -1414,6 +1423,11 @@ function serveStaticFile(reqPath, res) {
 }
 
 const db = initSchema(getDb());
+const existingUnits = db.prepare('SELECT COUNT(*) AS cnt FROM units').get().cnt;
+if (existingUnits === 0) {
+  console.log('Database empty — seeding TNPSC AE EEE syllabus, content, and PYQs...');
+  execFileSync(process.execPath, [path.join(ROOT_DIR, 'db', 'init_db.js')], { stdio: 'inherit' });
+}
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -1518,6 +1532,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log(`TNPSC AE EEE Platform server listening on http://localhost:${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`TNPSC AE EEE Platform server listening on http://0.0.0.0:${PORT}`);
 });

@@ -10,20 +10,50 @@ import {
   X,
   Sun,
   Moon,
-  Zap,
-  ChevronRight
+  ChevronRight,
+  Download,
+  Layers,
+  Home
 } from 'lucide-react';
 import { api } from '../utils/api';
+import { usePWAInstall } from '../hooks/usePWAInstall';
+import { PWAInstallModal, PWAInstallBanner } from './PWAInstallPrompt';
+import OfflineIndicator from './OfflineIndicator';
+
+function getMobileTitle(pathname) {
+  if (pathname === '/') return 'AE EEE Prep';
+  if (pathname.startsWith('/unit/')) {
+    const num = pathname.split('/')[2];
+    return `Unit ${num} Syllabus`;
+  }
+  if (pathname.startsWith('/topic/')) return 'Topic Study';
+  if (pathname.startsWith('/pyq-bank')) return 'PYQ Bank';
+  if (pathname.startsWith('/practice')) return 'Practice & Mock';
+  if (pathname.startsWith('/exam/')) return 'Mock Exam';
+  if (pathname.startsWith('/revision')) return 'Revision';
+  return 'AE EEE Prep';
+}
 
 export default function Layout({ children }) {
   const [units, setUnits] = useState([]);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('ae_theme') === 'dark');
   const location = useLocation();
+  const pwa = usePWAInstall();
+
+  const isExamRoute = location.pathname.startsWith('/exam/');
+  const isUnitsActive =
+    location.pathname.startsWith('/unit/') || location.pathname.startsWith('/topic/');
+  const mobileTitle = getMobileTitle(location.pathname);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
     localStorage.setItem('ae_theme', darkMode ? 'dark' : 'light');
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', darkMode ? '#0b1220' : '#1e3a8a');
+    }
   }, [darkMode]);
 
   useEffect(() => {
@@ -34,23 +64,36 @@ export default function Layout({ children }) {
     api.getUnits().then(d => setUnits(d.units || [])).catch(() => {});
   }, [location.pathname]);
 
-  return (
-    <div className="app-shell">
-      {mobileOpen && <div className="sidebar-backdrop" onClick={() => setMobileOpen(false)} />}
+  const handleInstallTrigger = () => {
+    setInstallModalOpen(true);
+  };
 
-      <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
+  return (
+    <div className={`app-shell ${isExamRoute ? 'exam-route-shell' : ''}`}>
+      {mobileOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`} aria-label="Main navigation">
         <div className="sidebar-brand">
           <Link to="/" className="brand-link">
-            <div className="brand-icon">
-              <Zap size={20} />
-            </div>
+            <img src="/pwa-192x192.png" alt="AE EEE Prep" className="brand-app-img" />
             <div>
               <div className="brand-title">TNEB / TNPSC AE</div>
-              <div className="brand-subtitle">Code 400 • Electrical Engg</div>
+              <div className="brand-subtitle">Code 400 · Electrical Engg</div>
             </div>
           </Link>
-          <button type="button" className="mobile-close-btn" onClick={() => setMobileOpen(false)} aria-label="Close navigation">
-            <X size={18} />
+          <button
+            type="button"
+            className="mobile-close-btn"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation"
+          >
+            <X size={20} />
           </button>
         </div>
 
@@ -95,6 +138,19 @@ export default function Layout({ children }) {
         </nav>
 
         <div className="sidebar-footer">
+          {!pwa.isInstalled && (
+            <button
+              type="button"
+              className="drawer-install-btn"
+              onClick={() => {
+                setMobileOpen(false);
+                handleInstallTrigger();
+              }}
+            >
+              <Download size={16} />
+              <span>Install App</span>
+            </button>
+          )}
           <button
             type="button"
             className="theme-toggle-btn"
@@ -109,25 +165,107 @@ export default function Layout({ children }) {
       <div className="main-area">
         <header className="topbar">
           <div className="topbar-left">
-            <button type="button" className="mobile-menu-btn" onClick={() => setMobileOpen(true)} aria-label="Open menu">
-              <Menu size={20} />
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu size={21} />
             </button>
+            <div className="mobile-appbar-title">{mobileTitle}</div>
             <div className="topbar-breadcrumb">
               <BookOpen size={16} className="text-primary" />
-              <span>TNPSC Assistant Engineer (EEE) • Degree Standard Code 400</span>
+              <span>TNPSC Assistant Engineer (EEE) · Degree Standard Code 400</span>
               <ChevronRight size={14} className="muted-icon" />
-              <span className="muted-text">200 Questions • 10 Units • 2024–2026 PYQs</span>
+              <span className="muted-text">200 Questions · 10 Units · 2024–2026 PYQs</span>
             </div>
           </div>
+
           <div className="topbar-right">
-            <Link to="/practice" className="btn btn-sm btn-primary">
+            {!pwa.isInstalled && (
+              <button
+                type="button"
+                className="install-topbar-btn"
+                onClick={handleInstallTrigger}
+                aria-label="Install web app"
+                title="Install AE EEE Prep App"
+              >
+                <Download size={17} />
+                <span className="install-topbar-label">Install App</span>
+              </button>
+            )}
+            <Link to="/practice" className="btn btn-sm btn-primary desktop-mock-btn">
               Start 200-Q Mock
             </Link>
+            <button
+              type="button"
+              className="mobile-theme-btn"
+              onClick={() => setDarkMode(d => !d)}
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {darkMode ? <Sun size={19} /> : <Moon size={19} />}
+            </button>
           </div>
         </header>
 
         <main className="page-content">{children}</main>
       </div>
+
+      {/* Android Material 3 Bottom Navigation Bar (hidden on desktop and active exam) */}
+      {!isExamRoute && (
+        <nav className="bottom-nav" aria-label="Bottom navigation">
+          <NavLink to="/" end className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
+            <span className="bottom-nav-icon-pill">
+              <Home size={20} />
+            </span>
+            <span className="bottom-nav-label">Home</span>
+          </NavLink>
+
+          <button
+            type="button"
+            className={`bottom-nav-item ${isUnitsActive ? 'active' : ''}`}
+            onClick={() => setMobileOpen(true)}
+            aria-label="Browse 10 syllabus units"
+          >
+            <span className="bottom-nav-icon-pill">
+              <Layers size={20} />
+            </span>
+            <span className="bottom-nav-label">Units</span>
+          </button>
+
+          <NavLink to="/pyq-bank" className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
+            <span className="bottom-nav-icon-pill">
+              <FileQuestion size={20} />
+            </span>
+            <span className="bottom-nav-label">PYQs</span>
+          </NavLink>
+
+          <NavLink to="/practice" className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
+            <span className="bottom-nav-icon-pill">
+              <ClipboardCheck size={20} />
+            </span>
+            <span className="bottom-nav-label">Mock</span>
+          </NavLink>
+
+          <NavLink to="/revision" className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
+            <span className="bottom-nav-icon-pill">
+              <RotateCcw size={20} />
+            </span>
+            <span className="bottom-nav-label">Revise</span>
+          </NavLink>
+        </nav>
+      )}
+
+      {!isExamRoute && (
+        <PWAInstallBanner pwa={pwa} onOpenModal={handleInstallTrigger} />
+      )}
+      <PWAInstallModal
+        open={installModalOpen}
+        onClose={() => setInstallModalOpen(false)}
+        pwa={pwa}
+      />
+      <OfflineIndicator />
     </div>
   );
 }
