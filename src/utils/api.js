@@ -1,60 +1,137 @@
-const API_BASE = '/api';
+import { localBackend } from './localBackend';
 
-async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options
-  });
-  const data = await res.json().catch(() => ({}));
+const API_BASE = '/api';
+let useLocal = false;
+
+async function callWithFallback(path, options, localFn) {
+  if (useLocal) {
+    return localFn();
+  }
+
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      headers: { 'Content-Type': 'application/json', ...(options?.headers || {}) },
+      ...options
+    });
+  } catch {
+    // Network unreachable or offline — seamlessly use local bundle + localStorage
+    useLocal = true;
+    return localFn();
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+
+  // Static hosts like Vercel return HTML or plain 404/405 for missing /api/* routes
+  if (!isJson && (!res.ok || res.status === 200)) {
+    useLocal = true;
+    return localFn();
+  }
+
+  const data = isJson ? await res.json().catch(() => ({})) : {};
+
   if (!res.ok) {
+    // Only fall back on missing route/gateway errors that are not domain JSON errors
+    const isMissingRoute =
+      res.status === 404 &&
+      (!data.error ||
+        data.error === 'NOT_FOUND' ||
+        data.code === 'NOT_FOUND' ||
+        (typeof data.error === 'object' && data.error.code === 'NOT_FOUND'));
+    if (isMissingRoute) {
+      useLocal = true;
+      return localFn();
+    }
+    if (res.status === 405 || res.status === 502 || res.status === 503 || res.status === 504) {
+      useLocal = true;
+      return localFn();
+    }
     throw new Error(data.error || `Request failed (${res.status})`);
   }
+
   return data;
 }
 
 export const api = {
-  getDashboard: () => request('/dashboard'),
-  getUnits: () => request('/units'),
-  getUnit: (unitNumber, q = '') => request(`/units/${unitNumber}${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-  getTopic: (slug, year = '') => request(`/topics/${encodeURIComponent(slug)}${year ? `?year=${year}` : ''}`),
+  getDashboard: () => callWithFallback('/dashboard', {}, () => localBackend.getDashboard()),
+  getUnits: () => callWithFallback('/units', {}, () => localBackend.getUnits()),
+  getUnit: (unitNumber, q = '') =>
+    callWithFallback(
+      `/units/${unitNumber}${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+      {},
+      () => localBackend.getUnit(unitNumber, q)
+    ),
+  getTopic: (slug, year = '') =>
+    callWithFallback(
+      `/topics/${encodeURIComponent(slug)}${year ? `?year=${year}` : ''}`,
+      {},
+      () => localBackend.getTopic(slug, year)
+    ),
   updateTopicProgress: (slug, payload) =>
-    request(`/topics/${encodeURIComponent(slug)}/progress`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    }),
+    callWithFallback(
+      `/topics/${encodeURIComponent(slug)}/progress`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      () => localBackend.updateTopicProgress(slug, payload)
+    ),
   generateTopicPractice: (slug, limit = 15) =>
-    request(`/topics/${encodeURIComponent(slug)}/practice-set`, {
-      method: 'POST',
-      body: JSON.stringify({ limit })
-    }),
-  getTopicsIndex: () => request('/topics-index'),
+    callWithFallback(
+      `/topics/${encodeURIComponent(slug)}/practice-set`,
+      { method: 'POST', body: JSON.stringify({ limit }) },
+      () => localBackend.generateTopicPractice(slug, limit)
+    ),
+  getTopicsIndex: () => callWithFallback('/topics-index', {}, () => localBackend.getTopicsIndex()),
   getPyqs: (params = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== '' && v !== 'all') qs.set(k, String(v));
     });
-    return request(`/pyqs?${qs.toString()}`);
+    return callWithFallback(`/pyqs?${qs.toString()}`, {}, () => localBackend.getPyqs(params));
   },
   submitAttempt: (payload) =>
-    request('/attempts', { method: 'POST', body: JSON.stringify(payload) }),
+    callWithFallback(
+      '/attempts',
+      { method: 'POST', body: JSON.stringify(payload) },
+      () => localBackend.submitAttempt(payload)
+    ),
   toggleBookmark: (itemType, itemId, note = '') =>
-    request('/bookmarks/toggle', {
-      method: 'POST',
-      body: JSON.stringify({ itemType, itemId, note })
-    }),
+    callWithFallback(
+      '/bookmarks/toggle',
+      { method: 'POST', body: JSON.stringify({ itemType, itemId, note }) },
+      () => localBackend.toggleBookmark(itemType, itemId, note)
+    ),
   toggleRevision: (itemType, itemId, extra = {}) =>
-    request('/revision/toggle', {
-      method: 'POST',
-      body: JSON.stringify({ itemType, itemId, ...extra })
-    }),
+    callWithFallback(
+      '/revision/toggle',
+      { method: 'POST', body: JSON.stringify({ itemType, itemId, ...extra }) },
+      () => localBackend.toggleRevision(itemType, itemId, extra)
+    ),
   getRevision: (topicIds = []) =>
-    request(`/revision${topicIds.length ? `?topicIds=${topicIds.join(',')}` : ''}`),
+    callWithFallback(
+      `/revision${topicIds.length ? `?topicIds=${topicIds.join(',')}` : ''}`,
+      {},
+      () => localBackend.getRevision(topicIds)
+    ),
   createPracticeExam: (config) =>
-    request('/practice/create', { method: 'POST', body: JSON.stringify(config) }),
-  getPracticeAttempts: () => request('/practice/attempts'),
-  getPracticeAttempt: (id) => request(`/practice/attempts/${id}`),
+    callWithFallback(
+      '/practice/create',
+      { method: 'POST', body: JSON.stringify(config) },
+      () => localBackend.createPracticeExam(config)
+    ),
+  getPracticeAttempts: () =>
+    callWithFallback('/practice/attempts', {}, () => localBackend.getPracticeAttempts()),
+  getPracticeAttempt: (id) =>
+    callWithFallback(`/practice/attempts/${id}`, {}, () => localBackend.getPracticeAttempt(id)),
   savePracticeProgress: (id, payload) =>
-    request(`/practice/attempts/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    callWithFallback(
+      `/practice/attempts/${id}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      () => localBackend.savePracticeProgress(id, payload)
+    ),
   submitPracticeExam: (id, payload) =>
-    request(`/practice/attempts/${id}/submit`, { method: 'POST', body: JSON.stringify(payload) })
+    callWithFallback(
+      `/practice/attempts/${id}/submit`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      () => localBackend.submitPracticeExam(id, payload)
+    )
 };
