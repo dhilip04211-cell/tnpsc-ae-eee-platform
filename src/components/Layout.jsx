@@ -13,10 +13,13 @@ import {
   ChevronRight,
   Download,
   Layers,
-  Home
+  Home,
+  FolderOpen,
+  Cloud
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { PWAInstallModal, PWAInstallBanner } from './PWAInstallPrompt';
 import OfflineIndicator from './OfflineIndicator';
 
@@ -31,6 +34,8 @@ function getMobileTitle(pathname) {
   if (pathname.startsWith('/practice')) return 'Practice & Mock';
   if (pathname.startsWith('/exam/')) return 'Mock Exam';
   if (pathname.startsWith('/revision')) return 'Revision';
+  if (pathname.startsWith('/library')) return 'Drive Library';
+  if (pathname.startsWith('/reader/')) return 'Reader';
   return 'AE EEE Prep';
 }
 
@@ -41,8 +46,11 @@ export default function Layout({ children }) {
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('ae_theme') === 'dark');
   const location = useLocation();
   const pwa = usePWAInstall();
+  const workspace = useGoogleWorkspace();
 
   const isExamRoute = location.pathname.startsWith('/exam/');
+  const isReaderRoute = location.pathname.startsWith('/reader/');
+  const isFullFocusRoute = isExamRoute || isReaderRoute;
   const isUnitsActive =
     location.pathname.startsWith('/unit/') || location.pathname.startsWith('/topic/');
   const mobileTitle = getMobileTitle(location.pathname);
@@ -69,7 +77,7 @@ export default function Layout({ children }) {
   };
 
   return (
-    <div className={`app-shell ${isExamRoute ? 'exam-route-shell' : ''}`}>
+    <div className={`app-shell ${isFullFocusRoute ? 'exam-route-shell' : ''} ${isReaderRoute ? 'reader-route-shell' : ''}`}>
       {mobileOpen && (
         <div
           className="sidebar-backdrop"
@@ -114,6 +122,10 @@ export default function Layout({ children }) {
           <NavLink to="/revision" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <RotateCcw size={17} />
             <span>Revision System</span>
+          </NavLink>
+          <NavLink to="/library" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+            <FolderOpen size={17} />
+            <span>Drive Library &amp; Sync</span>
           </NavLink>
 
           <div className="nav-section-label">Official Syllabus (10 Units)</div>
@@ -183,6 +195,22 @@ export default function Layout({ children }) {
           </div>
 
           <div className="topbar-right">
+            <Link
+              to="/library"
+              className={`sync-topbar-btn sync-state-${workspace.isAuthenticated ? workspace.syncStatus : 'offline'}`}
+              title="Drive Library & Google Sheets Sync"
+            >
+              <Cloud size={15} />
+              <span className="sync-topbar-label">
+                {workspace.isAuthenticated
+                  ? workspace.syncStatus === 'syncing'
+                    ? 'Syncing'
+                    : workspace.store.spreadsheetId
+                      ? 'Synced'
+                      : 'Drive'
+                  : 'Sync'}
+              </span>
+            </Link>
             {!pwa.isInstalled && (
               <button
                 type="button"
@@ -209,11 +237,11 @@ export default function Layout({ children }) {
           </div>
         </header>
 
-        <main className="page-content">{children}</main>
+        <main className={`page-content ${isReaderRoute ? 'reader-page-content' : ''}`}>{children}</main>
       </div>
 
-      {/* Android Material 3 Bottom Navigation Bar (hidden on desktop and active exam) */}
-      {!isExamRoute && (
+      {/* Android Material 3 Bottom Navigation Bar (hidden on desktop, exam, and reader) */}
+      {!isFullFocusRoute && (
         <nav className="bottom-nav" aria-label="Bottom navigation">
           <NavLink to="/" end className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
             <span className="bottom-nav-icon-pill">
@@ -222,17 +250,12 @@ export default function Layout({ children }) {
             <span className="bottom-nav-label">Home</span>
           </NavLink>
 
-          <button
-            type="button"
-            className={`bottom-nav-item ${isUnitsActive ? 'active' : ''}`}
-            onClick={() => setMobileOpen(true)}
-            aria-label="Browse 10 syllabus units"
-          >
+          <NavLink to="/library" className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
             <span className="bottom-nav-icon-pill">
-              <Layers size={20} />
+              <FolderOpen size={20} />
             </span>
-            <span className="bottom-nav-label">Units</span>
-          </button>
+            <span className="bottom-nav-label">Library</span>
+          </NavLink>
 
           <NavLink to="/pyq-bank" className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
             <span className="bottom-nav-icon-pill">
@@ -248,16 +271,21 @@ export default function Layout({ children }) {
             <span className="bottom-nav-label">Mock</span>
           </NavLink>
 
-          <NavLink to="/revision" className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
+          <button
+            type="button"
+            className={`bottom-nav-item ${isUnitsActive ? 'active' : ''}`}
+            onClick={() => setMobileOpen(true)}
+            aria-label="Browse 10 syllabus units"
+          >
             <span className="bottom-nav-icon-pill">
-              <RotateCcw size={20} />
+              <Layers size={20} />
             </span>
-            <span className="bottom-nav-label">Revise</span>
-          </NavLink>
+            <span className="bottom-nav-label">Units</span>
+          </button>
         </nav>
       )}
 
-      {!isExamRoute && (
+      {!isFullFocusRoute && (
         <PWAInstallBanner pwa={pwa} onOpenModal={handleInstallTrigger} />
       )}
       <PWAInstallModal

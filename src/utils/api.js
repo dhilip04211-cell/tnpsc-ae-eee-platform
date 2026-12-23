@@ -1,4 +1,5 @@
 import { localBackend } from './localBackend';
+import { emitSyllabusStateChanged } from './studyStore';
 
 const API_BASE = '/api';
 let useLocal = false;
@@ -48,6 +49,11 @@ async function callWithFallback(path, options, localFn) {
       return localFn();
     }
     throw new Error(data.error || `Request failed (${res.status})`);
+  }
+
+  const method = String(options?.method || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') {
+    emitSyllabusStateChanged(`api_${path.split('/')[1] || 'update'}`);
   }
 
   return data;

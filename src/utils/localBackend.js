@@ -1,3 +1,5 @@
+import { emitSyllabusStateChanged } from './studyStore';
+
 const STORAGE_KEY = 'tnpsc_ae_eee_local_state_v1';
 
 let bundlePromise = null;
@@ -758,6 +760,7 @@ export const localBackend = {
       recordDailyActivity(state, { topicsDelta, secondsDelta: addSec });
     }
     saveState(state);
+    emitSyllabusStateChanged('progress');
 
     const updated = state.progress[topic.id];
     return {
@@ -953,6 +956,7 @@ export const localBackend = {
     });
     recordDailyActivity(state, { questionsDelta: 1, correctDelta: isCorrect, secondsDelta: Number(timeSpentSeconds || 0) });
     saveState(state);
+    emitSyllabusStateChanged('attempt');
 
     return {
       isCorrect: Boolean(isCorrect),
@@ -984,6 +988,7 @@ export const localBackend = {
       active = true;
     }
     saveState(state);
+    emitSyllabusStateChanged('bookmark');
     return { active };
   },
 
@@ -1022,6 +1027,7 @@ export const localBackend = {
       active = true;
     }
     saveState(state);
+    emitSyllabusStateChanged('revision');
     return { active };
   },
 
@@ -1321,6 +1327,7 @@ export const localBackend = {
     });
 
     saveState(state);
+    emitSyllabusStateChanged('exam_create');
 
     return {
       attemptId,
@@ -1485,6 +1492,7 @@ export const localBackend = {
 
     recordDailyActivity(state, { questionsDelta: answeredTotal, correctDelta: correctCount, secondsDelta: timeTakenSeconds });
     saveState(state);
+    emitSyllabusStateChanged('exam_submit');
 
     return formatAttemptResponse(bundle, state, id);
   }

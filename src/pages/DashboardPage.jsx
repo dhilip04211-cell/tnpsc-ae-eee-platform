@@ -10,14 +10,18 @@ import {
   AlertCircle,
   Clock,
   ArrowRight,
-  Layers
+  Layers,
+  FolderOpen,
+  FileSpreadsheet
 } from 'lucide-react';
 import { api } from '../utils/api';
+import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const workspace = useGoogleWorkspace();
 
   useEffect(() => {
     api.getDashboard()
@@ -122,6 +126,35 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Google Drive Library & Google Sheets Sync Banner */}
+      <section className="dashboard-drive-card">
+        <div className="dashboard-drive-left">
+          <div className="dashboard-drive-icons">
+            <span className="drive-mini-icon bg-blue"><FolderOpen size={19} /></span>
+            <span className="drive-mini-icon bg-green"><FileSpreadsheet size={19} /></span>
+          </div>
+          <div>
+            <h3>Drive Study Library &amp; Google Sheets Sync</h3>
+            {workspace.isAuthenticated ? (
+              <p>
+                {workspace.store.catalog?.files?.length
+                  ? `${workspace.store.catalog.files.length} Drive files · ${(workspace.store.notes || []).length} notes · ${Object.values(workspace.store.readingProgress || {}).filter(p => p.status === 'completed').length} read`
+                  : 'Connected to Google — open the library to scan your subject folders and PDFs.'}
+                {workspace.store.spreadsheetId ? ' · Synced to Google Sheets' : ' · Link a Sheet to auto-save'}
+              </p>
+            ) : (
+              <p>
+                Connect your Google account to read Drive subject PDFs in-app and save all reads, notes, and local progress to Google Sheets.
+              </p>
+            )}
+          </div>
+        </div>
+        <Link to="/library" className="btn btn-primary btn-sm dashboard-drive-btn">
+          {workspace.isAuthenticated ? 'Open Library' : 'Connect Google'}
+          <ArrowRight size={15} />
+        </Link>
       </section>
 
       {/* Insights Row: Strong/Weak Units, Recently Studied, Daily Progress */}
