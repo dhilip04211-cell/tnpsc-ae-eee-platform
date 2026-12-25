@@ -55,7 +55,7 @@ function makeClipKey({ text, language, voice }) {
   for (let i = 0; i < snippet.length; i++) {
     hash = (hash * 31 + snippet.charCodeAt(i)) | 0;
   }
-  return `v1|${language}|${voice}|${snippet.length}|${hash}`;
+  return `v2-bold|${language}|${voice}|${snippet.length}|${hash}`;
 }
 
 export async function checkServerTtsAvailable() {
@@ -71,7 +71,7 @@ export async function checkServerTtsAvailable() {
   }
 }
 
-export async function fetchTtsAudioUrl({ text, language = 'tamil', voice = 'Kore', signal }) {
+export async function fetchTtsAudioUrl({ text, language = 'tamil', voice = 'Fenrir', signal }) {
   const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
   if (!cleanText) throw new Error('Empty narration text');
 

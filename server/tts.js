@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
+import { normalizeTextForSpeech } from '../src/utils/tamilSpeech.js';
 
 function hasValidApiKey() {
   const key = String(process.env.GEMINI_API_KEY || '').trim();
@@ -24,8 +25,9 @@ const audioAi = hasValidApiKey()
     })
   : null;
 
-const ALLOWED_VOICES = new Set(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
-const MAX_TEXT_LENGTH = 3600;
+const ALLOWED_VOICES = new Set(['Fenrir', 'Charon', 'Puck', 'Kore', 'Zephyr']);
+const MAX_TEXT_LENGTH = 4400;
+const TTS_CACHE_VERSION = 'v2-bold';
 
 function getCacheDir(rootDir) {
   const dir = path.join(rootDir, 'data', 'tts-cache');
@@ -38,7 +40,7 @@ function getCacheDir(rootDir) {
 function makeCacheKey(text, language, voice, style) {
   return crypto
     .createHash('sha256')
-    .update(`${language}|${voice}|${style}|${text}`)
+    .update(`${TTS_CACHE_VERSION}|${language}|${voice}|${style}|${text}`)
     .digest('hex');
 }
 
@@ -47,20 +49,20 @@ function getSpeechMeta(language) {
     return {
       langCode: 'ta-IN',
       style:
-        'Warm, clear, engaging Tamil engineering lecturer teaching a continuous classroom masterclass. Connect smoothly from the previous point to the next with gentle natural pauses before formulas, key takeaways, and examples. Pronounce technical English terms crisply inside natural Tamil sentences.'
+        'Bold, deep, confident, crystal-clear Tamil university professor speaking into a studio broadcast microphone. Strong vocal projection, rich steady tone, never soft or rushed. Articulate every Tamil syllable and consonant (especially ழ, ள, ல, ற, ர, ண, ன) sharply and accurately, and pronounce embedded English technical words crisply and loudly. Pause briefly and cleanly at every comma, full stop, formula, and example.'
     };
   }
   if (language === 'thanglish') {
     return {
       langCode: 'en-IN',
       style:
-        'Friendly, engaging South Indian Tamil-English engineering lecturer teaching one continuous connected class. Link concepts smoothly from basic to advanced with clear pauses around formulas and worked examples.'
+        'Bold, loud, energetic South Indian Tamil-English engineering professor speaking with studio clarity and crisp articulation. Steady confident pace with clear pauses around formulas, acronyms, and practical examples.'
     };
   }
   return {
     langCode: 'en-IN',
     style:
-      'Clear, warm, structured Indian English engineering professor giving a continuous connected lecture on electrical machines, pausing naturally between bridge transitions, formulas, and examples.'
+      'Bold, deep, authoritative, crystal-clear Indian English engineering professor speaking into a studio microphone with strong projection, sharp diction, and clean pauses around formulas and examples.'
   };
 }
 
@@ -68,14 +70,15 @@ export function isTtsConfigured() {
   return Boolean(audioAi && hasValidApiKey());
 }
 
-export async function synthesizeSpeechWav({ rootDir, text, language = 'tamil', voice = 'Kore' }) {
+export async function synthesizeSpeechWav({ rootDir, text, language = 'tamil', voice = 'Fenrir' }) {
   if (!audioAi || !hasValidApiKey()) {
     const err = new Error('Server TTS is not configured.');
     err.statusCode = 503;
     throw err;
   }
 
-  const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
+  const safeLang = language === 'english' ? 'english' : language === 'thanglish' ? 'thanglish' : 'tamil';
+  const cleanText = normalizeTextForSpeech(text, safeLang);
   if (!cleanText) {
     const err = new Error('Text is required for TTS.');
     err.statusCode = 400;
@@ -87,8 +90,7 @@ export async function synthesizeSpeechWav({ rootDir, text, language = 'tamil', v
     throw err;
   }
 
-  const safeLang = language === 'english' ? 'english' : language === 'thanglish' ? 'thanglish' : 'tamil';
-  const safeVoice = ALLOWED_VOICES.has(voice) ? voice : 'Kore';
+  const safeVoice = ALLOWED_VOICES.has(voice) ? voice : 'Fenrir';
   const meta = getSpeechMeta(safeLang);
 
   const cacheDir = getCacheDir(rootDir);

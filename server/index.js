@@ -1454,7 +1454,7 @@ const server = http.createServer(async (req, res) => {
             rootDir: ROOT_DIR,
             text: body?.text,
             language: body?.language || 'tamil',
-            voice: body?.voice || 'Kore'
+            voice: body?.voice || 'Fenrir'
           });
           res.writeHead(200, {
             'Content-Type': result.mimeType || 'audio/wav',

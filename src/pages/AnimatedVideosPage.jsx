@@ -6,6 +6,7 @@ import {
   SkipBack,
   SkipForward,
   RotateCcw,
+  RotateCw,
   Volume2,
   VolumeX,
   Maximize2,
@@ -51,16 +52,17 @@ import MachineStage from '../components/MachineAnimations';
 import MathText from '../components/MathText';
 import { emitSyllabusStateChanged } from '../utils/studyStore';
 import { checkServerTtsAvailable, fetchTtsAudioUrl } from '../utils/ttsClient';
+import { normalizeTextForSpeech } from '../utils/tamilSpeech';
 
 const VIDEO_PROGRESS_KEY = 'ae_eee_unit5_videos_v1';
 const TRANSITION_MS = 3600;
 
 const HD_VOICES = [
-  { id: 'Kore', label: 'Kore · Clear Professor' },
-  { id: 'Puck', label: 'Puck · Energetic Teacher' },
-  { id: 'Charon', label: 'Charon · Deep Calm' },
-  { id: 'Zephyr', label: 'Zephyr · Warm Bright' },
-  { id: 'Fenrir', label: 'Fenrir · Strong Clear' }
+  { id: 'Fenrir', label: 'Fenrir · Bold Clear Professor' },
+  { id: 'Charon', label: 'Charon · Deep Commanding' },
+  { id: 'Puck', label: 'Puck · Energetic Clear' },
+  { id: 'Kore', label: 'Kore · Smooth Balanced' },
+  { id: 'Zephyr', label: 'Zephyr · Warm Bright' }
 ];
 
 const SYLLABUS_PILLARS = [
@@ -69,6 +71,13 @@ const SYLLABUS_PILLARS = [
   { label: 'Induction Motors', lessons: [7, 8, 9], color: '#34d399' },
   { label: 'Synchronous & Special', lessons: [10, 11], color: '#fbbf24' }
 ];
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
 
 function loadVideoProgress() {
   try {
@@ -211,8 +220,12 @@ export default function AnimatedVideosPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [activeTab, setActiveTab] = useState('script'); // 'script' | 'points' | 'quiz'
   const [scenePct, setScenePct] = useState(0);
+  const [currentTimeSec, setCurrentTimeSec] = useState(0);
+  const [durationSec, setDurationSec] = useState(0);
+  const [seekToast, setSeekToast] = useState('');
   const [serverTtsOk, setServerTtsOk] = useState(null); // null | true | false
-  const [hdVoice, setHdVoice] = useState('Kore');
+  const [hdVoice, setHdVoice] = useState('Fenrir');
+  const [boldVoiceBoost, setBoldVoiceBoost] = useState(true);
   const [audioLoading, setAudioLoading] = useState(false);
   const [activeEngine, setActiveEngine] = useState(''); // 'hd' | 'device' | 'muted'
   const [ttsError, setTtsError] = useState('');
@@ -227,13 +240,87 @@ export default function AnimatedVideosPage() {
 
   const theaterRef = useRef(null);
   const audioElRef = useRef(null);
+  const audioFxRef = useRef(null);
   const abortRef = useRef(null);
   const timerRef = useRef(null);
+  const toastTimerRef = useRef(null);
   const transitionTimerRef = useRef(null);
   const pendingSceneIdxRef = useRef(null);
   const chunkIndexRef = useRef(0);
+  const totalChunksRef = useRef(1);
+  const loadedClipKeyRef = useRef('');
+  const resumeRef = useRef({ clipKey: '', audioTime: 0, chunkIdx: 0, mutedElapsedMs: 0 });
   const isPlayingRef = useRef(false);
   const playSessionRef = useRef(0);
+  const mutedStartedAtRef = useRef(0);
+
+  const flashSeekToast = useCallback(label => {
+    setSeekToast(label);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setSeekToast(''), 700);
+  }, []);
+
+  // Lightweight studio EQ + Compressor chain for bold, crisp Tamil vocal clarity
+  const ensureBoldAudioChain = useCallback(
+    audio => {
+      if (!audio || typeof window === 'undefined') return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      try {
+        if (!audioFxRef.current) {
+          const ctx = new AudioCtx();
+          const source = ctx.createMediaElementSource(audio);
+          const bodyFilter = ctx.createBiquadFilter();
+          bodyFilter.type = 'lowshelf';
+          bodyFilter.frequency.value = 180;
+          bodyFilter.gain.value = boldVoiceBoost ? 3 : 0;
+
+          const clarityFilter = ctx.createBiquadFilter();
+          clarityFilter.type = 'peaking';
+          clarityFilter.frequency.value = 3200;
+          clarityFilter.Q.value = 1.1;
+          clarityFilter.gain.value = boldVoiceBoost ? 3.5 : 0;
+
+          const compressor = ctx.createDynamicsCompressor();
+          compressor.threshold.value = -20;
+          compressor.knee.value = 16;
+          compressor.ratio.value = 3.2;
+          compressor.attack.value = 0.008;
+          compressor.release.value = 0.14;
+
+          const makeupGain = ctx.createGain();
+          makeupGain.gain.value = boldVoiceBoost ? 1.24 : 1.0;
+
+          source.connect(bodyFilter);
+          bodyFilter.connect(clarityFilter);
+          clarityFilter.connect(compressor);
+          compressor.connect(makeupGain);
+          makeupGain.connect(ctx.destination);
+
+          audioFxRef.current = { ctx, bodyFilter, clarityFilter, makeupGain };
+        }
+        const fx = audioFxRef.current;
+        fx.bodyFilter.gain.value = boldVoiceBoost ? 3 : 0;
+        fx.clarityFilter.gain.value = boldVoiceBoost ? 3.5 : 0;
+        fx.makeupGain.gain.value = boldVoiceBoost ? 1.24 : 1.0;
+        if (fx.ctx.state === 'suspended') {
+          fx.ctx.resume().catch(() => {});
+        }
+      } catch {
+        // Fallback safely to unmodified <audio> playback if browser restricts AudioContext
+      }
+    },
+    [boldVoiceBoost]
+  );
+
+  // Sync Bold Voice Boost changes live while audio is playing
+  useEffect(() => {
+    const fx = audioFxRef.current;
+    if (!fx) return;
+    fx.bodyFilter.gain.value = boldVoiceBoost ? 3 : 0;
+    fx.clarityFilter.gain.value = boldVoiceBoost ? 3.5 : 0;
+    fx.makeupGain.gain.value = boldVoiceBoost ? 1.24 : 1.0;
+  }, [boldVoiceBoost]);
 
   useEffect(() => {
     isPlayingRef.current = isPlaying;
@@ -335,40 +422,72 @@ export default function AnimatedVideosPage() {
     }
   }, []);
 
-  const stopPlaybackMedia = useCallback(() => {
-    playSessionRef.current += 1;
-    setAudioLoading(false);
-    setFinaleSpeaking(false);
-    if (abortRef.current) {
-      try {
-        abortRef.current.abort();
-      } catch {
-        // Ignore abort errors
+  const currentClipKey = `${scene.id}|${audioLang}|${hdVoice}|${lectureMode}|${lectureDepth}|${muted ? 'm' : 'a'}`;
+
+  const resetPlaybackPosition = useCallback(() => {
+    resumeRef.current = { clipKey: '', audioTime: 0, chunkIdx: 0, mutedElapsedMs: 0 };
+    chunkIndexRef.current = 0;
+    mutedStartedAtRef.current = 0;
+    setCurrentTimeSec(0);
+    setScenePct(0);
+  }, []);
+
+  const stopPlaybackMedia = useCallback(
+    (preservePosition = false) => {
+      playSessionRef.current += 1;
+      setAudioLoading(false);
+      setFinaleSpeaking(false);
+      if (abortRef.current) {
+        try {
+          abortRef.current.abort();
+        } catch {
+          // Ignore abort errors
+        }
+        abortRef.current = null;
       }
-      abortRef.current = null;
-    }
-    if (audioElRef.current) {
-      try {
-        audioElRef.current.pause();
-        audioElRef.current.onended = null;
-        audioElRef.current.ontimeupdate = null;
-        audioElRef.current.onerror = null;
-      } catch {
-        // Ignore audio errors
+      if (audioElRef.current) {
+        try {
+          if (preservePosition && audioElRef.current.currentTime > 0 && loadedClipKeyRef.current) {
+            resumeRef.current = {
+              ...resumeRef.current,
+              clipKey: loadedClipKeyRef.current,
+              audioTime: audioElRef.current.currentTime
+            };
+          }
+          audioElRef.current.pause();
+          audioElRef.current.onended = null;
+          audioElRef.current.ontimeupdate = null;
+          audioElRef.current.onerror = null;
+        } catch {
+          // Ignore audio errors
+        }
       }
-    }
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    if (speechSupported) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // Ignore cancel errors
+      if (timerRef.current) {
+        if (preservePosition && mutedStartedAtRef.current > 0) {
+          resumeRef.current = {
+            ...resumeRef.current,
+            mutedElapsedMs: Math.max(0, Date.now() - mutedStartedAtRef.current)
+          };
+        }
+        clearInterval(timerRef.current);
+        timerRef.current = null;
       }
-    }
-  }, [speechSupported]);
+      if (preservePosition && chunkIndexRef.current > 0) {
+        resumeRef.current = {
+          ...resumeRef.current,
+          chunkIdx: chunkIndexRef.current
+        };
+      }
+      if (speechSupported) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // Ignore cancel errors
+        }
+      }
+    },
+    [speechSupported]
+  );
 
   // Persist last position for "Resume Where Teacher Stopped"
   useEffect(() => {
@@ -476,26 +595,38 @@ export default function AnimatedVideosPage() {
     [audioLang, lectureMode, lectureDepth]
   );
 
-  // Start playback with HD Gemini Tamil TTS first, falling back cleanly to browser Web Speech API
+  // Start / Resume playback with TRUE pause memory (no restart back to 0:00!)
   useEffect(() => {
-    stopPlaybackMedia();
+    stopPlaybackMedia(true);
     setTtsError('');
     if (!isPlaying || chapterTransition || showFinale) return undefined;
 
     const mySession = playSessionRef.current;
     const narrationText = getNarrationFor(scene, lesson.lessonNumber, safeSceneIdx);
+    const sameClip = resumeRef.current.clipKey === currentClipKey;
+    if (!sameClip) {
+      resumeRef.current = { clipKey: currentClipKey, audioTime: 0, chunkIdx: 0, mutedElapsedMs: 0 };
+      chunkIndexRef.current = 0;
+      setCurrentTimeSec(0);
+      setScenePct(0);
+    }
 
-    const startDeviceSpeechFallback = () => {
+    const startDeviceSpeechFallback = (overrideChunkIdx = null) => {
       if (playSessionRef.current !== mySession || !isPlayingRef.current) return;
       setActiveEngine('device');
       setAudioLoading(false);
+      const estDurationSec = Math.max(12, Math.round(narrationText.length / 13.5));
+      setDurationSec(estDurationSec);
 
       if (!speechSupported) {
-        const durationMs = Math.max(6000, ((scene.durationSec || 24) * 1000) / speed);
-        const startedAt = Date.now();
+        const durationMs = Math.max(6000, ((scene.durationSec || estDurationSec) * 1000) / speed);
+        const startOffsetMs = sameClip ? Math.min(durationMs - 500, resumeRef.current.mutedElapsedMs || 0) : 0;
+        mutedStartedAtRef.current = Date.now() - startOffsetMs;
         timerRef.current = setInterval(() => {
           if (playSessionRef.current !== mySession) return;
-          const pct = Math.min(100, ((Date.now() - startedAt) / durationMs) * 100);
+          const elapsedMs = Date.now() - mutedStartedAtRef.current;
+          const pct = Math.min(100, (elapsedMs / durationMs) * 100);
+          setCurrentTimeSec(Math.min(estDurationSec, (pct / 100) * estDurationSec));
           setScenePct(pct);
           if (pct >= 100) {
             clearInterval(timerRef.current);
@@ -506,8 +637,17 @@ export default function AnimatedVideosPage() {
         return;
       }
 
-      const chunks = splitSpeechChunks(narrationText);
-      chunkIndexRef.current = 0;
+      const spokenText = normalizeTextForSpeech(narrationText, audioLang);
+      const chunks = splitSpeechChunks(spokenText);
+      totalChunksRef.current = Math.max(1, chunks.length);
+      const initialIdx =
+        overrideChunkIdx !== null
+          ? overrideChunkIdx
+          : sameClip
+            ? Math.min(Math.max(0, chunks.length - 1), resumeRef.current.chunkIdx || 0)
+            : 0;
+      chunkIndexRef.current = initialIdx;
+
       const selectedVoice =
         (manualVoiceUri && voices.find(v => v.voiceURI === manualVoiceUri)) ||
         pickBestBrowserVoice(voices, audioLang);
@@ -519,9 +659,14 @@ export default function AnimatedVideosPage() {
           handleSceneComplete();
           return;
         }
-        setScenePct(Math.round(((idx + 0.2) / Math.max(1, chunks.length)) * 100));
+        resumeRef.current = { ...resumeRef.current, clipKey: currentClipKey, chunkIdx: idx };
+        const pct = Math.round(((idx + 0.15) / Math.max(1, chunks.length)) * 100);
+        setScenePct(pct);
+        setCurrentTimeSec(Math.round((pct / 100) * estDurationSec));
         const utter = new SpeechSynthesisUtterance(chunks[idx]);
-        utter.rate = speed;
+        utter.rate = audioLang === 'tamil' && speed === 1 ? 0.94 : speed;
+        utter.pitch = boldVoiceBoost ? 0.92 : 1.0;
+        utter.volume = 1.0;
         if (selectedVoice) {
           utter.voice = selectedVoice;
           utter.lang = selectedVoice.lang;
@@ -547,14 +692,19 @@ export default function AnimatedVideosPage() {
       speakNext();
     };
 
-    // Muted mode: smooth visual timer only
+    // Muted mode: smooth visual timer with true pause/resume
     if (muted) {
       setActiveEngine('muted');
-      const durationMs = Math.max(6000, ((scene.durationSec || 24) * 1000) / speed);
-      const startedAt = Date.now();
+      const estSec = Math.max(12, scene.durationSec || 24);
+      setDurationSec(estSec);
+      const durationMs = Math.max(6000, (estSec * 1000) / speed);
+      const startOffsetMs = sameClip ? Math.min(durationMs - 500, Math.max(0, resumeRef.current.mutedElapsedMs || 0)) : 0;
+      mutedStartedAtRef.current = Date.now() - startOffsetMs;
       timerRef.current = setInterval(() => {
         if (playSessionRef.current !== mySession) return;
-        const pct = Math.min(100, ((Date.now() - startedAt) / durationMs) * 100);
+        const elapsedMs = Date.now() - mutedStartedAtRef.current;
+        const pct = Math.min(100, (elapsedMs / durationMs) * 100);
+        setCurrentTimeSec(Math.min(estSec, (pct / 100) * estSec));
         setScenePct(pct);
         if (pct >= 100) {
           clearInterval(timerRef.current);
@@ -562,7 +712,66 @@ export default function AnimatedVideosPage() {
           handleSceneComplete();
         }
       }, 250);
-      return () => stopPlaybackMedia();
+      return () => stopPlaybackMedia(true);
+    }
+
+    const wireAndPlayHdAudio = (audio, targetStartSec = 0) => {
+      audio.volume = 1.0;
+      audio.playbackRate = speed;
+      ensureBoldAudioChain(audio);
+      const applySeekAndPlay = () => {
+        if (playSessionRef.current !== mySession || !isPlayingRef.current) return;
+        const dur = audio.duration || 0;
+        if (dur > 0) setDurationSec(dur);
+        if (targetStartSec > 0 && dur > 0) {
+          try {
+            audio.currentTime = Math.min(Math.max(0, targetStartSec), Math.max(0, dur - 0.3));
+          } catch {
+            // Ignore seek before readyState
+          }
+        }
+        audio.play().catch(() => {
+          if (playSessionRef.current === mySession) startDeviceSpeechFallback();
+        });
+      };
+
+      audio.ontimeupdate = () => {
+        if (playSessionRef.current !== mySession || !audio.duration) return;
+        setDurationSec(audio.duration);
+        setCurrentTimeSec(audio.currentTime);
+        setScenePct(Math.min(99.5, (audio.currentTime / audio.duration) * 100));
+        resumeRef.current = { ...resumeRef.current, clipKey: currentClipKey, audioTime: audio.currentTime };
+      };
+      audio.onended = () => {
+        if (playSessionRef.current !== mySession) return;
+        resumeRef.current = { clipKey: '', audioTime: 0, chunkIdx: 0, mutedElapsedMs: 0 };
+        handleSceneComplete();
+      };
+      audio.onerror = () => {
+        if (playSessionRef.current !== mySession) return;
+        startDeviceSpeechFallback();
+      };
+      if (audio.readyState >= 1) {
+        applySeekAndPlay();
+      } else {
+        audio.onloadedmetadata = () => {
+          audio.onloadedmetadata = null;
+          applySeekAndPlay();
+        };
+      }
+    };
+
+    // Fast path: if THIS exact clip is already loaded in <audio>, resume instantaneously!
+    if (
+      serverTtsOk !== false &&
+      audioElRef.current &&
+      audioElRef.current.src &&
+      loadedClipKeyRef.current === currentClipKey
+    ) {
+      setActiveEngine('hd');
+      setAudioLoading(false);
+      wireAndPlayHdAudio(audioElRef.current, sameClip ? resumeRef.current.audioTime || 0 : 0);
+      return () => stopPlaybackMedia(true);
     }
 
     // Try crystal-clear HD Server TTS first if available or unknown
@@ -585,23 +794,9 @@ export default function AnimatedVideosPage() {
 
           const audio = audioElRef.current || new Audio();
           audioElRef.current = audio;
+          loadedClipKeyRef.current = currentClipKey;
           audio.src = url;
-          audio.playbackRate = speed;
-          audio.ontimeupdate = () => {
-            if (playSessionRef.current !== mySession || !audio.duration) return;
-            setScenePct(Math.min(99, (audio.currentTime / audio.duration) * 100));
-          };
-          audio.onended = () => {
-            if (playSessionRef.current !== mySession) return;
-            handleSceneComplete();
-          };
-          audio.onerror = () => {
-            if (playSessionRef.current !== mySession) return;
-            startDeviceSpeechFallback();
-          };
-          audio.play().catch(() => {
-            if (playSessionRef.current === mySession) startDeviceSpeechFallback();
-          });
+          wireAndPlayHdAudio(audio, sameClip ? resumeRef.current.audioTime || 0 : 0);
 
           // Silently prefetch NEXT scene — even across lesson boundaries!
           if (safeSceneIdx < lesson.scenes.length - 1) {
@@ -635,7 +830,7 @@ export default function AnimatedVideosPage() {
     }
 
     return () => {
-      stopPlaybackMedia();
+      stopPlaybackMedia(true);
     };
   }, [
     isPlaying,
@@ -648,6 +843,9 @@ export default function AnimatedVideosPage() {
     lessonIdx,
     audioLang,
     hdVoice,
+    currentClipKey,
+    boldVoiceBoost,
+    ensureBoldAudioChain,
     speed,
     muted,
     serverTtsOk,
@@ -662,7 +860,8 @@ export default function AnimatedVideosPage() {
   // Cleanup on unmount
   useEffect(() => () => {
     clearTransitionTimer();
-    stopPlaybackMedia();
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    stopPlaybackMedia(false);
   }, [clearTransitionTimer, stopPlaybackMedia]);
 
   // Reset scene when lesson changes (respecting pending jump index for Resume)
@@ -675,6 +874,7 @@ export default function AnimatedVideosPage() {
     } else {
       setSceneIdx(0);
     }
+    setCurrentTimeSec(0);
     setScenePct(0);
     setQuizAnswers({});
   }, [lesson.slug, clearTransitionTimer]);
@@ -703,30 +903,128 @@ export default function AnimatedVideosPage() {
     }
   }, [isFullscreen]);
 
-  // Keyboard shortcuts
+  // Real video-style Rewind (-10s) / Forward (+10s)
+  const handleSeekBySeconds = useCallback(
+    deltaSec => {
+      const audio = audioElRef.current;
+      if (activeEngine === 'hd' && audio && loadedClipKeyRef.current === currentClipKey && audio.duration > 0) {
+        const nextTime = Math.min(Math.max(0, audio.currentTime + deltaSec), Math.max(0, audio.duration - 0.25));
+        try {
+          audio.currentTime = nextTime;
+        } catch {
+          // Ignore seek errors
+        }
+        resumeRef.current = { ...resumeRef.current, clipKey: currentClipKey, audioTime: nextTime };
+        setCurrentTimeSec(nextTime);
+        setScenePct(Math.min(99.5, (nextTime / audio.duration) * 100));
+      } else if (activeEngine === 'muted') {
+        const estSec = Math.max(12, durationSec || scene.durationSec || 24);
+        const durationMs = Math.max(6000, (estSec * 1000) / speed);
+        const currMs = isPlaying ? Date.now() - mutedStartedAtRef.current : resumeRef.current.mutedElapsedMs || 0;
+        const nextMs = Math.min(Math.max(0, currMs + (deltaSec * 1000) / speed), Math.max(0, durationMs - 250));
+        resumeRef.current = { ...resumeRef.current, clipKey: currentClipKey, mutedElapsedMs: nextMs };
+        mutedStartedAtRef.current = Date.now() - nextMs;
+        const pct = Math.min(99.5, (nextMs / durationMs) * 100);
+        setCurrentTimeSec((pct / 100) * estSec);
+        setScenePct(pct);
+      } else {
+        // Device speech fallback: jump ±1 sentence chunk cleanly
+        const total = Math.max(1, totalChunksRef.current);
+        const deltaChunks = deltaSec > 0 ? 1 : -1;
+        const nextIdx = Math.min(Math.max(0, chunkIndexRef.current + deltaChunks), total - 1);
+        chunkIndexRef.current = nextIdx;
+        resumeRef.current = { ...resumeRef.current, clipKey: currentClipKey, chunkIdx: nextIdx };
+        const pct = Math.round(((nextIdx + 0.15) / total) * 100);
+        const estSec = Math.max(12, durationSec || scene.durationSec || 24);
+        setScenePct(pct);
+        setCurrentTimeSec((pct / 100) * estSec);
+        if (isPlaying) {
+          stopPlaybackMedia(true);
+          setIsPlaying(false);
+          setTimeout(() => setIsPlaying(true), 40);
+        }
+      }
+      flashSeekToast(deltaSec > 0 ? `+${deltaSec}s` : `${deltaSec}s`);
+    },
+    [activeEngine, currentClipKey, durationSec, flashSeekToast, isPlaying, scene.durationSec, speed, stopPlaybackMedia]
+  );
+
+  // Interactive Scrub Bar seeking (0..100%)
+  const handleSeekToPct = useCallback(
+    rawPct => {
+      const pct = Math.min(100, Math.max(0, Number(rawPct) || 0));
+      const audio = audioElRef.current;
+      if (activeEngine === 'hd' && audio && loadedClipKeyRef.current === currentClipKey && audio.duration > 0) {
+        const nextTime = (pct / 100) * audio.duration;
+        try {
+          audio.currentTime = Math.min(nextTime, Math.max(0, audio.duration - 0.25));
+        } catch {
+          // Ignore seek errors
+        }
+        resumeRef.current = { ...resumeRef.current, clipKey: currentClipKey, audioTime: nextTime };
+        setCurrentTimeSec(nextTime);
+        setScenePct(pct);
+      } else if (activeEngine === 'muted') {
+        const estSec = Math.max(12, durationSec || scene.durationSec || 24);
+        const durationMs = Math.max(6000, (estSec * 1000) / speed);
+        const nextMs = (pct / 100) * durationMs;
+        resumeRef.current = { ...resumeRef.current, clipKey: currentClipKey, mutedElapsedMs: nextMs };
+        mutedStartedAtRef.current = Date.now() - nextMs;
+        setCurrentTimeSec((pct / 100) * estSec);
+        setScenePct(pct);
+      } else {
+        const total = Math.max(1, totalChunksRef.current);
+        const nextIdx = Math.min(total - 1, Math.floor((pct / 100) * total));
+        chunkIndexRef.current = nextIdx;
+        resumeRef.current = { ...resumeRef.current, clipKey: currentClipKey, chunkIdx: nextIdx };
+        const estSec = Math.max(12, durationSec || scene.durationSec || 24);
+        setScenePct(pct);
+        setCurrentTimeSec((pct / 100) * estSec);
+        if (isPlaying) {
+          stopPlaybackMedia(true);
+          setIsPlaying(false);
+          setTimeout(() => setIsPlaying(true), 40);
+        }
+      }
+    },
+    [activeEngine, currentClipKey, durationSec, isPlaying, scene.durationSec, speed, stopPlaybackMedia]
+  );
+
+  // Keyboard shortcuts (YouTube-style: Space/K Pause-Resume, J/L -10s/+10s, Arrows Prev/Next scene)
   useEffect(() => {
     const onKey = e => {
       if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-      if (e.key === ' ') {
+      if (e.key === ' ' || e.key === 'k' || e.key === 'K') {
         e.preventDefault();
         if (chapterTransition) {
           proceedToNextLessonNow(chapterTransition.nextLesson);
         } else {
           setShowFinale(false);
-          setIsPlaying(p => !p);
+          setIsPlaying(p => {
+            flashSeekToast(p ? 'Paused' : 'Playing');
+            return !p;
+          });
         }
+      } else if (e.key === 'l' || e.key === 'L' || (e.shiftKey && e.key === 'ArrowRight')) {
+        e.preventDefault();
+        handleSeekBySeconds(10);
+      } else if (e.key === 'j' || e.key === 'J' || (e.shiftKey && e.key === 'ArrowLeft')) {
+        e.preventDefault();
+        handleSeekBySeconds(-10);
       } else if (e.key === 'ArrowRight') {
         if (safeSceneIdx < lesson.scenes.length - 1) {
+          resetPlaybackPosition();
           setSceneIdx(i => i + 1);
-          setScenePct(0);
         } else if (lessonIdx < UNIT5_VIDEO_LESSONS.length - 1) {
+          resetPlaybackPosition();
           proceedToNextLessonNow(UNIT5_VIDEO_LESSONS[lessonIdx + 1]);
         }
       } else if (e.key === 'ArrowLeft') {
         if (safeSceneIdx > 0) {
+          resetPlaybackPosition();
           setSceneIdx(i => i - 1);
-          setScenePct(0);
         } else if (lessonIdx > 0) {
+          resetPlaybackPosition();
           const prevL = UNIT5_VIDEO_LESSONS[lessonIdx - 1];
           pendingSceneIdxRef.current = prevL.scenes.length - 1;
           navigate(`/unit/5/animated-videos/${prevL.slug}`);
@@ -737,7 +1035,18 @@ export default function AnimatedVideosPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [chapterTransition, isFullscreen, lesson.scenes.length, lessonIdx, navigate, proceedToNextLessonNow, safeSceneIdx]);
+  }, [
+    chapterTransition,
+    flashSeekToast,
+    handleSeekBySeconds,
+    isFullscreen,
+    lesson.scenes.length,
+    lessonIdx,
+    navigate,
+    proceedToNextLessonNow,
+    resetPlaybackPosition,
+    safeSceneIdx
+  ]);
 
   const handleStartCompleteLecture = () => {
     clearTransitionTimer();
@@ -784,15 +1093,19 @@ export default function AnimatedVideosPage() {
           const audio = audioElRef.current || new Audio();
           audioElRef.current = audio;
           audio.src = url;
+          audio.volume = 1.0;
           audio.playbackRate = speed;
+          ensureBoldAudioChain(audio);
           audio.onended = () => setFinaleSpeaking(false);
           audio.onerror = () => setFinaleSpeaking(false);
           audio.play().catch(() => setFinaleSpeaking(false));
         })
         .catch(() => setFinaleSpeaking(false));
     } else if (speechSupported) {
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.rate = speed;
+      const utter = new SpeechSynthesisUtterance(normalizeTextForSpeech(text, audioLang));
+      utter.rate = audioLang === 'tamil' && speed === 1 ? 0.94 : speed;
+      utter.pitch = boldVoiceBoost ? 0.92 : 1.0;
+      utter.volume = 1.0;
       const v = pickBestBrowserVoice(voices, audioLang);
       if (v) {
         utter.voice = v;
@@ -821,9 +1134,10 @@ export default function AnimatedVideosPage() {
     clearTransitionTimer();
     setChapterTransition(null);
     setShowFinale(false);
-    setScenePct(0);
-    stopPlaybackMedia();
+    resetPlaybackPosition();
+    stopPlaybackMedia(false);
     setIsPlaying(false);
+    flashSeekToast('Replaying');
     setTimeout(() => setIsPlaying(true), 60);
   };
 
@@ -1142,22 +1456,53 @@ export default function AnimatedVideosPage() {
                 </div>
               )}
 
+              {seekToast && (
+                <div className="av-seek-toast" aria-live="polite">
+                  {seekToast}
+                </div>
+              )}
+
               {!isPlaying && !audioLoading && !chapterTransition && !showFinale && (
-                <button
-                  type="button"
-                  className="av-big-play-overlay"
-                  onClick={e => {
-                    e.stopPropagation();
-                    setIsPlaying(true);
-                  }}
-                  aria-label="Play animated video"
-                >
-                  <Play size={32} fill="currentColor" />
-                  <span>
-                    {lectureMode ? 'Continue Lecture in ' : 'Play with Clear '}
-                    {audioLang === 'tamil' ? 'தமிழ்' : audioLang === 'english' ? 'English' : 'Thanglish'}
-                  </span>
-                </button>
+                <div className="av-paused-cluster" onClick={e => e.stopPropagation()}>
+                  {scenePct > 0.5 && (
+                    <button
+                      type="button"
+                      className="av-stage-skip-btn"
+                      onClick={() => handleSeekBySeconds(-10)}
+                      title="Rewind 10 seconds (J)"
+                    >
+                      <RotateCcw size={18} />
+                      <span>−10s</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="av-big-play-overlay"
+                    onClick={() => {
+                      setIsPlaying(true);
+                      flashSeekToast(scenePct > 0.5 ? 'Resumed' : 'Playing');
+                    }}
+                    aria-label={scenePct > 0.5 ? 'Resume animated video' : 'Play animated video'}
+                  >
+                    <Play size={30} fill="currentColor" />
+                    <span>
+                      {scenePct > 0.5
+                        ? `Resume (${formatTime(currentTimeSec)})`
+                        : `${lectureMode ? 'Play Lecture in ' : 'Play in '}${audioLang === 'tamil' ? 'தமிழ்' : audioLang === 'english' ? 'English' : 'Thanglish'}`}
+                    </span>
+                  </button>
+                  {scenePct > 0.5 && (
+                    <button
+                      type="button"
+                      className="av-stage-skip-btn"
+                      onClick={() => handleSeekBySeconds(10)}
+                      title="Forward 10 seconds (L)"
+                    >
+                      <RotateCw size={18} />
+                      <span>+10s</span>
+                    </button>
+                  )}
+                </div>
               )}
 
               {showCaptions && !clearView && !chapterTransition && !showFinale && (
@@ -1238,11 +1583,38 @@ export default function AnimatedVideosPage() {
               })}
             </div>
 
+            {/* Interactive Video Scrub / Seek Bar with Live Time */}
+            <div className="av-scrub-row">
+              <span className="av-time-label">{formatTime(currentTimeSec)}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={0.2}
+                value={Number.isFinite(scenePct) ? scenePct : 0}
+                onChange={e => handleSeekToPct(e.target.value)}
+                className="av-scrub-slider"
+                aria-label="Seek position inside current scene"
+                style={{ '--scrub-pct': `${Math.min(100, Math.max(0, scenePct))}%` }}
+              />
+              <span className="av-time-label">{formatTime(durationSec || scene.durationSec || 24)}</span>
+            </div>
+
             {/* Transport & Voice Controls */}
             <div className="av-controls-bar">
               <div className="av-ctrl-group">
-                <button type="button" className="av-ctrl-btn" onClick={handlePrevScene} title="Previous Scene">
+                <button type="button" className="av-ctrl-btn" onClick={handlePrevScene} title="Previous Scene (←)">
                   <SkipBack size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="av-ctrl-btn av-skip10-btn"
+                  onClick={() => handleSeekBySeconds(-10)}
+                  title="Rewind 10 seconds (J)"
+                  aria-label="Rewind 10 seconds"
+                >
+                  <RotateCcw size={15} />
+                  <span>10</span>
                 </button>
                 <button
                   type="button"
@@ -1252,10 +1624,13 @@ export default function AnimatedVideosPage() {
                       proceedToNextLessonNow(chapterTransition.nextLesson);
                     } else {
                       setShowFinale(false);
-                      setIsPlaying(p => !p);
+                      setIsPlaying(p => {
+                        flashSeekToast(p ? 'Paused' : scenePct > 0.5 ? 'Resumed' : 'Playing');
+                        return !p;
+                      });
                     }
                   }}
-                  title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+                  title={isPlaying ? 'Pause (Space / K)' : 'Play / Resume (Space / K)'}
                 >
                   {audioLoading ? (
                     <Loader2 size={19} className="av-spin-icon" />
@@ -1265,11 +1640,21 @@ export default function AnimatedVideosPage() {
                     <Play size={19} fill="currentColor" />
                   )}
                 </button>
-                <button type="button" className="av-ctrl-btn" onClick={handleNextScene} title="Next Scene">
+                <button
+                  type="button"
+                  className="av-ctrl-btn av-skip10-btn"
+                  onClick={() => handleSeekBySeconds(10)}
+                  title="Forward 10 seconds (L)"
+                  aria-label="Forward 10 seconds"
+                >
+                  <RotateCw size={15} />
+                  <span>10</span>
+                </button>
+                <button type="button" className="av-ctrl-btn" onClick={handleNextScene} title="Next Scene (→)">
                   <SkipForward size={18} />
                 </button>
-                <button type="button" className="av-ctrl-btn" onClick={handleReplayScene} title="Replay Scene">
-                  <RotateCcw size={16} />
+                <button type="button" className="av-ctrl-btn" onClick={handleReplayScene} title="Restart Scene from 0:00">
+                  <RotateCcw size={15} />
                 </button>
                 <button
                   type="button"
@@ -1307,10 +1692,20 @@ export default function AnimatedVideosPage() {
                   aria-label="Playback speed"
                 >
                   <option value={0.75}>0.75x</option>
+                  <option value={0.9}>0.9x</option>
                   <option value={1}>1.0x</option>
                   <option value={1.25}>1.25x</option>
                   <option value={1.5}>1.5x</option>
                 </select>
+
+                <label className="av-auto-toggle" title="Studio vocal clarity, deeper bold tone, and balanced loudness">
+                  <input
+                    type="checkbox"
+                    checked={boldVoiceBoost}
+                    onChange={e => setBoldVoiceBoost(e.target.checked)}
+                  />
+                  <span>Bold Voice</span>
+                </label>
 
                 {serverTtsOk !== false ? (
                   <select
