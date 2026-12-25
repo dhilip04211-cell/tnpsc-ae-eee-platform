@@ -10,7 +10,9 @@ import {
   BookOpen,
   ArrowRight,
   ClipboardCheck,
-  Sigma
+  Sigma,
+  Film,
+  PlayCircle
 } from 'lucide-react';
 import { api } from '../utils/api';
 
@@ -50,6 +52,7 @@ export default function UnitPage() {
   if (!data) return null;
 
   const { unit, topics } = data;
+  const isElectricMachines = Number(unit.unitNumber) === 5;
 
   return (
     <div className="unit-page">
@@ -61,6 +64,11 @@ export default function UnitPage() {
           </div>
           <div className="unit-header-actions">
             <span className="weight-pill-lg">{unit.questionWeightage} Questions Weightage</span>
+            {isElectricMachines && (
+              <Link to="/unit/5/animated-videos" className="btn btn-video-cta">
+                <Film size={17} /> Animated Videos
+              </Link>
+            )}
             <button type="button" className="btn btn-primary" onClick={startUnitPractice}>
               <ClipboardCheck size={17} /> Practice Unit {unit.romanNumeral}
             </button>
@@ -82,6 +90,22 @@ export default function UnitPage() {
           </div>
         </div>
       </div>
+
+      {/* Unit V Exclusive Menu Switcher */}
+      {isElectricMachines && (
+        <div className="unit-subnav-bar" role="tablist" aria-label="Unit V menus">
+          <span className="unit-subnav-tab active" role="tab" aria-selected="true">
+            <BookOpen size={16} />
+            <span>Syllabus Topics</span>
+            <span className="unit-subnav-count">{unit.totalTopics}</span>
+          </span>
+          <Link to="/unit/5/animated-videos" className="unit-subnav-tab" role="tab" aria-selected="false">
+            <Film size={16} />
+            <span>Animated Videos</span>
+            <span className="unit-subnav-tag">Tamil · Thanglish + English</span>
+          </Link>
+        </div>
+      )}
 
       {/* Search within unit */}
       <div className="unit-toolbar">
@@ -155,6 +179,15 @@ export default function UnitPage() {
                     Perf: {t.accuracyPct !== null ? `${t.accuracyPct}% (${t.correctCount}/${t.attemptedCount})` : '—'}
                   </span>
                 </div>
+                {isElectricMachines && (
+                  <Link
+                    to={`/unit/5/animated-videos/${t.slug}`}
+                    className="btn btn-video-chip btn-sm"
+                    title="Watch Animated Video (Tamil + English)"
+                  >
+                    <PlayCircle size={14} /> Watch Video
+                  </Link>
+                )}
                 <Link to={`/topic/${t.slug}`} className="btn btn-primary btn-sm">
                   Study Topic <ArrowRight size={14} />
                 </Link>

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { getDb, initSchema, ROOT_DIR, safeJsonParse, getTodayDateStr } from './db.js';
+import { synthesizeSpeechWav, isTtsConfigured } from './tts.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
@@ -23,7 +24,8 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.webp': 'image/webp',
   '.mjs': 'application/javascript; charset=utf-8',
-  '.webmanifest': 'application/manifest+json; charset=utf-8'
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.wav': 'audio/wav'
 };
 
 function sendJson(res, status, data) {
@@ -37,17 +39,21 @@ function sendJson(res, status, data) {
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
-    let raw = '';
+    const chunks = [];
+    let totalBytes = 0;
     req.on('data', chunk => {
-      raw += chunk;
-      if (raw.length > 5 * 1024 * 1024) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buf.length;
+      if (totalBytes > 5 * 1024 * 1024) {
         reject(new Error('Request body too large'));
+        return;
       }
+      chunks.push(buf);
     });
     req.on('end', () => {
-      if (!raw) return resolve({});
+      if (totalBytes === 0) return resolve({});
       try {
-        resolve(JSON.parse(raw));
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
       } catch (e) {
         reject(new Error('Invalid JSON body'));
       }
@@ -1436,7 +1442,32 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname.startsWith('/api/')) {
       if (req.method === 'GET' && pathname === '/api/health') {
-        return sendJson(res, 200, { ok: true });
+        return sendJson(res, 200, { ok: true, tts: isTtsConfigured() });
+      }
+      if (req.method === 'GET' && pathname === '/api/tts/status') {
+        return sendJson(res, 200, { available: isTtsConfigured(), provider: 'gemini-3.8-flash-lite-tts' });
+      }
+      if (req.method === 'POST' && pathname === '/api/tts') {
+        const body = await readJsonBody(req);
+        try {
+          const result = await synthesizeSpeechWav({
+            rootDir: ROOT_DIR,
+            text: body?.text,
+            language: body?.language || 'tamil',
+            voice: body?.voice || 'Kore'
+          });
+          res.writeHead(200, {
+            'Content-Type': result.mimeType || 'audio/wav',
+            'Content-Length': result.wavBuffer.length,
+            'Cache-Control': 'public, max-age=86400',
+            'X-TTS-Cached': result.cached ? '1' : '0'
+          });
+          res.end(result.wavBuffer);
+          return;
+        } catch (ttsErr) {
+          const status = ttsErr.statusCode || 502;
+          return sendJson(res, status, { error: ttsErr.message || 'TTS generation failed' });
+        }
       }
       if (req.method === 'GET' && pathname === '/api/dashboard') {
         return handleDashboard(db, res);

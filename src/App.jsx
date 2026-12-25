@@ -11,6 +11,7 @@ import ExamRunnerPage from './pages/ExamRunnerPage';
 import RevisionPage from './pages/RevisionPage';
 import DriveLibraryPage from './pages/DriveLibraryPage';
 import ReaderPage from './pages/ReaderPage';
+import AnimatedVideosPage from './pages/AnimatedVideosPage';
 
 export default function App() {
   return (
@@ -20,6 +21,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/unit/:unitNumber" element={<UnitPage />} />
+            <Route path="/unit/:unitNumber/animated-videos" element={<AnimatedVideosPage />} />
+            <Route path="/unit/:unitNumber/animated-videos/:lessonSlug" element={<AnimatedVideosPage />} />
             <Route path="/topic/:slug" element={<TopicPage />} />
             <Route path="/pyq-bank" element={<PyqBankPage />} />
             <Route path="/practice" element={<PracticePage />} />

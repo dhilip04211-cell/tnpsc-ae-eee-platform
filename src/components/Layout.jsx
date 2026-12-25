@@ -25,6 +25,7 @@ import OfflineIndicator from './OfflineIndicator';
 
 function getMobileTitle(pathname) {
   if (pathname === '/') return 'AE EEE Prep';
+  if (pathname.includes('/animated-videos')) return 'Animated Videos';
   if (pathname.startsWith('/unit/')) {
     const num = pathname.split('/')[2];
     return `Unit ${num} Syllabus`;

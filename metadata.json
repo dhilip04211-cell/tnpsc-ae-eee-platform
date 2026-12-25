@@ -1,0 +1,6 @@
+{
+  "name": "TNPSC / TNEB AE EEE Platform",
+  "description": "Assistant Engineer (Electrical & Electronics Engineering - Code 400) learning, PYQ practice, mock exam, Google Drive/Sheets sync, and Tamil animated video platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
