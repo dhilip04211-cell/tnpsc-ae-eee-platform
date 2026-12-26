@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { getDb, initSchema, ROOT_DIR, safeJsonParse, getTodayDateStr } from './db.js';
 import { synthesizeSpeechWav, isTtsConfigured } from './tts.js';
+import { explainQuestionDeeply, isTeacherConfigured } from './teacher.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
@@ -1442,7 +1443,36 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname.startsWith('/api/')) {
       if (req.method === 'GET' && pathname === '/api/health') {
-        return sendJson(res, 200, { ok: true, tts: isTtsConfigured() });
+        return sendJson(res, 200, { ok: true, tts: isTtsConfigured(), teacher: isTeacherConfigured() });
+      }
+      if (req.method === 'GET' && pathname === '/api/explain/status') {
+        return sendJson(res, 200, { available: isTeacherConfigured(), model: 'gemini-helium' });
+      }
+      if (req.method === 'POST' && pathname === '/api/explain') {
+        const body = await readJsonBody(req);
+        try {
+          const result = await explainQuestionDeeply({
+            rootDir: ROOT_DIR,
+            questionId: body?.questionId,
+            question: body?.question,
+            options: body?.options,
+            correctKey: body?.correctKey,
+            shortExplanation: body?.shortExplanation,
+            unitTitle: body?.unitTitle,
+            topicTitle: body?.topicTitle,
+            subtopic: body?.subtopic,
+            chapter: body?.chapter,
+            bookPart: body?.bookPart,
+            language: body?.language === 'ta-en' ? 'ta-en' : 'en',
+            forceRefresh: Boolean(body?.forceRefresh)
+          });
+          return sendJson(res, 200, result);
+        } catch (err) {
+          const status = Number(err?.statusCode || err?.status || 502);
+          return sendJson(res, status >= 400 && status < 600 ? status : 502, {
+            error: err?.message || 'Failed to generate teacher explanation.'
+          });
+        }
       }
       if (req.method === 'GET' && pathname === '/api/tts/status') {
         return sendJson(res, 200, { available: isTtsConfigured(), provider: 'gemini-3.8-flash-lite-tts' });

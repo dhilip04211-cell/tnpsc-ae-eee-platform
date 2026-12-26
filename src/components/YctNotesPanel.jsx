@@ -1,0 +1,680 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Bookmark,
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  FileImage,
+  FileText,
+  Maximize2,
+  Minimize2,
+  Search,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react';
+
+const NOTES_PROGRESS_KEY = 'ae_eee_yct_notes_v1';
+const ZOOM_LEVELS = [1, 1.25, 1.5, 2];
+
+function loadNotesProgress() {
+  try {
+    const raw = localStorage.getItem(NOTES_PROGRESS_KEY);
+    if (!raw) return { readPages: {}, bookmarks: {} };
+    const p = JSON.parse(raw);
+    return {
+      readPages: p && typeof p.readPages === 'object' ? p.readPages : {},
+      bookmarks: p && typeof p.bookmarks === 'object' ? p.bookmarks : {}
+    };
+  } catch {
+    return { readPages: {}, bookmarks: {} };
+  }
+}
+
+function saveNotesProgress(val) {
+  try {
+    localStorage.setItem(NOTES_PROGRESS_KEY, JSON.stringify(val));
+  } catch {
+    // ignore storage limits
+  }
+}
+
+function renderFormattedLine(text, idx) {
+  const isBullet = /^[•▪◦\-–]/.test(text);
+  const isRemember = /remember point|important point|note\s*:/i.test(text);
+  const cls = isRemember
+    ? 'yctn-line yctn-remember'
+    : isBullet
+    ? 'yctn-line yctn-bullet'
+    : 'yctn-line';
+  return (
+    <div key={idx} className={cls}>
+      {text}
+    </div>
+  );
+}
+
+function getPageImageUrl(indexData, pageNum) {
+  const tpl = indexData?.imagePathTemplate || '/data/yct-notes/pages/p-{page}.webp';
+  return tpl.replace('{page}', String(pageNum));
+}
+
+export default function YctNotesPanel({ fixedUnitNumber = null, onIndexLoaded }) {
+  const [indexData, setIndexData] = useState(null);
+  const [indexError, setIndexError] = useState('');
+  const [loadingIndex, setLoadingIndex] = useState(true);
+
+  const [selectedUnitNum, setSelectedUnitNum] = useState(
+    fixedUnitNumber ? Number(fixedUnitNumber) : 1
+  );
+  const cacheRef = useRef({});
+  const [unitData, setUnitData] = useState(null);
+  const [loadingUnit, setLoadingUnit] = useState(false);
+
+  // Default to Exact PDF Page image view so every diagram, circuit & table matches the PDF 100%
+  const [viewMode, setViewMode] = useState('page'); // page | text
+  const [activeChapterIdx, setActiveChapterIdx] = useState(0);
+  const [activePageNum, setActivePageNum] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [zoom, setZoom] = useState(1);
+  const [pageFullscreen, setPageFullscreen] = useState(false);
+  const [imgError, setImgError] = useState(false);
+
+  const [progress, setProgress] = useState(() => loadNotesProgress());
+
+  useEffect(() => {
+    if (fixedUnitNumber) {
+      setSelectedUnitNum(Number(fixedUnitNumber));
+      setActiveChapterIdx(0);
+      setActivePageNum(null);
+      setSearchQuery('');
+      setZoom(1);
+    }
+  }, [fixedUnitNumber]);
+
+  useEffect(() => {
+    saveNotesProgress(progress);
+  }, [progress]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingIndex(true);
+    fetch('/data/yct-notes/index.json')
+      .then(r => {
+        if (!r.ok) throw new Error(`Failed to load YCT Notes index (${r.status})`);
+        return r.json();
+      })
+      .then(d => {
+        if (cancelled) return;
+        setIndexData(d);
+        setLoadingIndex(false);
+        if (onIndexLoaded) onIndexLoaded(d);
+      })
+      .catch(err => {
+        if (cancelled) return;
+        setIndexError(err.message || 'Unable to load YCT Capsule Notes.');
+        setLoadingIndex(false);
+      });
+    return () => { cancelled = true; };
+  }, [onIndexLoaded]);
+
+  useEffect(() => {
+    if (!indexData || !selectedUnitNum) return;
+    setActiveChapterIdx(0);
+    setActivePageNum(null);
+    setSearchQuery('');
+    setZoom(1);
+
+    if (cacheRef.current[selectedUnitNum]) {
+      setUnitData(cacheRef.current[selectedUnitNum]);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingUnit(true);
+    fetch(`/data/yct-notes/unit-${selectedUnitNum}.json`)
+      .then(r => {
+        if (!r.ok) throw new Error(`Failed to load Unit ${selectedUnitNum} notes`);
+        return r.json();
+      })
+      .then(d => {
+        if (cancelled) return;
+        cacheRef.current[selectedUnitNum] = d;
+        setUnitData(d);
+        setLoadingUnit(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setUnitData(null);
+          setLoadingUnit(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [indexData, selectedUnitNum]);
+
+  const activeChapter = unitData?.chapters?.[activeChapterIdx] || unitData?.chapters?.[0] || null;
+  const chapterPages = activeChapter?.pages || [];
+  const currentPageObj = useMemo(() => {
+    if (!chapterPages.length) return null;
+    if (activePageNum !== null) {
+      return chapterPages.find(p => p.page === activePageNum) || chapterPages[0];
+    }
+    return chapterPages[0];
+  }, [chapterPages, activePageNum]);
+
+  const currentPageIdx = currentPageObj
+    ? chapterPages.findIndex(p => p.page === currentPageObj.page)
+    : 0;
+
+  useEffect(() => {
+    setImgError(false);
+  }, [currentPageObj?.page]);
+
+  // Keyboard navigation in Exact Page fullscreen (Esc exits, Left/Right flips pages)
+  useEffect(() => {
+    if (!pageFullscreen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setPageFullscreen(false);
+      } else if (e.key === 'ArrowRight' && currentPageIdx < chapterPages.length - 1) {
+        setActivePageNum(chapterPages[currentPageIdx + 1].page);
+      } else if (e.key === 'ArrowLeft' && currentPageIdx > 0) {
+        setActivePageNum(chapterPages[currentPageIdx - 1].page);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pageFullscreen, currentPageIdx, chapterPages]);
+
+  const toggleRead = (pageNum) => {
+    setProgress(prev => {
+      const next = { ...prev.readPages };
+      if (next[pageNum]) delete next[pageNum];
+      else next[pageNum] = true;
+      return { ...prev, readPages: next };
+    });
+  };
+
+  const toggleBookmark = (pageNum) => {
+    setProgress(prev => {
+      const next = { ...prev.bookmarks };
+      if (next[pageNum]) delete next[pageNum];
+      else next[pageNum] = true;
+      return { ...prev, bookmarks: next };
+    });
+  };
+
+  const unitReadStats = useMemo(() => {
+    if (!unitData?.chapters) return { read: 0, total: 0, pct: 0 };
+    let total = 0;
+    let read = 0;
+    for (const ch of unitData.chapters) {
+      for (const pg of ch.pages) {
+        total++;
+        if (progress.readPages[pg.page]) read++;
+      }
+    }
+    return { read, total, pct: total ? Math.round((read / total) * 100) : 0 };
+  }, [unitData, progress.readPages]);
+
+  const searchMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || !unitData?.chapters) return null;
+    const hits = [];
+    for (const ch of unitData.chapters) {
+      for (const pg of ch.pages) {
+        const lines = [...(pg.left || []), ...(pg.right || [])].filter(ln =>
+          ln.toLowerCase().includes(q)
+        );
+        if (lines.length > 0) {
+          hits.push({ chapterTitle: ch.title, page: pg.page, lines: lines.slice(0, 12) });
+        }
+      }
+    }
+    return hits;
+  }, [searchQuery, unitData]);
+
+  const stepZoom = (delta) => {
+    setZoom(prev => {
+      const idx = ZOOM_LEVELS.indexOf(prev);
+      const nextIdx = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, (idx === -1 ? 0 : idx) + delta));
+      return ZOOM_LEVELS[nextIdx];
+    });
+  };
+
+  if (loadingIndex) {
+    return (
+      <div className="yct-loading-card">
+        <div className="yct-spinner" />
+        <p>Loading YCT Capsule Notes…</p>
+      </div>
+    );
+  }
+
+  if (indexError || !indexData) {
+    return <div className="yct-error-card"><p>{indexError || 'Notes unavailable.'}</p></div>;
+  }
+
+  const currentPageNumber = currentPageObj?.page || activeChapter?.startPage || 1;
+  const pageImgUrl = getPageImageUrl(indexData, currentPageNumber);
+  const driveViewUrl = indexData.driveViewUrl;
+  const isRead = Boolean(progress.readPages[currentPageNumber]);
+  const isBookmarked = Boolean(progress.bookmarks[currentPageNumber]);
+
+  return (
+    <section className="yctn-panel">
+      {/* Header Banner */}
+      <div className="yct-hero">
+        <div className="yct-hero-copy">
+          <div className="yct-eyebrow">
+            <BookOpen size={14} /> {indexData.syllabusRef} · YCT Capsule Notes
+          </div>
+          <h2>
+            {unitData
+              ? `YCT Capsule Notes — Unit ${unitData.romanNumeral}: ${unitData.title}`
+              : 'YCT Electrical Engineering Capsule Notes'}
+          </h2>
+          <p>
+            Exact rendered PDF pages ({indexData.mappedPages} Code 400 pages across all 10 units) with every
+            circuit diagram, phasor, flowchart, formula box, and comparison table preserved verbatim. Switch to
+            Searchable Text anytime to search keywords across the unit.
+          </p>
+        </div>
+        <div className="yct-stat-grid">
+          <div className="yct-stat">
+            <span className="yct-stat-val">{unitReadStats.total || indexData.mappedPages}</span>
+            <span className="yct-stat-lbl">Pages</span>
+          </div>
+          <div className="yct-stat">
+            <span className="yct-stat-val">{unitData?.chapters?.length || 10}</span>
+            <span className="yct-stat-lbl">{unitData ? 'Chapters' : 'Units'}</span>
+          </div>
+          <div className="yct-stat">
+            <span className="yct-stat-val">{unitReadStats.read}</span>
+            <span className="yct-stat-lbl">Read</span>
+          </div>
+          <div className="yct-stat">
+            <span className="yct-stat-val">{unitReadStats.pct}%</span>
+            <span className="yct-stat-lbl">Progress</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Unit Selector Strip (for RevisionPage / multi-unit view) */}
+      {!fixedUnitNumber && (
+        <div className="yct-unit-strip" role="tablist" aria-label="Choose unit notes">
+          {indexData.units.map(u => (
+            <button
+              key={u.unitNumber}
+              type="button"
+              className={`yct-unit-pill ${selectedUnitNum === u.unitNumber ? 'active' : ''}`}
+              onClick={() => setSelectedUnitNum(u.unitNumber)}
+              title={u.title}
+            >
+              U{u.romanNumeral} <span>{u.totalPages}p</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Mode Switch + Actions */}
+      <div className="yct-toolbar">
+        <div className="yct-seg-group">
+          <button
+            type="button"
+            className={`yct-seg ${viewMode === 'page' ? 'active' : ''}`}
+            onClick={() => setViewMode('page')}
+          >
+            <FileImage size={14} /> Exact PDF Page
+          </button>
+          <button
+            type="button"
+            className={`yct-seg ${viewMode === 'text' ? 'active' : ''}`}
+            onClick={() => setViewMode('text')}
+          >
+            <FileText size={14} /> Searchable Text
+          </button>
+        </div>
+
+        <div className="yct-toolbar-right">
+          {viewMode === 'page' && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setPageFullscreen(v => !v)}
+            >
+              {pageFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              {pageFullscreen ? 'Exit Fullscreen' : 'Fullscreen Page'}
+            </button>
+          )}
+          <a
+            href={driveViewUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-secondary btn-sm"
+          >
+            <ExternalLink size={14} /> Drive PDF (p.{currentPageNumber})
+          </a>
+        </div>
+      </div>
+
+      {/* Chapter Picker inside the Unit */}
+      {unitData?.chapters?.length > 0 && (
+        <div className="yct-sub-filter-row">
+          {unitData.chapters.map((ch, idx) => (
+            <button
+              key={ch.title}
+              type="button"
+              className={`yct-filter-chip ${activeChapterIdx === idx ? 'active' : ''}`}
+              onClick={() => {
+                setActiveChapterIdx(idx);
+                setActivePageNum(ch.startPage);
+                setSearchQuery('');
+                setZoom(1);
+              }}
+            >
+              {ch.title} (pp. {ch.startPage}–{ch.endPage})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {loadingUnit ? (
+        <div className="yct-loading-card">
+          <div className="yct-spinner" />
+          <p>Loading Unit {selectedUnitNum} Capsule Notes…</p>
+        </div>
+      ) : viewMode === 'page' ? (
+        /* Exact Rendered PDF Page Image Viewer */
+        <div className={`yctn-img-shell ${pageFullscreen ? 'fullscreen' : ''}`}>
+          <div className="yctn-img-bar">
+            <div className="yctn-img-bar-meta">
+              <strong>{activeChapter?.title || 'YCT Capsule Notes'}</strong>
+              <span className="yct-meta-tag">PDF Page {currentPageNumber}</span>
+              <span className="yct-meta-tag">
+                {currentPageIdx + 1} / {chapterPages.length}
+              </span>
+            </div>
+
+            <div className="yctn-img-controls">
+              <div className="yctn-zoom-group" role="group" aria-label="Zoom controls">
+                <button
+                  type="button"
+                  className="yctn-icon-btn"
+                  disabled={zoom <= ZOOM_LEVELS[0]}
+                  onClick={() => stepZoom(-1)}
+                  title="Zoom out"
+                >
+                  <ZoomOut size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="yctn-zoom-readout"
+                  onClick={() => setZoom(1)}
+                  title="Reset zoom to fit"
+                >
+                  {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}
+                </button>
+                <button
+                  type="button"
+                  className="yctn-icon-btn"
+                  disabled={zoom >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+                  onClick={() => stepZoom(1)}
+                  title="Zoom in"
+                >
+                  <ZoomIn size={15} />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className={`btn btn-sm ${isRead ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => toggleRead(currentPageNumber)}
+              >
+                <CheckCircle2 size={14} />
+                {isRead ? 'Read' : 'Mark Read'}
+              </button>
+
+              <button
+                type="button"
+                className={`yct-bm-btn ${isBookmarked ? 'active' : ''}`}
+                onClick={() => toggleBookmark(currentPageNumber)}
+                title="Bookmark page"
+              >
+                <Bookmark size={15} fill={isBookmarked ? 'currentColor' : 'none'} />
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setPageFullscreen(v => !v)}
+              >
+                {pageFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                {pageFullscreen ? 'Exit (Esc)' : 'Expand'}
+              </button>
+            </div>
+          </div>
+
+          {/* Quick page chips */}
+          {chapterPages.length > 1 && (
+            <div className="yctn-page-strip" role="navigation" aria-label="Jump to PDF page">
+              {chapterPages.map(pg => {
+                const isActive = pg.page === currentPageNumber;
+                const pgRead = Boolean(progress.readPages[pg.page]);
+                const pgBm = Boolean(progress.bookmarks[pg.page]);
+                return (
+                  <button
+                    key={pg.page}
+                    type="button"
+                    className={`yctn-page-chip ${isActive ? 'active' : ''} ${pgRead ? 'read' : ''} ${pgBm ? 'bm' : ''}`}
+                    onClick={() => setActivePageNum(pg.page)}
+                    title={`PDF Page ${pg.page}${pgRead ? ' (Read)' : ''}${pgBm ? ' (Bookmarked)' : ''}`}
+                  >
+                    {pg.page}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Crisp rendered PDF sheet */}
+          <div className="yctn-img-viewport">
+            {imgError ? (
+              <div className="yctn-img-fallback">
+                <p>Could not load exact image for PDF page {currentPageNumber}.</p>
+                <div className="yctn-img-fallback-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setViewMode('text')}
+                  >
+                    View Searchable Text
+                  </button>
+                  <a
+                    href={driveViewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-primary btn-sm"
+                  >
+                    <ExternalLink size={14} /> Open Original PDF
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div
+                className="yctn-img-sheet"
+                style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: 'none' } : undefined}
+              >
+                <img
+                  key={pageImgUrl}
+                  src={pageImgUrl}
+                  alt={`YCT Capsule Notes — ${activeChapter?.title || ''} PDF Page ${currentPageNumber}`}
+                  className="yctn-page-img"
+                  onError={() => setImgError(true)}
+                  loading="eager"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Prev / Next Navigation Footer */}
+          <div className="yctn-img-footer">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={currentPageIdx <= 0}
+              onClick={() => setActivePageNum(chapterPages[currentPageIdx - 1].page)}
+            >
+              <ChevronLeft size={15} /> Prev Page
+            </button>
+            <span className="yct-page-info">
+              PDF Page <strong>{currentPageNumber}</strong> ({currentPageIdx + 1} of {chapterPages.length})
+              {pageFullscreen ? ' · Use ← / → arrow keys' : ''}
+            </span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={currentPageIdx >= chapterPages.length - 1}
+              onClick={() => setActivePageNum(chapterPages[currentPageIdx + 1].page)}
+            >
+              Next Page <ChevronRight size={15} />
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* Searchable Structured Two-Column Text View */
+        <div className="yctn-notes-wrap">
+          <div className="yct-search-wrap">
+            <Search size={15} className="yct-search-icon" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder={`Search formulas, rules & concepts inside Unit ${unitData?.romanNumeral || ''} notes…`}
+              className="yct-search-input"
+            />
+          </div>
+
+          {searchMatches !== null ? (
+            <div className="yct-qlist">
+              <div className="yct-result-count">
+                Found matches on {searchMatches.length} page(s)
+              </div>
+              {searchMatches.length === 0 ? (
+                <div className="empty-mini">No matching lines found in this unit's notes.</div>
+              ) : (
+                searchMatches.map(hit => (
+                  <article key={hit.page} className="yct-qcard">
+                    <div className="yct-qcard-top">
+                      <div className="yct-qcard-badges">
+                        <span className="yct-qnum">PDF p.{hit.page}</span>
+                        <span className="yct-meta-tag">{hit.chapterTitle}</span>
+                      </div>
+                      <div className="yctn-hit-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => {
+                            const idx = unitData.chapters.findIndex(c => c.title === hit.chapterTitle);
+                            if (idx >= 0) setActiveChapterIdx(idx);
+                            setActivePageNum(hit.page);
+                            setSearchQuery('');
+                            setViewMode('page');
+                          }}
+                        >
+                          <FileImage size={13} /> Exact PDF Page
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            const idx = unitData.chapters.findIndex(c => c.title === hit.chapterTitle);
+                            if (idx >= 0) setActiveChapterIdx(idx);
+                            setActivePageNum(hit.page);
+                            setSearchQuery('');
+                          }}
+                        >
+                          Text View
+                        </button>
+                      </div>
+                    </div>
+                    <div className="yctn-col-box">
+                      {hit.lines.map((ln, i) => renderFormattedLine(ln, i))}
+                    </div>
+                  </article>
+                ))
+              )}
+            </div>
+          ) : currentPageObj ? (
+            <article className="yctn-page-card">
+              <div className="yctn-page-head">
+                <div>
+                  <span className="yct-topic-code">
+                    {activeChapter?.title} · PDF Page {currentPageObj.page}
+                  </span>
+                </div>
+                <div className="yctn-page-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => setViewMode('page')}
+                  >
+                    <FileImage size={14} /> View Exact PDF Page
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${progress.readPages[currentPageObj.page] ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => toggleRead(currentPageObj.page)}
+                  >
+                    <CheckCircle2 size={14} />
+                    {progress.readPages[currentPageObj.page] ? 'Read' : 'Mark Read'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`yct-bm-btn ${progress.bookmarks[currentPageObj.page] ? 'active' : ''}`}
+                    onClick={() => toggleBookmark(currentPageObj.page)}
+                    title="Bookmark page"
+                  >
+                    <Bookmark size={15} fill={progress.bookmarks[currentPageObj.page] ? 'currentColor' : 'none'} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="yctn-two-col">
+                <div className="yctn-col-box">
+                  {(currentPageObj.left || []).map((ln, i) => renderFormattedLine(ln, i))}
+                </div>
+                <div className="yctn-col-box">
+                  {(currentPageObj.right || []).map((ln, i) => renderFormattedLine(ln, i))}
+                </div>
+              </div>
+
+              <div className="yct-pagination">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={currentPageIdx <= 0}
+                  onClick={() => setActivePageNum(chapterPages[currentPageIdx - 1].page)}
+                >
+                  <ChevronLeft size={15} /> Prev Page
+                </button>
+                <span className="yct-page-info">
+                  PDF p.{currentPageObj.page} ({currentPageIdx + 1} / {chapterPages.length})
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={currentPageIdx >= chapterPages.length - 1}
+                  onClick={() => setActivePageNum(chapterPages[currentPageIdx + 1].page)}
+                >
+                  Next Page <ChevronRight size={15} />
+                </button>
+              </div>
+            </article>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,1987 @@
+{
+  "sourceTitle": "YCT Electrical Engineering Vol-I & Vol-II (Complete Code 400 Question Bank)",
+  "syllabusRef": "TNPSC / TNEB AE — EEE (Subject Code 400)",
+  "pdfTotalPages": 2624,
+  "vol1Questions": 7426,
+  "vol2Questions": 8236,
+  "sourcePdfs": {
+    "Vol-I": {
+      "title": "YCT Electrical Engineering Vol-I",
+      "driveFileId": "1--sEfKOr6IlIF32cNueNNTnz6CBGVZaO",
+      "viewUrl": "https://drive.google.com/file/d/1--sEfKOr6IlIF32cNueNNTnz6CBGVZaO/view",
+      "previewUrl": "https://drive.google.com/file/d/1--sEfKOr6IlIF32cNueNNTnz6CBGVZaO/preview",
+      "totalPages": 1296
+    },
+    "Vol-II": {
+      "title": "YCT Electrical Engineering Vol-II",
+      "driveFileId": "1gFi-yhQ1mdPn9B_lErdRfOrn4vkcGHKY",
+      "viewUrl": "https://drive.google.com/file/d/1gFi-yhQ1mdPn9B_lErdRfOrn4vkcGHKY/view",
+      "previewUrl": "https://drive.google.com/file/d/1gFi-yhQ1mdPn9B_lErdRfOrn4vkcGHKY/preview",
+      "totalPages": 1328
+    }
+  },
+  "generatedAt": "2026-12-25T21:28:18.302Z",
+  "totalQuestions": 15662,
+  "coveredUnits": 10,
+  "units": [
+    {
+      "unitNumber": 1,
+      "romanNumeral": "I",
+      "title": "Electrical Circuits",
+      "questionWeightage": 25,
+      "totalQuestions": 2753,
+      "vol1Count": 2753,
+      "vol2Count": 0,
+      "bookParts": {
+        "Network Theory": 2753
+      },
+      "vol1Note": null,
+      "topics": [
+        {
+          "slug": "u1-circuit-elements-kirchhoffs-laws",
+          "code": "1.1",
+          "title": "Circuit Elements and Kirchhoff's Laws",
+          "total": 1361,
+          "bookParts": {
+            "Network Theory": 1361
+          },
+          "subtopics": [
+            {
+              "title": "Active and Passive Circuit Elements (R, L, C, Independent & Dependent Sources)",
+              "count": 1232
+            },
+            {
+              "title": "Kirchhoff's Current Law (KCL) and Kirchhoff's Voltage Law (KVL)",
+              "count": 129
+            }
+          ]
+        },
+        {
+          "slug": "u1-mesh-and-nodal-analysis",
+          "code": "1.2",
+          "title": "Mesh and Nodal Analysis",
+          "total": 83,
+          "bookParts": {
+            "Network Theory": 83
+          },
+          "subtopics": [
+            {
+              "title": "Mesh Analysis & Supermesh",
+              "count": 4
+            },
+            {
+              "title": "Nodal Analysis & Supernode",
+              "count": 79
+            }
+          ]
+        },
+        {
+          "slug": "u1-thevenin-norton-theorems",
+          "code": "1.3",
+          "title": "Thevenin's and Norton's Theorems (DC & AC)",
+          "total": 120,
+          "bookParts": {
+            "Network Theory": 120
+          },
+          "subtopics": [
+            {
+              "title": "Thevenin's Equivalent Circuit (Independent & Dependent Sources)",
+              "count": 27
+            },
+            {
+              "title": "Norton's Equivalent Circuit & Source Transformation",
+              "count": 93
+            }
+          ]
+        },
+        {
+          "slug": "u1-superposition-max-power-transfer",
+          "code": "1.4",
+          "title": "Superposition and Maximum Power Transfer Theorems",
+          "total": 99,
+          "bookParts": {
+            "Network Theory": 99
+          },
+          "subtopics": [
+            {
+              "title": "Superposition Theorem for Linear DC & AC Networks",
+              "count": 33
+            },
+            {
+              "title": "Maximum Power Transfer Theorem (DC & Complex AC Loads)",
+              "count": 66
+            }
+          ]
+        },
+        {
+          "slug": "u1-sinusoidal-steady-state-rl-rc-rlc",
+          "code": "1.5",
+          "title": "Sinusoidal Steady-State Analysis of RL, RC, and RLC Circuits",
+          "total": 449,
+          "bookParts": {
+            "Network Theory": 449
+          },
+          "subtopics": [
+            {
+              "title": "Phasors, Impedance, Admittance & Phasor Diagrams",
+              "count": 336
+            },
+            {
+              "title": "Series and Parallel RL, RC, RLC AC Circuits",
+              "count": 113
+            }
+          ]
+        },
+        {
+          "slug": "u1-resonant-circuits",
+          "code": "1.6",
+          "title": "Resonant Circuits (Series & Parallel Resonance)",
+          "total": 142,
+          "bookParts": {
+            "Network Theory": 142
+          },
+          "subtopics": [
+            {
+              "title": "Series Resonance, Quality Factor (Q), Bandwidth & Selectivity",
+              "count": 135
+            },
+            {
+              "title": "Parallel Resonance & Tank Circuit Analysis",
+              "count": 7
+            }
+          ]
+        },
+        {
+          "slug": "u1-natural-forced-transient-response",
+          "code": "1.7",
+          "title": "Natural, Forced, and Transient Response of RL, RC, and RLC Circuits",
+          "total": 128,
+          "bookParts": {
+            "Network Theory": 128
+          },
+          "subtopics": [
+            {
+              "title": "Natural and Forced Response & Initial/Final Conditions",
+              "count": 68
+            },
+            {
+              "title": "First-Order RL and RC Transients & Time Constant",
+              "count": 57
+            },
+            {
+              "title": "Second-Order RLC Transients (Underdamped, Critically Damped, Overdamped)",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "slug": "u1-two-port-networks",
+          "code": "1.8",
+          "title": "Two-Port Networks",
+          "total": 88,
+          "bookParts": {
+            "Network Theory": 88
+          },
+          "subtopics": [
+            {
+              "title": "Z, Y, h, g, and ABCD (Transmission) Parameters",
+              "count": 82
+            },
+            {
+              "title": "Symmetry, Reciprocity Conditions & Interconnection of Two-Port Networks",
+              "count": 6
+            }
+          ]
+        },
+        {
+          "slug": "u1-three-phase-circuits-star-delta",
+          "code": "1.9",
+          "title": "Three-Phase Circuits and Star-Delta Transformation",
+          "total": 133,
+          "bookParts": {
+            "Network Theory": 133
+          },
+          "subtopics": [
+            {
+              "title": "Balanced & Unbalanced 3-Phase Star and Delta Connections",
+              "count": 113
+            },
+            {
+              "title": "Star-Delta and Delta-Star Transformations",
+              "count": 20
+            }
+          ]
+        },
+        {
+          "slug": "u1-real-reactive-power-power-factor",
+          "code": "1.10",
+          "title": "Real Power, Reactive Power, and Power Factor",
+          "total": 150,
+          "bookParts": {
+            "Network Theory": 150
+          },
+          "subtopics": [
+            {
+              "title": "Active (Real), Reactive, and Apparent Power & Power Triangle",
+              "count": 60
+            },
+            {
+              "title": "Power Factor, Complex Power & Two-Wattmeter Power Measurement",
+              "count": 90
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unitNumber": 2,
+      "romanNumeral": "II",
+      "title": "Electric and Magnetic Fields",
+      "questionWeightage": 20,
+      "totalQuestions": 1054,
+      "vol1Count": 1054,
+      "vol2Count": 0,
+      "bookParts": {
+        "EMFT": 877,
+        "Network Theory": 177
+      },
+      "vol1Note": null,
+      "topics": [
+        {
+          "slug": "u2-coulombs-law-electric-field-flux-density",
+          "code": "2.1",
+          "title": "Coulomb's Law, Electric Field Intensity, and Electric Flux Density",
+          "total": 363,
+          "bookParts": {
+            "EMFT": 363
+          },
+          "subtopics": [
+            {
+              "title": "Coulomb's Law & Electrostatic Force",
+              "count": 337
+            },
+            {
+              "title": "Electric Field Intensity (E)",
+              "count": 7
+            },
+            {
+              "title": "Electric Flux Density (D) & Constitutive Relation",
+              "count": 19
+            }
+          ]
+        },
+        {
+          "slug": "u2-gauss-law-and-divergence",
+          "code": "2.2",
+          "title": "Gauss's Law and Divergence",
+          "total": 35,
+          "bookParts": {
+            "EMFT": 35
+          },
+          "subtopics": [
+            {
+              "title": "Gauss's Law in Integral & Point Form",
+              "count": 29
+            },
+            {
+              "title": "Divergence & Divergence Theorem (Maxwell's First Equation)",
+              "count": 6
+            }
+          ]
+        },
+        {
+          "slug": "u2-charge-distributions-field-potential",
+          "code": "2.3",
+          "title": "Electric Field and Potential due to Charge Distributions",
+          "total": 57,
+          "bookParts": {
+            "EMFT": 57
+          },
+          "subtopics": [
+            {
+              "title": "Point and Line Charge Distributions",
+              "count": 3
+            },
+            {
+              "title": "Surface/Plane and Spherical Charge Distributions",
+              "count": 3
+            },
+            {
+              "title": "Electric Potential, Potential Gradient & Work Done",
+              "count": 51
+            }
+          ]
+        },
+        {
+          "slug": "u2-dielectric-medium-capacitance",
+          "code": "2.4",
+          "title": "Effect of Dielectric Medium and Capacitance of Simple Configurations",
+          "total": 100,
+          "bookParts": {
+            "EMFT": 100
+          },
+          "subtopics": [
+            {
+              "title": "Polarization, Permittivity & Dielectric Boundary Conditions",
+              "count": 67
+            },
+            {
+              "title": "Capacitance of Parallel-Plate, Coaxial, Spherical & Two-Wire Configurations",
+              "count": 33
+            }
+          ]
+        },
+        {
+          "slug": "u2-magnetic-circuits-mmf-reluctance",
+          "code": "2.5",
+          "title": "Magnetic Circuits, Magnetomotive Force, and Reluctance",
+          "total": 314,
+          "bookParts": {
+            "Network Theory": 113,
+            "EMFT": 201
+          },
+          "subtopics": [
+            {
+              "title": "Magnetic Circuits & Analogy with Electric Circuits",
+              "count": 229
+            },
+            {
+              "title": "Magnetomotive Force (MMF), Reluctance, Permeance & B-H Curve",
+              "count": 85
+            }
+          ]
+        },
+        {
+          "slug": "u2-faradays-lenz-laws",
+          "code": "2.6",
+          "title": "Faraday's Laws and Lenz's Law",
+          "total": 51,
+          "bookParts": {
+            "Network Theory": 12,
+            "EMFT": 39
+          },
+          "subtopics": [
+            {
+              "title": "Faraday's Laws of Electromagnetic Induction (Static & Dynamic EMF)",
+              "count": 40
+            },
+            {
+              "title": "Lenz's Law & Energy Conservation in Induced EMF",
+              "count": 11
+            }
+          ]
+        },
+        {
+          "slug": "u2-biot-savart-amperes-law",
+          "code": "2.7",
+          "title": "Biot-Savart's Law and Ampere's Circuital Law",
+          "total": 17,
+          "bookParts": {
+            "EMFT": 17
+          },
+          "subtopics": [
+            {
+              "title": "Biot-Savart's Law & Magnetic Field of Straight/Circular Conductors",
+              "count": 7
+            },
+            {
+              "title": "Ampere's Circuital Law (Integral & Point Form / Curl)",
+              "count": 10
+            }
+          ]
+        },
+        {
+          "slug": "u2-flemings-rules-lorentz-force",
+          "code": "2.8",
+          "title": "Fleming's Rules and Lorentz Force",
+          "total": 28,
+          "bookParts": {
+            "EMFT": 28
+          },
+          "subtopics": [
+            {
+              "title": "Fleming's Left-Hand Rule (Motor) & Right-Hand Rule (Generator)",
+              "count": 24
+            },
+            {
+              "title": "Lorentz Force on Moving Charges & Current-Carrying Conductors",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "slug": "u2-inductance-self-mutual",
+          "code": "2.9",
+          "title": "Inductance: Self and Mutual Inductance",
+          "total": 70,
+          "bookParts": {
+            "Network Theory": 35,
+            "EMFT": 35
+          },
+          "subtopics": [
+            {
+              "title": "Self-Inductance (Solenoid, Toroid, Coaxial Cable, Energy Stored)",
+              "count": 37
+            },
+            {
+              "title": "Mutual Inductance & Coefficient of Coupling (k)",
+              "count": 33
+            }
+          ]
+        },
+        {
+          "slug": "u2-dot-convention-coupled-circuits",
+          "code": "2.10",
+          "title": "Dot Convention and Coupled Circuits",
+          "total": 19,
+          "bookParts": {
+            "Network Theory": 17,
+            "EMFT": 2
+          },
+          "subtopics": [
+            {
+              "title": "Dot Convention & Polarity of Induced Voltage",
+              "count": 7
+            },
+            {
+              "title": "Series/Parallel Aiding & Opposing Coupled Circuits and T-Equivalents",
+              "count": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unitNumber": 3,
+      "romanNumeral": "III",
+      "title": "Measurements and Instrumentation",
+      "questionWeightage": 20,
+      "totalQuestions": 1579,
+      "vol1Count": 1358,
+      "vol2Count": 221,
+      "bookParts": {
+        "Measurements": 1358,
+        "Electronics–II": 82,
+        "PLC, SCADA & 8051": 139
+      },
+      "vol1Note": null,
+      "topics": [
+        {
+          "slug": "u3-units-standards-characteristics-errors",
+          "code": "3.1",
+          "title": "Units, Standards, Instrument Characteristics, and Error Analysis",
+          "total": 92,
+          "bookParts": {
+            "Measurements": 92
+          },
+          "subtopics": [
+            {
+              "title": "SI Units, Fundamental & Derived Standards",
+              "count": 13
+            },
+            {
+              "title": "Static Characteristics (Accuracy, Precision, Sensitivity, Resolution, Linearity) & Dynamic Characteristics",
+              "count": 12
+            },
+            {
+              "title": "Types of Errors (Gross, Systematic, Random) & Statistical Error Analysis",
+              "count": 67
+            }
+          ]
+        },
+        {
+          "slug": "u3-indicating-instruments-v-i-p-pf-e",
+          "code": "3.2",
+          "title": "Indicating Instruments and Measurement of V, I, Power, PF, and Energy",
+          "total": 748,
+          "bookParts": {
+            "Measurements": 748
+          },
+          "subtopics": [
+            {
+              "title": "PMMC, Moving Iron, Electrodynamometer & Electrostatic Indicating Instruments",
+              "count": 231
+            },
+            {
+              "title": "Measurement of Current & Voltage (Shunts, Multipliers)",
+              "count": 262
+            },
+            {
+              "title": "Wattmeters (Power), Power Factor Meters & Energy Meters",
+              "count": 255
+            }
+          ]
+        },
+        {
+          "slug": "u3-measurement-rlcf-bridges",
+          "code": "3.3",
+          "title": "Measurement of R, L, C, Frequency and Bridge Measurements",
+          "total": 174,
+          "bookParts": {
+            "Measurements": 174
+          },
+          "subtopics": [
+            {
+              "title": "Low, Medium & High Resistance Measurement (Wheatstone, Kelvin Double, Megger)",
+              "count": 104
+            },
+            {
+              "title": "AC Bridges for Inductance, Capacitance & Frequency (Maxwell, Hay, Anderson, Schering, Wien)",
+              "count": 70
+            }
+          ]
+        },
+        {
+          "slug": "u3-instrument-transformers",
+          "code": "3.4",
+          "title": "Instrument Transformers (CT and PT)",
+          "total": 11,
+          "bookParts": {
+            "Measurements": 11
+          },
+          "subtopics": [
+            {
+              "title": "Current Transformers (CT) – Ratio & Phase Angle Errors",
+              "count": 5
+            },
+            {
+              "title": "Potential Transformers (PT) & Burden Calculations",
+              "count": 6
+            }
+          ]
+        },
+        {
+          "slug": "u3-electronic-measuring-instruments",
+          "code": "3.5",
+          "title": "Electronic Measuring Instruments (Multimeters, True RMS, Spectrum & PQ Analyzers)",
+          "total": 63,
+          "bookParts": {
+            "Measurements": 63
+          },
+          "subtopics": [
+            {
+              "title": "Analog/Digital Multimeters & True RMS Meters",
+              "count": 63
+            },
+            {
+              "title": "Spectrum Analyzer & Power Quality Analyser",
+              "count": 0
+            }
+          ]
+        },
+        {
+          "slug": "u3-recorders-oscilloscopes-displays",
+          "code": "3.6",
+          "title": "Recording Instruments, Oscilloscopes (CRO/DSO), and LED/LCD Displays",
+          "total": 116,
+          "bookParts": {
+            "Electronics–II": 21,
+            "Measurements": 95
+          },
+          "subtopics": [
+            {
+              "title": "X-Y Recorder, Magnetic Recorders & Digital Data Recorder",
+              "count": 3
+            },
+            {
+              "title": "CRO, Lissajous Figures & Digital Storage Oscilloscope (DSO)",
+              "count": 77
+            },
+            {
+              "title": "LED and LCD Display Technologies",
+              "count": 36
+            }
+          ]
+        },
+        {
+          "slug": "u3-transducers-non-electrical-quantities",
+          "code": "3.7",
+          "title": "Transducers for Non-Electrical Quantities",
+          "total": 161,
+          "bookParts": {
+            "Measurements": 161
+          },
+          "subtopics": [
+            {
+              "title": "Temperature Transducers (RTD, Thermocouple, Thermistor)",
+              "count": 51
+            },
+            {
+              "title": "Pressure, Flow-Rate & Noise Level Transducers",
+              "count": 48
+            },
+            {
+              "title": "Displacement (LVDT, Strain Gauge, Capacitive) & Acceleration (Piezoelectric) Transducers",
+              "count": 62
+            }
+          ]
+        },
+        {
+          "slug": "u3-das-adc-dac-data-transmission",
+          "code": "3.8",
+          "title": "Data Acquisition Systems, A/D & D/A Converters, and Data Transmission",
+          "total": 75,
+          "bookParts": {
+            "Electronics–II": 61,
+            "Measurements": 14
+          },
+          "subtopics": [
+            {
+              "title": "Data Acquisition Systems (DAS) & Sample-and-Hold",
+              "count": 8
+            },
+            {
+              "title": "D/A Converters (Weighted Resistor, R-2R) & A/D Converters (Flash, SAR, Dual-Slope)",
+              "count": 63
+            },
+            {
+              "title": "Data Transmission Systems & Telemetry",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "slug": "u3-plc-and-smart-meters",
+          "code": "3.9",
+          "title": "Programmable Logic Controllers (PLC) and Smart Meters",
+          "total": 139,
+          "bookParts": {
+            "PLC, SCADA & 8051": 139
+          },
+          "subtopics": [
+            {
+              "title": "PLC Architecture, Scan Cycle & Ladder Logic",
+              "count": 139
+            },
+            {
+              "title": "Smart Meters, AMI & Digital Energy Metering",
+              "count": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unitNumber": 4,
+      "romanNumeral": "IV",
+      "title": "Control Systems",
+      "questionWeightage": 15,
+      "totalQuestions": 683,
+      "vol1Count": 0,
+      "vol2Count": 683,
+      "bookParts": {
+        "Control System": 683
+      },
+      "vol1Note": null,
+      "topics": [
+        {
+          "slug": "u4-modelling-transfer-function",
+          "code": "4.1",
+          "title": "Mathematical Modelling of Physical Systems and Transfer Functions",
+          "total": 72,
+          "bookParts": {
+            "Control System": 72
+          },
+          "subtopics": [
+            {
+              "title": "Mechanical, Electrical & Electromechanical Analogies (Force-Voltage / Force-Current)",
+              "count": 18
+            },
+            {
+              "title": "Transfer Function, Poles, Zeros & Characteristic Equation",
+              "count": 54
+            }
+          ]
+        },
+        {
+          "slug": "u4-block-diagrams-sfg-masons-rule",
+          "code": "4.2",
+          "title": "Block Diagrams, Signal Flow Graphs, and Mason's Gain Formula",
+          "total": 56,
+          "bookParts": {
+            "Control System": 56
+          },
+          "subtopics": [
+            {
+              "title": "Block Diagram Reduction Rules & Feedback Sensitivity",
+              "count": 32
+            },
+            {
+              "title": "Signal Flow Graphs (SFG) & Mason's Gain Formula",
+              "count": 24
+            }
+          ]
+        },
+        {
+          "slug": "u4-time-domain-analysis-steady-state-errors",
+          "code": "4.3",
+          "title": "Time-Domain Analysis of LTI Systems and Steady-State Errors",
+          "total": 157,
+          "bookParts": {
+            "Control System": 157
+          },
+          "subtopics": [
+            {
+              "title": "First-Order & Second-Order Time Response (Rise, Peak, Settling Time, Overshoot)",
+              "count": 108
+            },
+            {
+              "title": "System Type, Static Error Constants (Kp, Kv, Ka) & Steady-State Errors",
+              "count": 49
+            }
+          ]
+        },
+        {
+          "slug": "u4-stability-routh-hurwitz",
+          "code": "4.4",
+          "title": "Stability Criteria and Routh-Hurwitz Stability Criterion",
+          "total": 79,
+          "bookParts": {
+            "Control System": 79
+          },
+          "subtopics": [
+            {
+              "title": "BIBO & Asymptotic Stability, Necessary & Sufficient Conditions",
+              "count": 28
+            },
+            {
+              "title": "Routh-Hurwitz Array & Special Cases (Zero Row, Relative Stability)",
+              "count": 51
+            }
+          ]
+        },
+        {
+          "slug": "u4-root-locus",
+          "code": "4.5",
+          "title": "Root Locus Technique",
+          "total": 54,
+          "bookParts": {
+            "Control System": 54
+          },
+          "subtopics": [
+            {
+              "title": "Angle & Magnitude Conditions, Asymptotes, Centroid, Breakaway Points",
+              "count": 50
+            },
+            {
+              "title": "Addition of Poles/Zeros & Stability Range from Root Locus",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "slug": "u4-frequency-domain-nyquist-bode-margins",
+          "code": "4.6",
+          "title": "Frequency Domain Analysis: Bode Plot, Nyquist Plot, Gain & Phase Margins",
+          "total": 123,
+          "bookParts": {
+            "Control System": 123
+          },
+          "subtopics": [
+            {
+              "title": "Frequency Response Specifications (Resonant Peak, Bandwidth)",
+              "count": 40
+            },
+            {
+              "title": "Bode Plots (Magnitude & Phase Asymptotes, Corner Frequencies)",
+              "count": 17
+            },
+            {
+              "title": "Polar & Nyquist Plots, Nyquist Stability Criterion",
+              "count": 30
+            },
+            {
+              "title": "Gain Margin (GM), Phase Margin (PM) & Crossover Frequencies",
+              "count": 36
+            }
+          ]
+        },
+        {
+          "slug": "u4-compensators-pi-pd-pid",
+          "code": "4.7",
+          "title": "Compensator Design and PI, PD, PID Controllers",
+          "total": 92,
+          "bookParts": {
+            "Control System": 92
+          },
+          "subtopics": [
+            {
+              "title": "Lead, Lag, and Lead-Lag Compensators",
+              "count": 73
+            },
+            {
+              "title": "P, PI, PD, and PID Controllers & Effects on System Response",
+              "count": 19
+            }
+          ]
+        },
+        {
+          "slug": "u4-state-space-analysis",
+          "code": "4.8",
+          "title": "State Variable Formulation, STM, Eigenvalues, Responses, Controllability & Observability",
+          "total": 50,
+          "bookParts": {
+            "Control System": 50
+          },
+          "subtopics": [
+            {
+              "title": "State-Space Representation & Transfer Function Matrix",
+              "count": 44
+            },
+            {
+              "title": "State Transition Matrix (STM), Eigenvalues & Eigenvectors",
+              "count": 6
+            },
+            {
+              "title": "Free (Zero-Input) and Forced (Zero-State) Responses of LTI Systems",
+              "count": 0
+            },
+            {
+              "title": "Kalman's Controllability and Observability Tests",
+              "count": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unitNumber": 5,
+      "romanNumeral": "V",
+      "title": "Electrical Machines",
+      "questionWeightage": 25,
+      "totalQuestions": 3431,
+      "vol1Count": 0,
+      "vol2Count": 3431,
+      "bookParts": {
+        "Electrical Machine–I": 2235,
+        "Electrical Machine–II": 1196
+      },
+      "vol1Note": null,
+      "topics": [
+        {
+          "slug": "u5-dc-machines-construction-excitation-emf",
+          "code": "5.1",
+          "title": "DC Machines: Construction, Excitation Methods, Armature Reaction & Commutation",
+          "total": 588,
+          "bookParts": {
+            "Electrical Machine–I": 588
+          },
+          "subtopics": [
+            {
+              "title": "Construction, Lap & Wave Windings, EMF & Torque Equations",
+              "count": 534
+            },
+            {
+              "title": "Armature Reaction (Demagnetizing & Cross-Magnetizing) and Commutation",
+              "count": 54
+            }
+          ]
+        },
+        {
+          "slug": "u5-dc-generators-motors-characteristics",
+          "code": "5.2",
+          "title": "DC Generators & Motors: Characteristics and Performance Analysis",
+          "total": 154,
+          "bookParts": {
+            "Electrical Machine–I": 154
+          },
+          "subtopics": [
+            {
+              "title": "DC Generator Characteristics (OCC, Internal & External, Critical Resistance)",
+              "count": 59
+            },
+            {
+              "title": "DC Motor Characteristics (Shunt, Series, Compound) & Torque-Speed Curves",
+              "count": 95
+            }
+          ]
+        },
+        {
+          "slug": "u5-dc-motors-starting-speed-braking-testing",
+          "code": "5.3",
+          "title": "DC Machines: Starting, Speed Control, Braking, Testing, Losses & Efficiency",
+          "total": 240,
+          "bookParts": {
+            "Electrical Machine–I": 240
+          },
+          "subtopics": [
+            {
+              "title": "3-Point & 4-Point Starters, Speed Control (Flux, Armature, Ward-Leonard) & Braking",
+              "count": 115
+            },
+            {
+              "title": "Swinburne's, Hopkinson's, Brake Test, Losses & Maximum Efficiency",
+              "count": 125
+            }
+          ]
+        },
+        {
+          "slug": "u5-transformers-construction-testing-equivalent",
+          "code": "5.4",
+          "title": "Transformers: Types, Construction, Operation, Testing & Equivalent Circuit",
+          "total": 452,
+          "bookParts": {
+            "Electrical Machine–I": 452
+          },
+          "subtopics": [
+            {
+              "title": "Types, Core/Shell Construction, EMF Equation & Phasor Diagram",
+              "count": 397
+            },
+            {
+              "title": "OC, SC, Sumpner's Tests & Exact/Approximate Equivalent Circuits",
+              "count": 55
+            }
+          ]
+        },
+        {
+          "slug": "u5-transformers-losses-efficiency-regulation-parallel",
+          "code": "5.5",
+          "title": "Transformers: Losses, Efficiency, All-Day Efficiency, Regulation & Parallel Operation",
+          "total": 251,
+          "bookParts": {
+            "Electrical Machine–I": 251
+          },
+          "subtopics": [
+            {
+              "title": "Core & Copper Losses, Commercial Efficiency & All-Day Efficiency",
+              "count": 209
+            },
+            {
+              "title": "Voltage Regulation & Conditions for Parallel Operation (Load Sharing)",
+              "count": 42
+            }
+          ]
+        },
+        {
+          "slug": "u5-three-phase-and-auto-transformers",
+          "code": "5.6",
+          "title": "Three-Phase Transformers and Autotransformers",
+          "total": 115,
+          "bookParts": {
+            "Electrical Machine–I": 115
+          },
+          "subtopics": [
+            {
+              "title": "Three-Phase Connections (Y-Y, Y-Δ, Δ-Y, Δ-Δ, Scott, Open-Delta, Vector Groups)",
+              "count": 60
+            },
+            {
+              "title": "Autotransformers: VA Rating, Copper Saving & Conductive/Inductive Power",
+              "count": 55
+            }
+          ]
+        },
+        {
+          "slug": "u5-induction-machines-rmf-equivalent-tests",
+          "code": "5.7",
+          "title": "Three-Phase Induction Motors: Principle, RMF, Torque-Speed, Tests & Equivalent Circuit",
+          "total": 473,
+          "bookParts": {
+            "Electrical Machine–II": 473
+          },
+          "subtopics": [
+            {
+              "title": "Construction, Rotating Magnetic Field (RMF) & Slip",
+              "count": 319
+            },
+            {
+              "title": "Torque-Speed Characteristics, Maximum Torque, Power Flow & Equivalent Circuit",
+              "count": 135
+            },
+            {
+              "title": "No-Load and Blocked Rotor Tests & Circle Diagram",
+              "count": 19
+            }
+          ]
+        },
+        {
+          "slug": "u5-induction-machines-starting-speed-braking",
+          "code": "5.8",
+          "title": "Induction Motors: Starting, Speed Control, and Braking",
+          "total": 162,
+          "bookParts": {
+            "Electrical Machine–II": 162
+          },
+          "subtopics": [
+            {
+              "title": "DOL, Stator Resistor, Autotransformer, Star-Delta & Rotor Resistance Starters",
+              "count": 49
+            },
+            {
+              "title": "Speed Control (Pole Changing, Frequency, Rotor EMF Injection, Kramer/Scherbius) & Braking",
+              "count": 113
+            }
+          ]
+        },
+        {
+          "slug": "u5-single-phase-and-special-induction-motors",
+          "code": "5.9",
+          "title": "Single-Phase Induction Motors, Linear Induction, Hysteresis & Reluctance Motors",
+          "total": 304,
+          "bookParts": {
+            "Electrical Machine–II": 304
+          },
+          "subtopics": [
+            {
+              "title": "Double Revolving Field Theory & Single-Phase IM Types (Split-Phase, Capacitor, Shaded-Pole)",
+              "count": 194
+            },
+            {
+              "title": "Linear Induction Motors (LIM), Hysteresis Motors & Reluctance Motors",
+              "count": 110
+            }
+          ]
+        },
+        {
+          "slug": "u5-synchronous-machines-regulation-parallel",
+          "code": "5.10",
+          "title": "Synchronous Machines: Construction, Performance, Regulation & Parallel Operation",
+          "total": 421,
+          "bookParts": {
+            "Electrical Machine–I": 421
+          },
+          "subtopics": [
+            {
+              "title": "Construction (Salient/Cylindrical), Pitch/Distribution Factors & Armature Reaction",
+              "count": 340
+            },
+            {
+              "title": "Voltage Regulation (EMF, MMF, ZPF/Potier, ASA) & Two-Reaction Theory",
+              "count": 45
+            },
+            {
+              "title": "Synchronization, Parallel Operation & Power-Angle Characteristics",
+              "count": 36
+            }
+          ]
+        },
+        {
+          "slug": "u5-synchronous-motor-v-curves-pmsm-bldc-stepper",
+          "code": "5.11",
+          "title": "Synchronous Motor V-Curves, Power Factor Improvement, PMSM, BLDC & Stepper Motor",
+          "total": 271,
+          "bookParts": {
+            "Electrical Machine–I": 14,
+            "Electrical Machine–II": 257
+          },
+          "subtopics": [
+            {
+              "title": "V and Inverted-V Curves, Synchronous Condenser & Power Factor Improvement",
+              "count": 221
+            },
+            {
+              "title": "Permanent Magnet Synchronous Motor (PMSM) & PMBLDC Motor",
+              "count": 4
+            },
+            {
+              "title": "Stepper Motors (VR, PM, Hybrid) & Step Angle",
+              "count": 46
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unitNumber": 6,
+      "romanNumeral": "VI",
+      "title": "Power Systems",
+      "questionWeightage": 30,
+      "totalQuestions": 2162,
+      "vol1Count": 2047,
+      "vol2Count": 115,
+      "bookParts": {
+        "Transmission & Distribution": 930,
+        "Utilization of Electrical Energy": 40,
+        "Power Plant": 488,
+        "IMED, IMRE & Energy Conservation": 75,
+        "Switchgear & Protection": 629
+      },
+      "vol1Note": null,
+      "topics": [
+        {
+          "slug": "u6-sld-and-per-unit-quantities",
+          "code": "6.1",
+          "title": "Single Line Diagram and Per-Unit Quantities",
+          "total": 20,
+          "bookParts": {
+            "Transmission & Distribution": 20
+          },
+          "subtopics": [
+            {
+              "title": "Single Line Diagram (SLD) & Impedance/Reactance Diagrams",
+              "count": 17
+            },
+            {
+              "title": "Per-Unit (p.u.) System & Change of Base Calculations",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "slug": "u6-power-generation-stations-economic-factors",
+          "code": "6.2",
+          "title": "Power Generation (Hydro, Thermal, Nuclear, Pumped Storage, Cogeneration) & Economic Factors",
+          "total": 528,
+          "bookParts": {
+            "Utilization of Electrical Energy": 40,
+            "Power Plant": 488
+          },
+          "subtopics": [
+            {
+              "title": "Hydro, Thermal, Nuclear, Pumped Storage & Cogeneration Plants",
+              "count": 251
+            },
+            {
+              "title": "Load Factor, Diversity Factor, Demand Factor, Plant Use & Economic Load Dispatch",
+              "count": 277
+            }
+          ]
+        },
+        {
+          "slug": "u6-transmission-lines-cables-hvdc",
+          "code": "6.3",
+          "title": "Modelling & Performance of Transmission Lines, Underground Cables, and HVDC",
+          "total": 406,
+          "bookParts": {
+            "IMED, IMRE & Energy Conservation": 4,
+            "Transmission & Distribution": 402
+          },
+          "subtopics": [
+            {
+              "title": "Line Parameters (R, L, C), Skin/Proximity/Ferranti Effects & Corona",
+              "count": 205
+            },
+            {
+              "title": "Short, Medium & Long Line ABCD Models, Surge Impedance Loading (SIL)",
+              "count": 92
+            },
+            {
+              "title": "Underground Cables (Insulation Resistance, Capacitance, Grading) & HVDC Transmission",
+              "count": 109
+            }
+          ]
+        },
+        {
+          "slug": "u6-mechanical-design-sag-insulators",
+          "code": "6.4",
+          "title": "Mechanical Design of Transmission Lines: Sag and Insulators",
+          "total": 174,
+          "bookParts": {
+            "Transmission & Distribution": 174
+          },
+          "subtopics": [
+            {
+              "title": "Sag and Tension Calculations (Level & Unequal Supports, Wind/Ice Loading)",
+              "count": 119
+            },
+            {
+              "title": "Overhead Line Insulators, Voltage Distribution & String Efficiency",
+              "count": 55
+            }
+          ]
+        },
+        {
+          "slug": "u6-zbus-ybus-load-flow-compensation",
+          "code": "6.5",
+          "title": "YBus & ZBus Formulation, Load Flow Studies, and Shunt/Series Compensation",
+          "total": 73,
+          "bookParts": {
+            "Transmission & Distribution": 73
+          },
+          "subtopics": [
+            {
+              "title": "Y-Bus & Z-Bus Matrix Formulation & Sparsity",
+              "count": 50
+            },
+            {
+              "title": "Load Flow Studies (Bus Types, Gauss-Seidel, Newton-Raphson, Fast Decoupled)",
+              "count": 23
+            },
+            {
+              "title": "Shunt and Series Compensation & FACTS Overview",
+              "count": 0
+            }
+          ]
+        },
+        {
+          "slug": "u6-symmetrical-unsymmetrical-faults",
+          "code": "6.6",
+          "title": "Symmetrical and Unsymmetrical Fault Analysis",
+          "total": 143,
+          "bookParts": {
+            "Transmission & Distribution": 33,
+            "Switchgear & Protection": 110
+          },
+          "subtopics": [
+            {
+              "title": "Symmetrical 3-Phase Faults, Short-Circuit MVA & Reactors",
+              "count": 89
+            },
+            {
+              "title": "Symmetrical Components (Positive, Negative, Zero Sequence) & L-G, L-L, L-L-G Faults",
+              "count": 54
+            }
+          ]
+        },
+        {
+          "slug": "u6-power-system-stability-equal-area",
+          "code": "6.7",
+          "title": "Power System Stability and Equal Area Criterion",
+          "total": 8,
+          "bookParts": {
+            "Transmission & Distribution": 8
+          },
+          "subtopics": [
+            {
+              "title": "Steady-State Stability Limit, Swing Equation & Inertia Constant (H, M)",
+              "count": 8
+            },
+            {
+              "title": "Equal Area Criterion & Critical Clearing Angle/Time",
+              "count": 0
+            }
+          ]
+        },
+        {
+          "slug": "u6-voltage-frequency-control-transients",
+          "code": "6.8",
+          "title": "Voltage & Frequency Control and Power System Transients",
+          "total": 155,
+          "bookParts": {
+            "Transmission & Distribution": 96,
+            "Switchgear & Protection": 59
+          },
+          "subtopics": [
+            {
+              "title": "Automatic Voltage Regulator (AVR) & Automatic Load Frequency Control (ALFC)",
+              "count": 96
+            },
+            {
+              "title": "Travelling Waves, Lightning, Switching Surges & Surge Arresters",
+              "count": 59
+            }
+          ]
+        },
+        {
+          "slug": "u6-circuit-breakers-and-relays",
+          "code": "6.9",
+          "title": "Power System Protection: Circuit Breakers and Protective Relays",
+          "total": 346,
+          "bookParts": {
+            "Switchgear & Protection": 346
+          },
+          "subtopics": [
+            {
+              "title": "Circuit Breakers (Arc Extinction, RRRV, SF6, Vacuum, Air Blast, Oil CB)",
+              "count": 241
+            },
+            {
+              "title": "Overcurrent, Directional, Distance (Impedance/Mho), Differential & Carrier Relays",
+              "count": 105
+            }
+          ]
+        },
+        {
+          "slug": "u6-equipment-protection",
+          "code": "6.10",
+          "title": "Equipment Protection (Transformer, Generator, Motor, Busbar & Line)",
+          "total": 115,
+          "bookParts": {
+            "IMED, IMRE & Energy Conservation": 1,
+            "Switchgear & Protection": 114
+          },
+          "subtopics": [
+            {
+              "title": "Transformer (Buchholz, Differential) & Generator Protection (Stator/Rotor)",
+              "count": 87
+            },
+            {
+              "title": "Motor, Busbar Zone & Transmission Line Protection",
+              "count": 28
+            }
+          ]
+        },
+        {
+          "slug": "u6-distribution-deregulation-energy-audit",
+          "code": "6.11",
+          "title": "AC/DC Distribution, Deregulation, Energy Conservation & Energy Auditing",
+          "total": 194,
+          "bookParts": {
+            "IMED, IMRE & Energy Conservation": 70,
+            "Transmission & Distribution": 124
+          },
+          "subtopics": [
+            {
+              "title": "Radial, Ring-Main & Interconnected AC/DC Distributors",
+              "count": 122
+            },
+            {
+              "title": "Power System Deregulation & Electricity Markets",
+              "count": 1
+            },
+            {
+              "title": "Energy Conservation & Energy Auditing (Payback, EC Act)",
+              "count": 71
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unitNumber": 7,
+      "romanNumeral": "VII",
+      "title": "Analog and Digital Electronics",
+      "questionWeightage": 15,
+      "totalQuestions": 2021,
+      "vol1Count": 0,
+      "vol2Count": 2021,
+      "bookParts": {
+        "Electronics–I": 1303,
+        "Electronics–II": 664,
+        "PLC, SCADA & 8051": 54
+      },
+      "vol1Note": null,
+      "topics": [
+        {
+          "slug": "u7-semiconductor-devices-pn-bjt-fet-zener-photo",
+          "code": "7.1",
+          "title": "Semiconductor Devices: PN Junction, BJT, FET, Zener & Photodiodes",
+          "total": 793,
+          "bookParts": {
+            "Electronics–I": 793
+          },
+          "subtopics": [
+            {
+              "title": "PN Junction Diode, Zener Diode (Voltage Regulation) & Photodiode/LED",
+              "count": 490
+            },
+            {
+              "title": "BJT (CE, CB, CC) & JFET/MOSFET Characteristics and Parameters",
+              "count": 303
+            }
+          ]
+        },
+        {
+          "slug": "u7-rectifiers-regulators-multipliers",
+          "code": "7.2",
+          "title": "Rectifier Circuits, Voltage Regulators, and Voltage Multipliers",
+          "total": 134,
+          "bookParts": {
+            "Electronics–I": 134
+          },
+          "subtopics": [
+            {
+              "title": "Half-Wave, Full-Wave & Bridge Rectifiers with Filters",
+              "count": 103
+            },
+            {
+              "title": "Linear/IC Voltage Regulators (78xx/79xx, Zener) & Voltage Multipliers",
+              "count": 31
+            }
+          ]
+        },
+        {
+          "slug": "u7-biasing-small-signal-multistage-amplifiers",
+          "code": "7.3",
+          "title": "Biasing, Small-Signal Amplifiers, Frequency Response & Multistage Coupling",
+          "total": 191,
+          "bookParts": {
+            "Electronics–I": 191
+          },
+          "subtopics": [
+            {
+              "title": "BJT/FET Biasing & Thermal Stability",
+              "count": 49
+            },
+            {
+              "title": "Small-Signal Models (h-parameter, hybrid-pi) & Frequency Response",
+              "count": 73
+            },
+            {
+              "title": "Multistage Amplifiers & RC/Transformer/Direct Coupling",
+              "count": 69
+            }
+          ]
+        },
+        {
+          "slug": "u7-large-signal-push-pull-feedback-oscillators",
+          "code": "7.4",
+          "title": "Large-Signal/Push-Pull Amplifiers, Feedback Amplifiers & Oscillators",
+          "total": 155,
+          "bookParts": {
+            "Electronics–I": 155
+          },
+          "subtopics": [
+            {
+              "title": "Class A, B, AB, C & Push-Pull Power Amplifiers",
+              "count": 30
+            },
+            {
+              "title": "Negative Feedback Topologies & Barkhausen Criterion / Oscillators (RC, LC, Crystal)",
+              "count": 125
+            }
+          ]
+        },
+        {
+          "slug": "u7-opamp-applications-precision-vco-555",
+          "code": "7.5",
+          "title": "Operational Amplifiers, Precision Rectifiers, Multivibrators, VCO & Timer",
+          "total": 148,
+          "bookParts": {
+            "Electronics–I": 25,
+            "Electronics–II": 123
+          },
+          "subtopics": [
+            {
+              "title": "Ideal/Practical Op-Amp, Inverting/Non-Inverting, Summing, Integrator, Differentiator & Active Filters",
+              "count": 112
+            },
+            {
+              "title": "Precision Rectifiers, Astable/Monostable/Bistable Multivibrators, VCO & 555 Timer",
+              "count": 36
+            }
+          ]
+        },
+        {
+          "slug": "u7-digital-logic-families-gates-simplification",
+          "code": "7.6",
+          "title": "Digital Logic Families, Logic Gates & Boolean Simplification",
+          "total": 394,
+          "bookParts": {
+            "Electronics–I": 5,
+            "Electronics–II": 370,
+            "PLC, SCADA & 8051": 19
+          },
+          "subtopics": [
+            {
+              "title": "Logic Families (DTL, TTL, ECL, MOS, CMOS) – Fan-out, Noise Margin, Propagation Delay",
+              "count": 46
+            },
+            {
+              "title": "Number Systems, Logic Gates, Boolean Algebra & K-Map Simplification",
+              "count": 348
+            }
+          ]
+        },
+        {
+          "slug": "u7-combinational-circuits-mux-demux",
+          "code": "7.7",
+          "title": "Combinational Logic Circuits, Multiplexers, and Demultiplexers",
+          "total": 49,
+          "bookParts": {
+            "Electronics–II": 49
+          },
+          "subtopics": [
+            {
+              "title": "Adders, Subtractors, Comparators, Encoders, Decoders & Code Converters",
+              "count": 24
+            },
+            {
+              "title": "Multiplexers (MUX) and Demultiplexers (DEMUX)",
+              "count": 25
+            }
+          ]
+        },
+        {
+          "slug": "u7-sequential-circuits-counters-registers-schmitt",
+          "code": "7.8",
+          "title": "Sequential Circuits: Latches, Flip-Flops, Counters, Registers & Schmitt Triggers",
+          "total": 111,
+          "bookParts": {
+            "Electronics–II": 111
+          },
+          "subtopics": [
+            {
+              "title": "Latches & Flip-Flops (SR, JK, D, T, Master-Slave)",
+              "count": 54
+            },
+            {
+              "title": "Asynchronous/Synchronous Counters, Shift Registers & Schmitt Triggers",
+              "count": 57
+            }
+          ]
+        },
+        {
+          "slug": "u7-memories-rom-pla-fpga",
+          "code": "7.9",
+          "title": "Memories and Programmable Logic (ROM, PLA, and FPGA)",
+          "total": 46,
+          "bookParts": {
+            "Electronics–II": 11,
+            "PLC, SCADA & 8051": 35
+          },
+          "subtopics": [
+            {
+              "title": "ROM, RAM, PROM, EPROM & Memory Organization",
+              "count": 46
+            },
+            {
+              "title": "PLA, PAL, CPLD and FPGA Architectures",
+              "count": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unitNumber": 8,
+      "romanNumeral": "VIII",
+      "title": "Power Electronics and Drives",
+      "questionWeightage": 15,
+      "totalQuestions": 700,
+      "vol1Count": 0,
+      "vol2Count": 700,
+      "bookParts": {
+        "Power Electronics & Drives": 544,
+        "Utilization of Electrical Energy": 156
+      },
+      "vol1Note": null,
+      "topics": [
+        {
+          "slug": "u8-power-semiconductor-devices",
+          "code": "8.1",
+          "title": "Power Semiconductor Devices (Diode, DIAC, SCR, TRIAC, GTO, MOSFET, IGBT)",
+          "total": 216,
+          "bookParts": {
+            "Power Electronics & Drives": 216
+          },
+          "subtopics": [
+            {
+              "title": "Power Diode, DIAC, SCR (Two-Transistor Model, Latching/Holding, Triggering & Commutation)",
+              "count": 166
+            },
+            {
+              "title": "TRIAC, GTO, Power MOSFET, IGBT & IGCT Static/Dynamic Characteristics",
+              "count": 50
+            }
+          ]
+        },
+        {
+          "slug": "u8-ac-to-dc-converters-rectifiers",
+          "code": "8.2",
+          "title": "Single and Three-Phase AC-to-DC Converters (Uncontrolled & Controlled Rectifiers)",
+          "total": 120,
+          "bookParts": {
+            "Power Electronics & Drives": 120
+          },
+          "subtopics": [
+            {
+              "title": "Single-Phase Half-Wave, Semi-Converter & Full-Converter (R, RL, RLE Loads)",
+              "count": 85
+            },
+            {
+              "title": "Three-Phase Controlled/Uncontrolled Rectifiers, Overlap & Performance Parameters",
+              "count": 35
+            }
+          ]
+        },
+        {
+          "slug": "u8-ac-to-ac-converters",
+          "code": "8.3",
+          "title": "Single and Three-Phase AC-to-AC Converters (Voltage Controllers & Cycloconverters)",
+          "total": 26,
+          "bookParts": {
+            "Power Electronics & Drives": 26
+          },
+          "subtopics": [
+            {
+              "title": "AC Voltage Controllers (Phase-Angle & Integral-Cycle Control)",
+              "count": 10
+            },
+            {
+              "title": "Single & Three-Phase Cycloconverters",
+              "count": 16
+            }
+          ]
+        },
+        {
+          "slug": "u8-smps-dc-dc-converters-switching-losses",
+          "code": "8.4",
+          "title": "SMPS & DC-DC Converters (Buck, Boost, Buck-Boost) and Switching Losses",
+          "total": 100,
+          "bookParts": {
+            "Power Electronics & Drives": 100
+          },
+          "subtopics": [
+            {
+              "title": "Buck, Boost, and Buck-Boost Converters (CCM & DCM Analysis)",
+              "count": 74
+            },
+            {
+              "title": "SMPS Topologies (Flyback, Forward) & Switching/Conduction Losses",
+              "count": 26
+            }
+          ]
+        },
+        {
+          "slug": "u8-inverters-pwm-harmonics-ups",
+          "code": "8.5",
+          "title": "Inverters, Voltage Control, PWM, Harmonic Elimination & UPS",
+          "total": 66,
+          "bookParts": {
+            "Power Electronics & Drives": 66
+          },
+          "subtopics": [
+            {
+              "title": "Single-Phase & Three-Phase VSI (180° & 120° Conduction) & CSI",
+              "count": 53
+            },
+            {
+              "title": "Single/Multiple/Sinusoidal PWM & Selective Harmonic Elimination",
+              "count": 12
+            },
+            {
+              "title": "Uninterruptible Power Supplies (Online & Offline UPS)",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "slug": "u8-electrical-drives-dynamics-dc-drives",
+          "code": "8.6",
+          "title": "Electrical Drives Dynamics & Speed Control of DC Drives",
+          "total": 168,
+          "bookParts": {
+            "Utilization of Electrical Energy": 154,
+            "Power Electronics & Drives": 14
+          },
+          "subtopics": [
+            {
+              "title": "Four-Quadrant Operation, Motor-Load Dynamics & Load Torque Characteristics",
+              "count": 148
+            },
+            {
+              "title": "Converter-Fed & Chopper-Fed DC Motor Drives",
+              "count": 20
+            }
+          ]
+        },
+        {
+          "slug": "u8-ac-drives-induction-synchronous",
+          "code": "8.7",
+          "title": "Speed Control of AC Drives (Induction & Synchronous Motor Drives)",
+          "total": 4,
+          "bookParts": {
+            "Utilization of Electrical Energy": 2,
+            "Power Electronics & Drives": 2
+          },
+          "subtopics": [
+            {
+              "title": "Induction Motor Drives (Stator Voltage Control, V/f Control, Slip Power Recovery)",
+              "count": 0
+            },
+            {
+              "title": "Synchronous Motor Drives (V/f, Self-Control, Margin Angle & Power Factor Control)",
+              "count": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unitNumber": 9,
+      "romanNumeral": "IX",
+      "title": "Digital Processors and Communication",
+      "questionWeightage": 10,
+      "totalQuestions": 955,
+      "vol1Count": 92,
+      "vol2Count": 863,
+      "bookParts": {
+        "Electronics–II": 696,
+        "PLC, SCADA & 8051": 167,
+        "Signals & Systems": 92
+      },
+      "vol1Note": null,
+      "topics": [
+        {
+          "slug": "u9-8085-8086-8051-architecture-alp",
+          "code": "9.1",
+          "title": "Architecture, Instruction Sets & ALP of 8085, 8086, and 8051",
+          "total": 414,
+          "bookParts": {
+            "Electronics–II": 279,
+            "PLC, SCADA & 8051": 135
+          },
+          "subtopics": [
+            {
+              "title": "8085 Microprocessor Architecture, Flags, Interrupts, Addressing Modes & ALP",
+              "count": 248
+            },
+            {
+              "title": "8086 16-bit Microprocessor (BIU/EU, Segmented Memory, Pipelining)",
+              "count": 25
+            },
+            {
+              "title": "8051 Microcontroller (Memory, SFRs, Timers, Serial Port, Interrupts & ALP)",
+              "count": 141
+            }
+          ]
+        },
+        {
+          "slug": "u9-interfacing-8255-8253-8279-8257",
+          "code": "9.2",
+          "title": "Memory & I/O Interfacing (8255, 8253, 8279, 8257) and ARM/PIC Basics",
+          "total": 26,
+          "bookParts": {
+            "Electronics–II": 24,
+            "PLC, SCADA & 8051": 2
+          },
+          "subtopics": [
+            {
+              "title": "8255 PPI (Control Word, Modes 0/1/2, BSR) & 8253 Timer/Counter",
+              "count": 7
+            },
+            {
+              "title": "8279 Keyboard/Display Interface & 8257 DMA Controller",
+              "count": 17
+            },
+            {
+              "title": "ARM & PIC Embedded Processor Basics",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "slug": "u9-signals-systems-dft-fft",
+          "code": "9.3",
+          "title": "Signals & Systems, DFT Properties, and FFT Computation",
+          "total": 112,
+          "bookParts": {
+            "Electronics–II": 27,
+            "Signals & Systems": 85
+          },
+          "subtopics": [
+            {
+              "title": "Classification of Signals (Energy/Power, Periodic, Even/Odd) & Systems (LTI, Causal, Stable)",
+              "count": 109
+            },
+            {
+              "title": "DFT Properties (Circular Shift, Parseval, Convolution) & Radix-2 FFT (DIT/DIF)",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "slug": "u9-fir-iir-butterworth-chebyshev",
+          "code": "9.4",
+          "title": "Digital Filters: FIR Filters and IIR Filters (Butterworth & Chebyshev)",
+          "total": 7,
+          "bookParts": {
+            "Signals & Systems": 7
+          },
+          "subtopics": [
+            {
+              "title": "FIR Filters (Linear Phase, Windowing Methods)",
+              "count": 3
+            },
+            {
+              "title": "IIR Filters: Butterworth & Chebyshev Approximations, Bilinear Transformation",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "slug": "u9-digital-comm-pcm-adm-fdm-tdm",
+          "code": "9.5",
+          "title": "Digital Communication: PCM, Adaptive Delta Modulation, FDM & TDM",
+          "total": 362,
+          "bookParts": {
+            "Electronics–II": 362
+          },
+          "subtopics": [
+            {
+              "title": "Sampling Theorem, Pulse Code Modulation (PCM) & Quantization Noise",
+              "count": 328
+            },
+            {
+              "title": "Delta Modulation & Adaptive Delta Modulation (ADM)",
+              "count": 9
+            },
+            {
+              "title": "Frequency Division Multiplexing (FDM) & Time Division Multiplexing (TDM)",
+              "count": 25
+            }
+          ]
+        },
+        {
+          "slug": "u9-network-topologies-osi-iot",
+          "code": "9.6",
+          "title": "Data Communication Topologies, 7-Layer OSI Protocol & IoT Concepts",
+          "total": 34,
+          "bookParts": {
+            "Electronics–II": 4,
+            "PLC, SCADA & 8051": 30
+          },
+          "subtopics": [
+            {
+              "title": "Network Topologies (Bus, Star, Ring, Mesh, Hybrid)",
+              "count": 3
+            },
+            {
+              "title": "7-Layer OSI Reference Model & Protocols",
+              "count": 31
+            },
+            {
+              "title": "IoT Architecture, Sensors, MQTT/CoAP & Smart Grid IoT",
+              "count": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unitNumber": 10,
+      "romanNumeral": "X",
+      "title": "Renewable Energy Sources and Storage Devices",
+      "questionWeightage": 25,
+      "totalQuestions": 324,
+      "vol1Count": 122,
+      "vol2Count": 202,
+      "bookParts": {
+        "IMED, IMRE & Energy Conservation": 4,
+        "Power Plant": 122,
+        "PLC, SCADA & 8051": 32,
+        "Utilization of Electrical Energy": 166
+      },
+      "vol1Note": null,
+      "topics": [
+        {
+          "slug": "u10-renewable-sources-solar-radiation",
+          "code": "10.1",
+          "title": "Renewable Energy Sources, Solar Radiation Spectrum & Measurement",
+          "total": 47,
+          "bookParts": {
+            "IMED, IMRE & Energy Conservation": 3,
+            "Power Plant": 44
+          },
+          "subtopics": [
+            {
+              "title": "Renewable Energy Sources, Features & Environmental Impact",
+              "count": 42
+            },
+            {
+              "title": "Solar Radiation Spectrum, Air Mass, Pyranometer & Pyrheliometer",
+              "count": 5
+            }
+          ]
+        },
+        {
+          "slug": "u10-solar-pv-cell-mppt",
+          "code": "10.2",
+          "title": "Solar Photovoltaic (PV) Cell: Principle, Types, I-V Curves & MPPT",
+          "total": 36,
+          "bookParts": {
+            "Power Plant": 36
+          },
+          "subtopics": [
+            {
+              "title": "PV Cell Operation, Equivalent Circuit, Fill Factor & Efficiency",
+              "count": 31
+            },
+            {
+              "title": "PV Cell Types (Mono/Polycrystalline, Thin-Film) & MPPT Algorithms (P&O, IncCond)",
+              "count": 5
+            }
+          ]
+        },
+        {
+          "slug": "u10-microhydel-power",
+          "code": "10.3",
+          "title": "Microhydel Power Systems",
+          "total": 0,
+          "bookParts": {},
+          "subtopics": [
+            {
+              "title": "Micro-Hydel Operating Principle, Head/Flow Power Formula & Turbines (Pelton, Francis, Kaplan, Crossflow)",
+              "count": 0
+            }
+          ]
+        },
+        {
+          "slug": "u10-wind-energy-turbines-mppt-generators",
+          "code": "10.4",
+          "title": "Wind Energy: Components, Turbine Types, MPPT, Site Selection & Generators",
+          "total": 37,
+          "bookParts": {
+            "IMED, IMRE & Energy Conservation": 1,
+            "Power Plant": 36
+          },
+          "subtopics": [
+            {
+              "title": "Wind Power Equation, Betz Limit (Cp = 59.3%) & Site Selection",
+              "count": 32
+            },
+            {
+              "title": "HAWT vs VAWT Turbines, Tip-Speed Ratio & Wind MPPT",
+              "count": 0
+            },
+            {
+              "title": "Types of Wind Generators (SCIG, DFIG, PMSG)",
+              "count": 5
+            }
+          ]
+        },
+        {
+          "slug": "u10-smart-grid-electric-vehicles-v2g-g2v",
+          "code": "10.5",
+          "title": "Smart Grid and Electric Vehicles (V2G and G2V)",
+          "total": 32,
+          "bookParts": {
+            "PLC, SCADA & 8051": 32
+          },
+          "subtopics": [
+            {
+              "title": "Smart Grid Architecture, Self-Healing, Microgrids & PMU/SCADA",
+              "count": 32
+            },
+            {
+              "title": "Electric Vehicles (BEV, HEV, PHEV), G2V Charging & V2G Bidirectional Power Flow",
+              "count": 0
+            }
+          ]
+        },
+        {
+          "slug": "u10-fuel-cells",
+          "code": "10.6",
+          "title": "Fuel Cells: Principle, Types, Efficiency & Applications",
+          "total": 6,
+          "bookParts": {
+            "Utilization of Electrical Energy": 2,
+            "Power Plant": 4
+          },
+          "subtopics": [
+            {
+              "title": "Electrochemical Principle, Thermodynamics (Not Carnot Limited) & EMF",
+              "count": 6
+            },
+            {
+              "title": "Types of Fuel Cells (PEMFC, AFC, PAFC, MCFC, SOFC) & Ratings",
+              "count": 0
+            }
+          ]
+        },
+        {
+          "slug": "u10-batteries-and-supercapacitors",
+          "code": "10.7",
+          "title": "Batteries (Types & Characteristics) and Supercapacitors",
+          "total": 166,
+          "bookParts": {
+            "Utilization of Electrical Energy": 164,
+            "Power Plant": 2
+          },
+          "subtopics": [
+            {
+              "title": "Battery Types (Lead-Acid, NiCd, NiMH, Li-Ion, Flow) & Ah/C-Rate/SoC/DoD Characteristics",
+              "count": 166
+            },
+            {
+              "title": "Supercapacitors (EDLC, Pseudocapacitors) – Power Density vs Energy Density",
+              "count": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

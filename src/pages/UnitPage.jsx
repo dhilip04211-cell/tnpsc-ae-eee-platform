@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
   CheckCircle2,
@@ -12,17 +12,65 @@ import {
   ClipboardCheck,
   Sigma,
   Film,
-  PlayCircle
+  PlayCircle,
+  Cpu,
+  FileText
 } from 'lucide-react';
 import { api } from '../utils/api';
+import YctPracticePanel from '../components/YctPracticePanel';
+import YctNotesPanel from '../components/YctNotesPanel';
 
 export default function UnitPage() {
   const { unitNumber } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab = tabParam === 'yct' ? 'yct' : tabParam === 'notes' ? 'notes' : 'syllabus';
+  const initialTopicSlug = searchParams.get('topic') || '';
+
   const [data, setData] = useState(null);
+  const [yctUnit, setYctUnit] = useState(null);
+  const [yctNotesUnit, setYctNotesUnit] = useState(null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const switchTab = (tab, topicSlug = '') => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'yct') {
+      next.set('tab', 'yct');
+      if (topicSlug) next.set('topic', topicSlug);
+      else next.delete('topic');
+    } else if (tab === 'notes') {
+      next.set('tab', 'notes');
+      next.delete('topic');
+    } else {
+      next.delete('tab');
+      next.delete('topic');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/data/yct/index.json')
+      .then(r => (r.ok ? r.json() : null))
+      .then(idx => {
+        if (cancelled || !idx?.units) return;
+        const found = idx.units.find(u => u.unitNumber === Number(unitNumber)) || null;
+        setYctUnit(found);
+      })
+      .catch(() => {});
+    fetch('/data/yct-notes/index.json')
+      .then(r => (r.ok ? r.json() : null))
+      .then(idx => {
+        if (cancelled || !idx?.units) return;
+        const found = idx.units.find(u => u.unitNumber === Number(unitNumber)) || null;
+        setYctNotesUnit(found);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [unitNumber]);
 
   useEffect(() => {
     setLoading(true);
@@ -53,6 +101,10 @@ export default function UnitPage() {
 
   const { unit, topics } = data;
   const isElectricMachines = Number(unit.unitNumber) === 5;
+  const yctTopicCountMap = Object.fromEntries(
+    (yctUnit?.topics || []).map(t => [t.slug, t.total])
+  );
+  const yctTotal = yctUnit?.totalQuestions || 0;
 
   return (
     <div className="unit-page">
@@ -68,6 +120,15 @@ export default function UnitPage() {
               <Link to="/unit/5/animated-videos" className="btn btn-video-cta">
                 <Film size={17} /> Animated Videos
               </Link>
+            )}
+            {yctTotal > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => switchTab('yct')}
+              >
+                <Cpu size={16} /> YCT Questions ({yctTotal.toLocaleString()})
+              </button>
             )}
             <button type="button" className="btn btn-primary" onClick={startUnitPractice}>
               <ClipboardCheck size={17} /> Practice Unit {unit.romanNumeral}
@@ -91,22 +152,59 @@ export default function UnitPage() {
         </div>
       </div>
 
-      {/* Unit V Exclusive Menu Switcher */}
-      {isElectricMachines && (
-        <div className="unit-subnav-bar" role="tablist" aria-label="Unit V menus">
-          <span className="unit-subnav-tab active" role="tab" aria-selected="true">
-            <BookOpen size={16} />
-            <span>Syllabus Topics</span>
-            <span className="unit-subnav-count">{unit.totalTopics}</span>
-          </span>
+      {/* Unit Subnav Switcher (Syllabus Topics | YCT Questions | Animated Videos on Unit V) */}
+      <div className="unit-subnav-bar" role="tablist" aria-label={`Unit ${unit.romanNumeral} menus`}>
+        <button
+          type="button"
+          className={`unit-subnav-tab ${activeTab === 'syllabus' ? 'active' : ''}`}
+          role="tab"
+          aria-selected={activeTab === 'syllabus'}
+          onClick={() => switchTab('syllabus')}
+        >
+          <BookOpen size={16} />
+          <span>Syllabus Topics</span>
+          <span className="unit-subnav-count">{unit.totalTopics}</span>
+        </button>
+        <button
+          type="button"
+          className={`unit-subnav-tab ${activeTab === 'yct' ? 'active' : ''}`}
+          role="tab"
+          aria-selected={activeTab === 'yct'}
+          onClick={() => switchTab('yct')}
+        >
+          <Cpu size={16} />
+          <span>YCT Questions</span>
+          <span className="unit-subnav-count">{yctTotal > 0 ? yctTotal.toLocaleString() : 'Vol-I'}</span>
+        </button>
+        <button
+          type="button"
+          className={`unit-subnav-tab ${activeTab === 'notes' ? 'active' : ''}`}
+          role="tab"
+          aria-selected={activeTab === 'notes'}
+          onClick={() => switchTab('notes')}
+        >
+          <FileText size={16} />
+          <span>YCT Notes</span>
+          <span className="unit-subnav-count">{yctNotesUnit ? `${yctNotesUnit.totalPages}p` : 'PDF'}</span>
+        </button>
+        {isElectricMachines && (
           <Link to="/unit/5/animated-videos" className="unit-subnav-tab" role="tab" aria-selected="false">
             <Film size={16} />
             <span>Animated Videos</span>
             <span className="unit-subnav-tag">Tamil · Thanglish + English</span>
           </Link>
-        </div>
-      )}
+        )}
+      </div>
 
+      {activeTab === 'yct' ? (
+        <YctPracticePanel
+          fixedUnitNumber={Number(unitNumber)}
+          initialTopicSlug={initialTopicSlug}
+        />
+      ) : activeTab === 'notes' ? (
+        <YctNotesPanel fixedUnitNumber={Number(unitNumber)} />
+      ) : (
+      <>
       {/* Search within unit */}
       <div className="unit-toolbar">
         <div className="search-input-wrap">
@@ -174,6 +272,17 @@ export default function UnitPage() {
                   <Sigma size={14} />
                   <span>{t.formulaCount} Formulas</span>
                 </div>
+                {yctTopicCountMap[t.slug] > 0 && (
+                  <button
+                    type="button"
+                    className="metric-chip yct-topic-metric-btn"
+                    onClick={() => switchTab('yct', t.slug)}
+                    title={`Open ${yctTopicCountMap[t.slug]} YCT MCQs for this topic`}
+                  >
+                    <Cpu size={14} />
+                    <span>{yctTopicCountMap[t.slug]} YCT Qs</span>
+                  </button>
+                )}
                 <div className="metric-chip">
                   <span>
                     Perf: {t.accuracyPct !== null ? `${t.accuracyPct}% (${t.correctCount}/${t.attemptedCount})` : '—'}
@@ -196,6 +305,8 @@ export default function UnitPage() {
           ))
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }

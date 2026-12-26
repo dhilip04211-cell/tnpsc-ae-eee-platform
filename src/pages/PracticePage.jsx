@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
   Play,
   Award,
@@ -10,12 +10,19 @@ import {
   AlertCircle,
   Bookmark,
   Clock,
-  CheckCircle2
+  CheckCircle2,
+  Cpu
 } from 'lucide-react';
 import { api } from '../utils/api';
+import YctPracticePanel from '../components/YctPracticePanel';
 
 export default function PracticePage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'yct1' || searchParams.get('tab') === 'yct' ? 'yct1' : 'modes';
+  const initialYctUnit = searchParams.get('unit') ? Number(searchParams.get('unit')) : null;
+  const [yctCount, setYctCount] = useState(null);
+
   const [units, setUnits] = useState([]);
   const [topics, setTopics] = useState([]);
   const [subtopics, setSubtopics] = useState([]);
@@ -30,6 +37,20 @@ export default function PracticePage() {
   const [sourceMix, setSourceMix] = useState('mixed');
   const [launching, setLaunching] = useState(false);
 
+  const switchTab = (tab) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'yct1') next.set('tab', 'yct1');
+    else {
+      next.delete('tab');
+      next.delete('unit');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleYctIndexLoaded = useCallback((data) => {
+    if (data?.totalQuestions) setYctCount(data.totalQuestions);
+  }, []);
+
   useEffect(() => {
     api.getUnits().then(d => setUnits(d.units || [])).catch(() => {});
     api.getTopicsIndex().then(d => {
@@ -38,6 +59,12 @@ export default function PracticePage() {
       if (d.topics?.[0]) setSelectedTopic(String(d.topics[0].id));
     }).catch(() => {});
     api.getPracticeAttempts().then(d => setAttempts(d.attempts || [])).catch(() => {});
+    fetch('/data/yct/index.json')
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (d?.totalQuestions) setYctCount(d.totalQuestions);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -75,20 +102,71 @@ export default function PracticePage() {
             Timed examination interface with question palette, Mark for Review, auto-save, and hidden solutions until submission.
           </p>
         </div>
-        <div className="source-mix-control">
-          <label>
-            <span>Question Source Pool:</span>
-            <select value={sourceMix} onChange={e => setSourceMix(e.target.value)}>
-              <option value="mixed">Original PYQs + Generated Practice (Labelled)</option>
-              <option value="pyq_only">Original PYQs Only (2024–2026)</option>
-              <option value="generated_only">Generated Syllabus Questions Only</option>
-            </select>
-          </label>
-        </div>
+        {activeTab === 'modes' && (
+          <div className="source-mix-control">
+            <label>
+              <span>Question Source Pool:</span>
+              <select value={sourceMix} onChange={e => setSourceMix(e.target.value)}>
+                <option value="mixed">Original PYQs + Generated Practice (Labelled)</option>
+                <option value="pyq_only">Original PYQs Only (2024–2026)</option>
+                <option value="generated_only">Generated Syllabus Questions Only</option>
+              </select>
+            </label>
+          </div>
+        )}
       </div>
 
-      {/* Mode Cards Grid (All 8 Modes) */}
+      {/* Top Practice Section Tabs */}
+      <div className="yct-page-tabs" role="tablist" aria-label="Practice question sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'modes'}
+          className={`yct-page-tab ${activeTab === 'modes' ? 'active' : ''}`}
+          onClick={() => switchTab('modes')}
+        >
+          <Award size={16} /> Practice &amp; Mock Modes
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'yct1'}
+          className={`yct-page-tab ${activeTab === 'yct1' ? 'active' : ''}`}
+          onClick={() => switchTab('yct1')}
+        >
+          <Cpu size={16} /> YCT Bank · All Units
+          {yctCount ? <span className="yct-tab-count">{yctCount.toLocaleString()} Qs</span> : null}
+        </button>
+      </div>
+
+      {activeTab === 'yct1' ? (
+        <YctPracticePanel
+          initialUnitNumber={initialYctUnit}
+          onIndexLoaded={handleYctIndexLoaded}
+        />
+      ) : (
+      <>
+      {/* Mode Cards Grid (All 8 Modes + YCT Bank) */}
       <div className="practice-modes-grid">
+        {/* YCT Full Bank Featured Card */}
+        <div className="mode-card mode-card-yct">
+          <div className="mode-icon bg-indigo"><Cpu size={22} /></div>
+          <div className="mode-body">
+            <h3>YCT Question Bank · All 10 Code 400 Units (I–X)</h3>
+            <p>
+              {yctCount ? `${yctCount.toLocaleString()} extracted MCQs` : 'Complete extracted MCQs'} from
+              YCT Vol-I &amp; Vol-II PDFs, placed directly into every respective Unit, syllabus topic, and subtopic with solutions &amp; quick 25-Q quizzes.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => switchTab('yct1')}
+            >
+              <BookOpen size={16} /> Open YCT Question Bank
+            </button>
+          </div>
+        </div>
+
         {/* 6. Full 200-Q Mock Exam */}
         <div className="mode-card mode-card-featured">
           <div className="mode-icon bg-blue"><Award size={22} /></div>
@@ -329,6 +407,8 @@ export default function PracticePage() {
           </div>
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }

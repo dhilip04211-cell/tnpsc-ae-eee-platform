@@ -1,0 +1,221 @@
+{
+  "sourceTitle": "YCT 1 — Electrical Engineering (Vol-II): Electrical Machines I & II",
+  "syllabusRef": "TNPSC / TNEB AE — EEE (Subject Code 400) · Unit V: Electrical Machines",
+  "pdfPages": "15–509 (EM-I: 15–345, EM-II: 346–509)",
+  "generatedAt": "2026-12-25T21:09:43.896Z",
+  "totalQuestions": 3431,
+  "em1Count": 2235,
+  "em2Count": 1196,
+  "topics": [
+    {
+      "slug": "u5-dc-machines-construction-excitation-emf",
+      "code": "5.1",
+      "title": "DC Machines: Construction, Excitation Methods, Armature Reaction & Commutation",
+      "total": 588,
+      "em1Count": 588,
+      "em2Count": 0,
+      "subtopics": [
+        {
+          "title": "Construction, Lap & Wave Windings, EMF & Torque Equations",
+          "count": 534
+        },
+        {
+          "title": "Armature Reaction (Demagnetizing & Cross-Magnetizing) and Commutation",
+          "count": 54
+        }
+      ]
+    },
+    {
+      "slug": "u5-dc-generators-motors-characteristics",
+      "code": "5.2",
+      "title": "DC Generators & Motors: Characteristics and Performance Analysis",
+      "total": 154,
+      "em1Count": 154,
+      "em2Count": 0,
+      "subtopics": [
+        {
+          "title": "DC Generator Characteristics (OCC, Internal & External, Critical Resistance)",
+          "count": 59
+        },
+        {
+          "title": "DC Motor Characteristics (Shunt, Series, Compound) & Torque-Speed Curves",
+          "count": 95
+        }
+      ]
+    },
+    {
+      "slug": "u5-dc-motors-starting-speed-braking-testing",
+      "code": "5.3",
+      "title": "DC Machines: Starting, Speed Control, Braking, Testing, Losses & Efficiency",
+      "total": 240,
+      "em1Count": 240,
+      "em2Count": 0,
+      "subtopics": [
+        {
+          "title": "3-Point & 4-Point Starters, Speed Control (Flux, Armature, Ward-Leonard) & Braking",
+          "count": 115
+        },
+        {
+          "title": "Swinburne's, Hopkinson's, Brake Test, Losses & Maximum Efficiency",
+          "count": 125
+        }
+      ]
+    },
+    {
+      "slug": "u5-transformers-construction-testing-equivalent",
+      "code": "5.4",
+      "title": "Transformers: Types, Construction, Operation, Testing & Equivalent Circuit",
+      "total": 452,
+      "em1Count": 452,
+      "em2Count": 0,
+      "subtopics": [
+        {
+          "title": "Types, Core/Shell Construction, EMF Equation & Phasor Diagram",
+          "count": 397
+        },
+        {
+          "title": "OC, SC, Sumpner's Tests & Exact/Approximate Equivalent Circuits",
+          "count": 55
+        }
+      ]
+    },
+    {
+      "slug": "u5-transformers-losses-efficiency-regulation-parallel",
+      "code": "5.5",
+      "title": "Transformers: Losses, Efficiency, All-Day Efficiency, Regulation & Parallel Operation",
+      "total": 251,
+      "em1Count": 251,
+      "em2Count": 0,
+      "subtopics": [
+        {
+          "title": "Core & Copper Losses, Commercial Efficiency & All-Day Efficiency",
+          "count": 209
+        },
+        {
+          "title": "Voltage Regulation & Conditions for Parallel Operation (Load Sharing)",
+          "count": 42
+        }
+      ]
+    },
+    {
+      "slug": "u5-three-phase-and-auto-transformers",
+      "code": "5.6",
+      "title": "Three-Phase Transformers and Autotransformers",
+      "total": 115,
+      "em1Count": 115,
+      "em2Count": 0,
+      "subtopics": [
+        {
+          "title": "Three-Phase Connections (Y-Y, Y-Δ, Δ-Y, Δ-Δ, Scott, Open-Delta, Vector Groups)",
+          "count": 60
+        },
+        {
+          "title": "Autotransformers: VA Rating, Copper Saving & Conductive/Inductive Power",
+          "count": 55
+        }
+      ]
+    },
+    {
+      "slug": "u5-induction-machines-rmf-equivalent-tests",
+      "code": "5.7",
+      "title": "Three-Phase Induction Motors: Principle, RMF, Torque-Speed, Tests & Equivalent Circuit",
+      "total": 473,
+      "em1Count": 0,
+      "em2Count": 473,
+      "subtopics": [
+        {
+          "title": "Construction, Rotating Magnetic Field (RMF) & Slip",
+          "count": 319
+        },
+        {
+          "title": "Torque-Speed Characteristics, Maximum Torque, Power Flow & Equivalent Circuit",
+          "count": 135
+        },
+        {
+          "title": "No-Load and Blocked Rotor Tests & Circle Diagram",
+          "count": 19
+        }
+      ]
+    },
+    {
+      "slug": "u5-induction-machines-starting-speed-braking",
+      "code": "5.8",
+      "title": "Induction Motors: Starting, Speed Control, and Braking",
+      "total": 162,
+      "em1Count": 0,
+      "em2Count": 162,
+      "subtopics": [
+        {
+          "title": "DOL, Stator Resistor, Autotransformer, Star-Delta & Rotor Resistance Starters",
+          "count": 49
+        },
+        {
+          "title": "Speed Control (Pole Changing, Frequency, Rotor EMF Injection, Kramer/Scherbius) & Braking",
+          "count": 113
+        }
+      ]
+    },
+    {
+      "slug": "u5-single-phase-and-special-induction-motors",
+      "code": "5.9",
+      "title": "Single-Phase Induction Motors, Linear Induction, Hysteresis & Reluctance Motors",
+      "total": 304,
+      "em1Count": 0,
+      "em2Count": 304,
+      "subtopics": [
+        {
+          "title": "Double Revolving Field Theory & Single-Phase IM Types (Split-Phase, Capacitor, Shaded-Pole)",
+          "count": 194
+        },
+        {
+          "title": "Linear Induction Motors (LIM), Hysteresis Motors & Reluctance Motors",
+          "count": 110
+        }
+      ]
+    },
+    {
+      "slug": "u5-synchronous-machines-regulation-parallel",
+      "code": "5.10",
+      "title": "Synchronous Machines: Construction, Performance, Regulation & Parallel Operation",
+      "total": 421,
+      "em1Count": 421,
+      "em2Count": 0,
+      "subtopics": [
+        {
+          "title": "Construction (Salient/Cylindrical), Pitch/Distribution Factors & Armature Reaction",
+          "count": 340
+        },
+        {
+          "title": "Voltage Regulation (EMF, MMF, ZPF/Potier, ASA) & Two-Reaction Theory",
+          "count": 45
+        },
+        {
+          "title": "Synchronization, Parallel Operation & Power-Angle Characteristics",
+          "count": 36
+        }
+      ]
+    },
+    {
+      "slug": "u5-synchronous-motor-v-curves-pmsm-bldc-stepper",
+      "code": "5.11",
+      "title": "Synchronous Motor V-Curves, Power Factor Improvement, PMSM, BLDC & Stepper Motor",
+      "total": 271,
+      "em1Count": 14,
+      "em2Count": 257,
+      "subtopics": [
+        {
+          "title": "V and Inverted-V Curves, Synchronous Condenser & Power Factor Improvement",
+          "count": 221
+        },
+        {
+          "title": "Permanent Magnet Synchronous Motor (PMSM) & PMBLDC Motor",
+          "count": 4
+        },
+        {
+          "title": "Stepper Motors (VR, PM, Hybrid) & Step Angle",
+          "count": 46
+        }
+      ]
+    }
+  ]
+}

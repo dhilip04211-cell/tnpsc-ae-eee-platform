@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RotateCcw, Bookmark, Sigma, AlertCircle, BookOpen, CheckCircle2, Filter } from 'lucide-react';
+import { RotateCcw, Bookmark, Sigma, AlertCircle, BookOpen, CheckCircle2, Filter, FileText } from 'lucide-react';
 import { api } from '../utils/api';
 import MathText, { FormulaBlock } from '../components/MathText';
 import PyqCard from '../components/PyqCard';
+import YctNotesPanel from '../components/YctNotesPanel';
 
 export default function RevisionPage() {
   const [data, setData] = useState(null);
@@ -116,6 +117,9 @@ export default function RevisionPage() {
         </button>
         <button type="button" className={`rev-tab ${activeTab === 'attempted' ? 'active' : ''}`} onClick={() => setActiveTab('attempted')}>
           <CheckCircle2 size={15} /> Previously Attempted ({attemptedPyqs.length})
+        </button>
+        <button type="button" className={`rev-tab ${activeTab === 'yct-notes' ? 'active' : ''}`} onClick={() => setActiveTab('yct-notes')}>
+          <FileText size={15} /> YCT Capsule Notes (174 pp.)
         </button>
       </div>
 
@@ -242,6 +246,9 @@ export default function RevisionPage() {
             ))
           )}
         </div>
+      )}
+      {activeTab === 'yct-notes' && (
+        <YctNotesPanel />
       )}
     </div>
   );
