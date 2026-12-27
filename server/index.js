@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { getDb, initSchema, ROOT_DIR, safeJsonParse, getTodayDateStr } from './db.js';
 import { synthesizeSpeechWav, isTtsConfigured } from './tts.js';
 import { explainQuestionDeeply, isTeacherConfigured } from './teacher.js';
+import { getYctPdfStatus, renderYctPage, renderYctCrop } from './yctPdf.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
@@ -1447,6 +1448,56 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'GET' && pathname === '/api/explain/status') {
         return sendJson(res, 200, { available: isTeacherConfigured(), model: 'gemini-helium' });
+      }
+      if (req.method === 'GET' && pathname === '/api/yct/status') {
+        return sendJson(res, 200, { pdfs: getYctPdfStatus(ROOT_DIR) });
+      }
+      if (req.method === 'GET' && pathname === '/api/yct/page') {
+        try {
+          const result = await renderYctPage({
+            rootDir: ROOT_DIR,
+            vol: urlObj.searchParams.get('vol') || 'Vol-I',
+            page: urlObj.searchParams.get('page')
+          });
+          res.writeHead(200, {
+            'Content-Type': 'image/webp',
+            'Content-Length': result.buffer.length,
+            'Cache-Control': 'public, max-age=604800',
+            'X-YCT-Cached': result.cached ? '1' : '0'
+          });
+          res.end(result.buffer);
+          return;
+        } catch (err) {
+          const status = Number(err?.statusCode || 500);
+          return sendJson(res, status >= 400 && status < 600 ? status : 500, {
+            error: err?.message || 'Failed to render exact YCT PDF page.'
+          });
+        }
+      }
+      if (req.method === 'GET' && pathname === '/api/yct/crop') {
+        try {
+          const result = await renderYctCrop({
+            rootDir: ROOT_DIR,
+            vol: urlObj.searchParams.get('vol') || 'Vol-I',
+            page: urlObj.searchParams.get('page'),
+            yctNumber: urlObj.searchParams.get('yct'),
+            part: urlObj.searchParams.get('part') || 'question'
+          });
+          res.writeHead(200, {
+            'Content-Type': 'image/webp',
+            'Content-Length': result.buffer.length,
+            'Cache-Control': 'public, max-age=604800',
+            'X-YCT-Cached': result.cached ? '1' : '0',
+            'X-YCT-Fallback': result.fallbackFullPage ? '1' : '0'
+          });
+          res.end(result.buffer);
+          return;
+        } catch (err) {
+          const status = Number(err?.statusCode || 500);
+          return sendJson(res, status >= 400 && status < 600 ? status : 500, {
+            error: err?.message || 'Failed to crop YCT question/answer.'
+          });
+        }
       }
       if (req.method === 'POST' && pathname === '/api/explain') {
         const body = await readJsonBody(req);

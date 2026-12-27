@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
+  Eye,
+  EyeOff,
+  FileImage,
   GraduationCap,
   Lightbulb,
   Loader2,
@@ -9,7 +14,9 @@ import {
   Minimize2,
   RefreshCw,
   X,
-  Zap
+  Zap,
+  ZoomIn,
+  ZoomOut
 } from 'lucide-react';
 
 export const SOURCE_PDF_FALLBACK = {
@@ -17,24 +24,42 @@ export const SOURCE_PDF_FALLBACK = {
     title: 'YCT Electrical Engineering Vol-I',
     driveFileId: '1--sEfKOr6IlIF32cNueNNTnz6CBGVZaO',
     viewUrl: 'https://drive.google.com/file/d/1--sEfKOr6IlIF32cNueNNTnz6CBGVZaO/view',
-    previewUrl: 'https://drive.google.com/file/d/1--sEfKOr6IlIF32cNueNNTnz6CBGVZaO/preview'
+    previewUrl: 'https://drive.google.com/file/d/1--sEfKOr6IlIF32cNueNNTnz6CBGVZaO/preview',
+    totalPages: 1296
   },
   'Vol-II': {
     title: 'YCT Electrical Engineering Vol-II',
     driveFileId: '1gFi-yhQ1mdPn9B_lErdRfOrn4vkcGHKY',
     viewUrl: 'https://drive.google.com/file/d/1gFi-yhQ1mdPn9B_lErdRfOrn4vkcGHKY/view',
-    previewUrl: 'https://drive.google.com/file/d/1gFi-yhQ1mdPn9B_lErdRfOrn4vkcGHKY/preview'
+    previewUrl: 'https://drive.google.com/file/d/1gFi-yhQ1mdPn9B_lErdRfOrn4vkcGHKY/preview',
+    totalPages: 1328
   }
 };
 
 export function resolveSourcePdf(volume, sourcePdfs) {
   const key = String(volume || '').includes('II') ? 'Vol-II' : 'Vol-I';
-  return (sourcePdfs && sourcePdfs[key]) || SOURCE_PDF_FALLBACK[key];
+  const base = (sourcePdfs && sourcePdfs[key]) || SOURCE_PDF_FALLBACK[key];
+  return { ...base, volumeKey: key, totalPages: base.totalPages || SOURCE_PDF_FALLBACK[key].totalPages };
+}
+
+export function buildYctCropUrl(q, part = 'question') {
+  const vol = String(q?.volume || '').includes('II') ? 'Vol-II' : 'Vol-I';
+  const page = Number(q?.page || 0);
+  const yct = Number(q?.yctNumber || 0);
+  if (!page || !yct) return '';
+  return `/api/yct/crop?vol=${encodeURIComponent(vol)}&page=${page}&yct=${yct}&part=${encodeURIComponent(part)}`;
+}
+
+export function buildYctPageUrl(volume, page) {
+  const vol = String(volume || '').includes('II') ? 'Vol-II' : 'Vol-I';
+  return `/api/yct/page?vol=${encodeURIComponent(vol)}&page=${Number(page || 1)}`;
 }
 
 export function classifyQuestionStructure(q) {
   const text = String(q?.question || '');
   const exp = String(q?.explanation || '');
+  const optVals = Object.values(q?.options || {}).map(v => String(v || ''));
+  const combined = `${text} ${optVals.join(' ')} ${exp}`;
 
   const isAssertion =
     /assertion\s*\(?a\)?\s*:/i.test(text) && /reason\s*\(?r\)?\s*:/i.test(text);
@@ -51,16 +76,37 @@ export function classifyQuestionStructure(q) {
       /(consider the following|which of the following statements|statements?\s+(?:are|is)\s+(?:true|false|correct))/i.test(text));
 
   const isDiagram =
-    /(shown in (?:the )?(?:fig|diagram|circuit|graph|curve|waveform)|given (?:circuit|figure|network|diagram|block diagram)|following (?:circuit|figure|diagram|waveform|block diagram|characteristic)|in the fig(?:ure)?\b|above (?:circuit|figure|diagram)|below (?:circuit|figure|diagram)|circuit shown|network shown)/i.test(text);
+    /(shown in (?:the )?(?:fig|diagram|circuit|graph|curve|waveform)|given (?:circuit|figure|network|diagram|block diagram)|following (?:circuit|figure|diagram|waveform|block diagram|characteristic)|in the fig(?:ure)?\b|above (?:circuit|figure|diagram)|below (?:circuit|figure|diagram)|circuit shown|network shown|waveform shown)/i.test(text);
+
+  // Detect complex math / vector / calculus / matrix / broken fraction extractions that read much better from original PDF crop
+  const hasMathSymbols = /[∂∇∫∮∑∏√⎡⎤⎣⎦⎢⎥≤≥≠≈∞⇒⇔→←↔]|\uFFFD|[\uE000-\uF8FF]/.test(combined);
+  const hasGarbledFraction =
+    /(\b[A-Za-z]\s+){3,}[A-Za-z]\b/.test(text) ||
+    /\bcosLL|\bsinLL|\b3V\s+I\b/i.test(text) ||
+    optVals.some(v => v.trim().length === 0 || /[∂∇∫∑√\uFFFD]|[\uE000-\uF8FF]/.test(v));
+  const hasComplexText = hasMathSymbols || hasGarbledFraction;
 
   const isDerivation =
     /(calculate|find the|determine|value of|ratio of|efficiency|current supplied|voltage across|impedance|power factor|speed of|torque|emf|slip|equivalent resistance|thevenin|norton)/i.test(text) ||
     /=/.test(exp);
 
   const isShortExp = exp.trim().length > 0 && exp.trim().length < 180;
-  const isTricky = isDiagram || isMultiStatement || isMatch || isAssertion;
+  const shouldAutoCropQ = isDiagram || isMatch || hasComplexText;
+  const shouldAutoCropA = isDiagram || isMatch || hasComplexText || (isDerivation && exp.includes('/'));
+  const isTricky = isDiagram || isMultiStatement || isMatch || isAssertion || hasComplexText;
 
-  return { isAssertion, isMatch, isMultiStatement, isDiagram, isDerivation, isShortExp, isTricky };
+  return {
+    isAssertion,
+    isMatch,
+    isMultiStatement,
+    isDiagram,
+    hasComplexText,
+    isDerivation,
+    isShortExp,
+    shouldAutoCropQ,
+    shouldAutoCropA,
+    isTricky
+  };
 }
 
 function splitAssertionReason(text) {
@@ -75,7 +121,6 @@ function splitAssertionReason(text) {
 }
 
 function splitStatements(text) {
-  // Pattern 1: Statement I / Statement II / Statement 1 / Statement 2
   if (/statement\s*(?:i|ii|iii|iv|1|2|3|4)\s*[:.\-]/i.test(text)) {
     const parts = text.split(/(?=\bstatement\s*(?:i|ii|iii|iv|1|2|3|4)\s*[:.\-])/i);
     if (parts.length >= 3) {
@@ -98,7 +143,6 @@ function splitStatements(text) {
     }
   }
 
-  // Pattern 2: (i) ... (ii) ... (iii) ...
   const romanParts = text.split(/(?=\(\s*(?:i|ii|iii|iv|v)\s*\))/i);
   if (romanParts.length >= 3) {
     const lead = romanParts[0].trim();
@@ -119,7 +163,6 @@ function splitStatements(text) {
     if (items.length >= 2) return { type: 'statements', lead, items, tail };
   }
 
-  // Pattern 3: 1. ... 2. ... 3. ... (only when preceded by whitespace and not a decimal like 1.5)
   const numParts = text.split(/(?:^|\s+)(?=[1-5]\.\s+[A-Za-z(α-ωΑ-Ω])/);
   if (numParts.length >= 3) {
     const lead = numParts[0].trim();
@@ -152,7 +195,6 @@ function splitMatchQuestion(text) {
     tail = codesMatch[2].trim();
   }
 
-  // Split List-I / List-II rows or A. / B. / C. / D. markers
   const parts = body.split(/(?=\b[A-F]\.\s+[A-Za-z0-9ΔΩφμπαβ∇(])/);
   if (parts.length >= 3) {
     const lead = parts[0].replace(/list[\s\-]*i\s+list[\s\-]*ii/i, 'List-I  ⇄  List-II').trim();
@@ -215,11 +257,11 @@ export function QuestionTypeTags({ meta }) {
   if (!meta) return null;
   const tags = [];
   if (meta.isDiagram) tags.push({ key: 'diag', label: 'Diagram / Circuit', cls: 'diag' });
+  if (meta.hasComplexText && !meta.isMatch) tags.push({ key: 'math', label: 'Complex Formula', cls: 'match' });
   if (meta.isAssertion) tags.push({ key: 'assert', label: 'Assertion–Reason', cls: 'assert' });
   if (meta.isMatch) tags.push({ key: 'match', label: 'Match List', cls: 'match' });
   if (meta.isMultiStatement) tags.push({ key: 'stmt', label: 'Multi-Statement', cls: 'stmt' });
-  if (meta.isShortExp && meta.isDerivation) tags.push({ key: 'deriv', label: 'Short YCT · Needs Derivation', cls: 'deriv' });
-  else if (meta.isShortExp) tags.push({ key: 'short', label: 'Short YCT Answer', cls: 'short' });
+  if (meta.isShortExp && meta.isDerivation) tags.push({ key: 'deriv', label: 'Short YCT · Derive', cls: 'deriv' });
 
   if (!tags.length) return null;
   return (
@@ -233,11 +275,95 @@ export function QuestionTypeTags({ meta }) {
   );
 }
 
+/**
+ * Exact cropped PDF image for a YCT question or answer block.
+ * Auto-shown for diagram, match, and complex-equation items; click-to-toggle for others.
+ */
+export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpenFullPage }) {
+  const [open, setOpen] = useState(Boolean(autoOpen));
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setOpen(Boolean(autoOpen));
+    setLoaded(false);
+    setFailed(false);
+  }, [q.id, part, autoOpen]);
+
+  const cropUrl = buildYctCropUrl(q, part);
+  if (!cropUrl) return null;
+
+  const isAnswer = part === 'answer';
+  const label = isAnswer
+    ? 'Original PDF Answer & Derivation Crop'
+    : 'Original PDF Question & Diagram Crop';
+
+  return (
+    <div className={`yct-crop-box ${isAnswer ? 'is-answer' : 'is-question'}`}>
+      <div className="yct-crop-head">
+        <button
+          type="button"
+          className="yct-crop-toggle"
+          onClick={() => setOpen(o => !o)}
+        >
+          {open ? <EyeOff size={13} /> : <Eye size={13} />}
+          <span>{open ? `Hide ${label}` : `Show ${label}`}</span>
+        </button>
+        {onOpenFullPage && (
+          <button
+            type="button"
+            className="yct-crop-page-link"
+            onClick={() => onOpenFullPage(q)}
+          >
+            <FileImage size={12} /> Full Page {q.page}
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className="yct-crop-stage">
+          {!loaded && !failed && (
+            <div className="yct-crop-loading">
+              <Loader2 size={15} className="yct-spin" /> Cropping exact {isAnswer ? 'answer' : 'question'} from {q.volume || 'PDF'} p.{q.page}…
+            </div>
+          )}
+          {failed ? (
+            <div className="yct-crop-error">
+              <span>Could not load crop for p.{q.page} Q{q.yctNumber}.</span>
+              {onOpenFullPage && (
+                <button type="button" onClick={() => onOpenFullPage(q)}>
+                  Open Exact Page {q.page}
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={`yct-crop-img-btn ${loaded ? 'ready' : 'loading'}`}
+              onClick={() => onOpenFullPage && onOpenFullPage(q)}
+              title={`Click to open exact ${q.volume || 'PDF'} Page ${q.page}`}
+            >
+              <img
+                src={cropUrl}
+                alt={`${label} — ${q.volume || ''} p.${q.page} Q${q.yctNumber}`}
+                className="yct-crop-img"
+                onLoad={() => setLoaded(true)}
+                onError={() => setFailed(true)}
+                loading="lazy"
+              />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Client-side memory cache so switching questions or language tabs stays instant
 const explainCache = new Map();
 
 export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) {
-  const [lang, setLang] = useState('en'); // 'en' | 'ta-en'
+  const [lang, setLang] = useState('en');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState(() => explainCache.get(`${q.id}|en`) || null);
@@ -424,67 +550,220 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
   );
 }
 
+const ZOOM_LEVELS = [1, 1.25, 1.5, 2];
+
+/**
+ * Exact-Page PDF Viewer Modal: opens DIRECTLY on the exact requested page (via /api/yct/page)
+ * with Prev/Next navigation, direct page jump, zoom, pure fullscreen (PDF only), and Drive fallback.
+ */
 export function PdfPagePreviewModal({ modal, onClose }) {
+  const [pageNum, setPageNum] = useState(Number(modal?.page || 1));
+  const [pageInput, setPageInput] = useState(String(modal?.page || 1));
   const [fullscreen, setFullscreen] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  const totalPages = Number(modal?.totalPages || 1328);
+  const volKey = modal?.volumeKey || 'Vol-I';
+
+  useEffect(() => {
+    if (!modal) return;
+    const p = Math.max(1, Math.min(totalPages, Number(modal.page || 1)));
+    setPageNum(p);
+    setPageInput(String(p));
+    setZoom(1);
+    setFullscreen(false);
+    setImgLoaded(false);
+    setImgFailed(false);
+  }, [modal, totalPages]);
+
+  useEffect(() => {
+    setImgLoaded(false);
+    setImgFailed(false);
+    setPageInput(String(pageNum));
+  }, [pageNum, volKey]);
 
   useEffect(() => {
     if (!modal) return undefined;
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (fullscreen) setFullscreen(false);
+        else onClose();
+      } else if (e.key === 'ArrowRight' && pageNum < totalPages) {
+        setPageNum(p => p + 1);
+      } else if (e.key === 'ArrowLeft' && pageNum > 1) {
+        setPageNum(p => p - 1);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [modal, onClose]);
+  }, [modal, fullscreen, pageNum, totalPages, onClose]);
 
   if (!modal) return null;
 
+  const pageUrl = buildYctPageUrl(volKey, pageNum);
+  const stepZoom = (delta) => {
+    setZoom(prev => {
+      const idx = ZOOM_LEVELS.indexOf(prev);
+      return ZOOM_LEVELS[Math.max(0, Math.min(ZOOM_LEVELS.length - 1, (idx === -1 ? 0 : idx) + delta))];
+    });
+  };
+
+  const handleJump = (e) => {
+    e.preventDefault();
+    const target = Math.floor(Number(pageInput));
+    if (Number.isFinite(target) && target >= 1 && target <= totalPages) {
+      setPageNum(target);
+    }
+  };
+
   return (
-    <div className="yct-pdf-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
+    <div className={`yct-pdf-backdrop ${fullscreen ? 'pure-full' : ''}`} role="dialog" aria-modal="true" onClick={onClose}>
       <div
         className={`yct-pdf-modal ${fullscreen ? 'fullscreen' : ''}`}
         onClick={e => e.stopPropagation()}
       >
-        <div className="yct-pdf-modal-bar">
-          <div className="yct-pdf-modal-title">
-            <strong>{modal.title}</strong>
-            <span>
-              Go to PDF <strong>Page {modal.page}</strong>
-              {modal.yctNumber ? ` · YCT Q${modal.yctNumber}` : ''}
-            </span>
+        {!fullscreen && (
+          <div className="yct-pdf-modal-bar">
+            <div className="yct-pdf-modal-title">
+              <strong>{modal.title}</strong>
+              <span>
+                Exact Page <strong>{pageNum}</strong> / {totalPages}
+                {modal.yctNumber && pageNum === Number(modal.page) ? ` · YCT Q${modal.yctNumber}` : ''}
+              </span>
+            </div>
+            <div className="yct-pdf-modal-actions">
+              <form className="yct-pdf-jump" onSubmit={handleJump}>
+                <input
+                  type="number"
+                  min={1}
+                  max={totalPages}
+                  value={pageInput}
+                  onChange={e => setPageInput(e.target.value)}
+                  aria-label="Jump to page number"
+                />
+                <button type="submit">Go</button>
+              </form>
+              <div className="yctn-zoom-group">
+                <button type="button" className="yctn-icon-btn" disabled={zoom <= 1} onClick={() => stepZoom(-1)} title="Zoom out">
+                  <ZoomOut size={14} />
+                </button>
+                <button type="button" className="yctn-zoom-readout" onClick={() => setZoom(1)}>
+                  {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}
+                </button>
+                <button type="button" className="yctn-icon-btn" disabled={zoom >= 2} onClick={() => stepZoom(1)} title="Zoom in">
+                  <ZoomIn size={14} />
+                </button>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setFullscreen(true)}
+                title="Show only PDF page in fullscreen"
+              >
+                <Maximize2 size={14} /> Fullscreen
+              </button>
+              <a
+                href={modal.viewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-secondary btn-sm"
+              >
+                <ExternalLink size={14} /> Drive
+              </a>
+              <button
+                type="button"
+                className="yctn-icon-btn"
+                onClick={onClose}
+                aria-label="Close PDF viewer"
+              >
+                <X size={18} />
+              </button>
+            </div>
           </div>
-          <div className="yct-pdf-modal-actions">
-            <a
-              href={modal.viewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-secondary btn-sm"
+        )}
+
+        <div className={`yctn-img-viewport ${fullscreen ? 'pure-full' : ''}`}>
+          {!imgLoaded && !imgFailed && (
+            <div className="yct-page-loading-pill">
+              <Loader2 size={16} className="yct-spin" /> Loading exact {volKey} page {pageNum}…
+            </div>
+          )}
+
+          {imgFailed ? (
+            <iframe
+              src={modal.previewUrl}
+              title={`${modal.title} — Page ${pageNum}`}
+              className="yct-pdf-modal-iframe"
+              allow="autoplay; fullscreen"
+            />
+          ) : (
+            <div
+              className={`yctn-img-sheet ${fullscreen ? 'pure-full' : ''}`}
+              style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: 'none' } : undefined}
             >
-              <ExternalLink size={14} /> Open in Drive
-            </a>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setFullscreen(f => !f)}
-            >
-              {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-              {fullscreen ? 'Restore' : 'Fullscreen'}
-            </button>
-            <button
-              type="button"
-              className="yctn-icon-btn"
-              onClick={onClose}
-              aria-label="Close PDF viewer"
-            >
-              <X size={18} />
-            </button>
-          </div>
+              <img
+                key={pageUrl}
+                src={pageUrl}
+                alt={`${modal.title} — Exact PDF Page ${pageNum}`}
+                className={`yctn-page-img ${fullscreen && zoom === 1 ? 'contain-full' : ''}`}
+                onLoad={() => setImgLoaded(true)}
+                onError={() => setImgFailed(true)}
+              />
+            </div>
+          )}
+
+          {fullscreen && (
+            <div className="yctn-fs-pill" role="toolbar" aria-label="Fullscreen PDF controls">
+              <button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(p => p - 1)} aria-label="Previous page">
+                <ChevronLeft size={16} />
+              </button>
+              <span className="yctn-fs-page">{volKey} · p.{pageNum}</span>
+              <button type="button" disabled={pageNum >= totalPages} onClick={() => setPageNum(p => p + 1)} aria-label="Next page">
+                <ChevronRight size={16} />
+              </button>
+              <span className="yctn-fs-sep" />
+              <button type="button" disabled={zoom <= 1} onClick={() => stepZoom(-1)} aria-label="Zoom out">
+                <ZoomOut size={15} />
+              </button>
+              <button type="button" className="yctn-fs-zoom" onClick={() => setZoom(1)}>
+                {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}
+              </button>
+              <button type="button" disabled={zoom >= 2} onClick={() => stepZoom(1)} aria-label="Zoom in">
+                <ZoomIn size={15} />
+              </button>
+              <span className="yctn-fs-sep" />
+              <button type="button" className="yctn-fs-exit" onClick={() => { setFullscreen(false); setZoom(1); }} aria-label="Exit fullscreen">
+                <Minimize2 size={15} />
+              </button>
+            </div>
+          )}
         </div>
-        <iframe
-          src={modal.previewUrl}
-          title={`${modal.title} — Page ${modal.page}`}
-          className="yct-pdf-modal-iframe"
-          allow="autoplay; fullscreen"
-        />
+
+        {!fullscreen && (
+          <div className="yctn-img-footer">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={pageNum <= 1}
+              onClick={() => setPageNum(p => p - 1)}
+            >
+              <ChevronLeft size={15} /> Prev Page
+            </button>
+            <span className="yct-page-info">
+              {volKey} · Exact Page <strong>{pageNum}</strong> of {totalPages}
+            </span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={pageNum >= totalPages}
+              onClick={() => setPageNum(p => p + 1)}
+            >
+              Next Page <ChevronRight size={15} />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

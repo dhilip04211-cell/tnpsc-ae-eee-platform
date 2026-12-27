@@ -1,0 +1,477 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+
+const execFileAsync = promisify(execFile);
+
+const VOL_FILES = {
+  'Vol-I': { file: 'yct-vol1.pdf', slug: 'vol1', defaultPages: 1296 },
+  'Vol-II': { file: 'yct-vol2.pdf', slug: 'vol2', defaultPages: 1328 }
+};
+
+const RENDER_DPI = 150;
+const WEBP_QUALITY = 72;
+
+// Layout constants verified against Vol-I & Vol-II (612 x 792 pt US Letter, 2-column)
+const COL_SPLIT_X = 306;
+const TOP_CONTENT_Y = 744;
+const BOTTOM_CONTENT_Y = 62;
+const LEFT_X0 = 58;
+const LEFT_X1 = 306;
+const RIGHT_X0 = 304;
+const RIGHT_X1 = 556;
+
+const inFlight = new Map();
+const docCache = new Map();
+const layoutMemCache = new Map();
+
+function normalizeVol(vol) {
+  const s = String(vol || '').trim().toLowerCase();
+  if (s === 'vol-ii' || s === 'vol2' || s === 'ii' || s === '2') return 'Vol-II';
+  return 'Vol-I';
+}
+
+function getPdfPath(rootDir, vol) {
+  const meta = VOL_FILES[vol];
+  return path.join(rootDir, 'data', 'pdfs', meta.file);
+}
+
+function ensureDir(dir) {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+}
+
+async function withLock(key, fn) {
+  if (inFlight.has(key)) return inFlight.get(key);
+  const p = Promise.resolve().then(fn).finally(() => inFlight.delete(key));
+  inFlight.set(key, p);
+  return p;
+}
+
+async function getPdfDoc(rootDir, vol) {
+  if (docCache.has(vol)) return docCache.get(vol);
+  const pdfPath = getPdfPath(rootDir, vol);
+  if (!fs.existsSync(pdfPath)) {
+    const err = new Error(`PDF file for ${vol} is not available on the server.`);
+    err.statusCode = 404;
+    throw err;
+  }
+  const promise = (async () => {
+    const data = new Uint8Array(fs.readFileSync(pdfPath));
+    return pdfjs.getDocument({ data, verbosity: 0, useSystemFonts: true }).promise;
+  })();
+  docCache.set(vol, promise);
+  try {
+    return await promise;
+  } catch (err) {
+    docCache.delete(vol);
+    throw err;
+  }
+}
+
+export function getYctPdfStatus(rootDir) {
+  const out = {};
+  for (const [vol, meta] of Object.entries(VOL_FILES)) {
+    const pdfPath = getPdfPath(rootDir, vol);
+    out[vol] = {
+      available: fs.existsSync(pdfPath),
+      totalPages: meta.defaultPages
+    };
+  }
+  return out;
+}
+
+/**
+ * Renders (and caches) a full exact PDF page as a crisp WebP image.
+ */
+export async function renderYctPage({ rootDir, vol: rawVol, page: rawPage }) {
+  const vol = normalizeVol(rawVol);
+  const meta = VOL_FILES[vol];
+  const pdfPath = getPdfPath(rootDir, vol);
+  if (!fs.existsSync(pdfPath)) {
+    const err = new Error(`PDF for ${vol} is not installed on the server.`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const pageNum = Math.floor(Number(rawPage));
+  if (!Number.isFinite(pageNum) || pageNum < 1 || pageNum > meta.defaultPages) {
+    const err = new Error(`Invalid page number (${rawPage}) for ${vol}. Must be 1–${meta.defaultPages}.`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const outDir = path.join(rootDir, 'data', 'yct-pages', meta.slug);
+  ensureDir(outDir);
+  const outWebp = path.join(outDir, `p-${pageNum}.webp`);
+
+  if (fs.existsSync(outWebp) && fs.statSync(outWebp).size > 2000) {
+    return { buffer: fs.readFileSync(outWebp), cached: true, filePath: outWebp, vol, page: pageNum };
+  }
+
+  await withLock(`page:${vol}:${pageNum}`, async () => {
+    if (fs.existsSync(outWebp) && fs.statSync(outWebp).size > 2000) return;
+    const tmpJpg = path.join(os.tmpdir(), `yct_${meta.slug}_${pageNum}_${process.pid}_${Date.now()}.jpg`);
+    try {
+      await execFileAsync('gs', [
+        '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER',
+        '-sDEVICE=jpeg', '-dJPEGQ=86', `-r${RENDER_DPI}`,
+        `-dFirstPage=${pageNum}`, `-dLastPage=${pageNum}`,
+        `-sOutputFile=${tmpJpg}`, pdfPath
+      ]);
+      await execFileAsync('convert', [
+        tmpJpg, '-quality', String(WEBP_QUALITY), '-define', 'webp:method=4', outWebp
+      ]);
+    } finally {
+      try { if (fs.existsSync(tmpJpg)) fs.unlinkSync(tmpJpg); } catch {}
+    }
+  });
+
+  return { buffer: fs.readFileSync(outWebp), cached: false, filePath: outWebp, vol, page: pageNum };
+}
+
+/**
+ * Extracts & caches question/answer anchor coordinates for a PDF page.
+ */
+async function getPageLayout(rootDir, vol, pageNum) {
+  const memKey = `${vol}:${pageNum}`;
+  if (layoutMemCache.has(memKey)) return layoutMemCache.get(memKey);
+
+  const meta = VOL_FILES[vol];
+  const cacheDir = path.join(rootDir, 'data', 'yct-crops', meta.slug);
+  ensureDir(cacheDir);
+  const cacheFile = path.join(cacheDir, `layout-p${pageNum}.json`);
+
+  if (fs.existsSync(cacheFile)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+      layoutMemCache.set(memKey, parsed);
+      return parsed;
+    } catch {}
+  }
+
+  const doc = await getPdfDoc(rootDir, vol);
+  if (pageNum < 1 || pageNum > doc.numPages) {
+    const err = new Error(`Page ${pageNum} out of range for ${vol}.`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const page = await doc.getPage(pageNum);
+  const vp = page.getViewport({ scale: 1 });
+  const tc = await page.getTextContent();
+
+  const qAnchors = [];
+  const ansAnchors = [];
+  const items = [];
+
+  for (const it of tc.items) {
+    const s = String(it.str || '').trim();
+    if (!s) continue;
+    const x = Number(it.transform?.[4] || 0);
+    const y = Number(it.transform?.[5] || 0);
+    if (y < BOTTOM_CONTENT_Y - 10 || y > TOP_CONTENT_Y + 20) continue;
+
+    const col = x < COL_SPLIT_X ? 'L' : 'R';
+    items.push({ s, col, x, y });
+
+    // Match question number anchored at left margin of either column
+    const qm = s.match(/^(\d{1,4})\.$/);
+    if (qm && ((col === 'L' && x >= 60 && x <= 96) || (col === 'R' && x >= 298 && x <= 336))) {
+      qAnchors.push({ num: Number(qm[1]), col, x: +x.toFixed(1), y: +y.toFixed(1) });
+    }
+
+    // Match "Ans : (c)" / "Ans. (b) :" / "Ans. :"
+    if (/^Ans\.?\s*[:(]/i.test(s) && ((col === 'L' && x >= 60 && x <= 115) || (col === 'R' && x >= 298 && x <= 355))) {
+      ansAnchors.push({ col, x: +x.toFixed(1), y: +y.toFixed(1) });
+    }
+  }
+
+  // Sort reading order: column L top->bottom, then column R top->bottom
+  const sortOrder = (a, b) => {
+    if (a.col !== b.col) return a.col === 'L' ? -1 : 1;
+    return b.y - a.y;
+  };
+  qAnchors.sort(sortOrder);
+  ansAnchors.sort(sortOrder);
+
+  // Deduplicate accidental double question numbers at same position
+  const dedupQ = [];
+  for (const q of qAnchors) {
+    const prev = dedupQ[dedupQ.length - 1];
+    if (prev && prev.col === q.col && Math.abs(prev.y - q.y) < 4 && prev.num === q.num) continue;
+    dedupQ.push(q);
+  }
+
+  // Estimate column bottom & top visual boundaries
+  const layout = {
+    page: pageNum,
+    width: vp.width,
+    height: vp.height,
+    qAnchors: dedupQ,
+    ansAnchors
+  };
+
+  layoutMemCache.set(memKey, layout);
+  try {
+    fs.writeFileSync(cacheFile, JSON.stringify(layout), 'utf8');
+  } catch {}
+  return layout;
+}
+
+function pdfBoxToPixelGeometry(layout, pageHeightPx, pageWidthPx, col, yTopPdf, yBottomPdf) {
+  const sx = pageWidthPx / layout.width;
+  const sy = pageHeightPx / layout.height;
+  const x0Pdf = col === 'L' ? LEFT_X0 : RIGHT_X0;
+  const x1Pdf = col === 'L' ? LEFT_X1 : RIGHT_X1;
+
+  const clampedTop = Math.min(TOP_CONTENT_Y + 6, Math.max(BOTTOM_CONTENT_Y + 18, yTopPdf));
+  const clampedBot = Math.max(BOTTOM_CONTENT_Y - 2, Math.min(clampedTop - 18, yBottomPdf));
+
+  const x = Math.max(0, Math.floor(x0Pdf * sx));
+  const y = Math.max(0, Math.floor((layout.height - clampedTop) * sy));
+  const w = Math.min(pageWidthPx - x, Math.ceil((x1Pdf - x0Pdf) * sx));
+  const h = Math.min(pageHeightPx - y, Math.max(24, Math.ceil((clampedTop - clampedBot) * sy)));
+
+  return { x, y, w, h };
+}
+
+async function getImageDims(filePath) {
+  const { stdout } = await execFileAsync('identify', ['-format', '%w %h', filePath]);
+  const [w, h] = stdout.trim().split(/\s+/).map(Number);
+  return { w: w || 1275, h: h || 1650 };
+}
+
+/**
+ * Finds the exact slice(s) for question, answer, or full block.
+ * Returns array of slices: [{ page, col, yTop, yBottom }]
+ */
+async function resolveSlices({ rootDir, vol, startPage, yctNumber, part }) {
+  const meta = VOL_FILES[vol];
+  let layout = await getPageLayout(rootDir, vol, startPage);
+  let targetPage = startPage;
+  let qIdx = layout.qAnchors.findIndex(q => q.num === yctNumber);
+
+  // If slightly shifted by ±1 page, check adjacent pages automatically
+  if (qIdx === -1) {
+    for (const delta of [1, -1]) {
+      const p = startPage + delta;
+      if (p < 1 || p > meta.defaultPages) continue;
+      const alt = await getPageLayout(rootDir, vol, p);
+      const ai = alt.qAnchors.findIndex(q => q.num === yctNumber);
+      if (ai !== -1) {
+        layout = alt;
+        targetPage = p;
+        qIdx = ai;
+        break;
+      }
+    }
+  }
+
+  if (qIdx === -1) {
+    return { slices: null, page: startPage, layout };
+  }
+
+  const qAnchor = layout.qAnchors[qIdx];
+  const nextQ = layout.qAnchors[qIdx + 1] || null;
+  const orderIdx = (col, y) => (col === 'L' ? 0 : 10000) + (1000 - y);
+  const qPos = orderIdx(qAnchor.col, qAnchor.y);
+  const nextQPos = nextQ ? orderIdx(nextQ.col, nextQ.y) : Infinity;
+
+  // Find Ans anchor belonging to this question (between qAnchor and nextQ)
+  const ansAnchor = layout.ansAnchors.find(a => {
+    const pos = orderIdx(a.col, a.y);
+    return pos > qPos && pos < nextQPos;
+  }) || null;
+
+  // Helper to get tight, clean column boundaries (avoid previous box bottom & preserve exam tag)
+  const qPadTop = 10;
+  const qBotPad = 9;
+  const ansPadTop = 12;
+  const nextPadTop = 12;
+
+  const fullSlices = () => {
+    const slices = [];
+    if (!nextQ) {
+      slices.push({ page: targetPage, col: qAnchor.col, yTop: qAnchor.y + qPadTop, yBottom: BOTTOM_CONTENT_Y });
+      if (qAnchor.col === 'L' && ansAnchor?.col === 'R') {
+        slices.push({ page: targetPage, col: 'R', yTop: TOP_CONTENT_Y, yBottom: BOTTOM_CONTENT_Y });
+      }
+      return slices;
+    }
+    if (nextQ.col === qAnchor.col) {
+      slices.push({ page: targetPage, col: qAnchor.col, yTop: qAnchor.y + qPadTop, yBottom: nextQ.y + nextPadTop });
+    } else {
+      // Wraps from L to R
+      slices.push({ page: targetPage, col: 'L', yTop: qAnchor.y + qPadTop, yBottom: BOTTOM_CONTENT_Y });
+      if (nextQ.y < TOP_CONTENT_Y - 26) {
+        slices.push({ page: targetPage, col: 'R', yTop: TOP_CONTENT_Y, yBottom: nextQ.y + nextPadTop });
+      }
+    }
+    return slices;
+  };
+
+  if (part === 'full') {
+    return { slices: fullSlices(), page: targetPage, layout };
+  }
+
+  if (part === 'question') {
+    if (!ansAnchor) {
+      // Fallback: show up to nextQ if same column, else cap height to avoid answer spill
+      const slices = fullSlices();
+      if (slices.length > 0 && slices[0].yTop - slices[0].yBottom > 280) {
+        slices[0].yBottom = Math.max(BOTTOM_CONTENT_Y, slices[0].yTop - 250);
+      }
+      return { slices: slices.slice(0, 1), page: targetPage, layout };
+    }
+    if (ansAnchor.col === qAnchor.col) {
+      return {
+        slices: [{ page: targetPage, col: qAnchor.col, yTop: qAnchor.y + qPadTop, yBottom: ansAnchor.y + qBotPad }],
+        page: targetPage,
+        layout
+      };
+    }
+    // Question ends at bottom of L, answer begins in R (maybe with options at top of R)
+    const slices = [{ page: targetPage, col: 'L', yTop: qAnchor.y + qPadTop, yBottom: BOTTOM_CONTENT_Y }];
+    if (ansAnchor.y < TOP_CONTENT_Y - 24) {
+      slices.push({ page: targetPage, col: 'R', yTop: TOP_CONTENT_Y, yBottom: ansAnchor.y + qBotPad });
+    }
+    return { slices, page: targetPage, layout };
+  }
+
+  // part === 'answer'
+  if (ansAnchor) {
+    if (!nextQ) {
+      return {
+        slices: [{ page: targetPage, col: ansAnchor.col, yTop: ansAnchor.y + ansPadTop, yBottom: BOTTOM_CONTENT_Y }],
+        page: targetPage,
+        layout
+      };
+    }
+    if (nextQ.col === ansAnchor.col) {
+      return {
+        slices: [{ page: targetPage, col: ansAnchor.col, yTop: ansAnchor.y + ansPadTop, yBottom: nextQ.y + nextPadTop }],
+        page: targetPage,
+        layout
+      };
+    }
+    // Answer starts in L and continues at top of R until nextQ
+    const slices = [{ page: targetPage, col: 'L', yTop: ansAnchor.y + ansPadTop, yBottom: BOTTOM_CONTENT_Y }];
+    if (nextQ.y < TOP_CONTENT_Y - 24) {
+      slices.push({ page: targetPage, col: 'R', yTop: TOP_CONTENT_Y, yBottom: nextQ.y + nextPadTop });
+    }
+    return { slices, page: targetPage, layout };
+  }
+
+  // Answer wrapped onto next page top! Check page + 1
+  if (targetPage + 1 <= meta.defaultPages) {
+    const nextLay = await getPageLayout(rootDir, vol, targetPage + 1);
+    const firstNextQ = nextLay.qAnchors[0];
+    const nextAns = nextLay.ansAnchors[0];
+    if (nextAns && (!firstNextQ || orderIdx(nextAns.col, nextAns.y) < orderIdx(firstNextQ.col, firstNextQ.y))) {
+      const yBot = firstNextQ && firstNextQ.col === nextAns.col ? firstNextQ.y + nextPadTop : BOTTOM_CONTENT_Y;
+      return {
+        slices: [{ page: targetPage + 1, col: nextAns.col, yTop: nextAns.y + ansPadTop, yBottom: yBot }],
+        page: targetPage + 1,
+        layout: nextLay
+      };
+    }
+  }
+
+  return { slices: null, page: targetPage, layout };
+}
+
+/**
+ * Crops exact original PDF question, answer, or full block as a crisp WebP image.
+ */
+export async function renderYctCrop({ rootDir, vol: rawVol, page: rawPage, yctNumber: rawYct, part: rawPart = 'question' }) {
+  const vol = normalizeVol(rawVol);
+  const meta = VOL_FILES[vol];
+  const pageNum = Math.floor(Number(rawPage));
+  const yctNumber = Math.floor(Number(rawYct));
+  const part = ['question', 'answer', 'full'].includes(rawPart) ? rawPart : 'question';
+
+  if (!Number.isFinite(pageNum) || pageNum < 1 || pageNum > meta.defaultPages) {
+    const err = new Error(`Invalid page number (${rawPage}) for ${vol}.`);
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!Number.isFinite(yctNumber) || yctNumber < 1) {
+    const err = new Error('Valid yct question number is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const outDir = path.join(rootDir, 'data', 'yct-crops', meta.slug);
+  ensureDir(outDir);
+  const outWebp = path.join(outDir, `p${pageNum}-q${yctNumber}-${part}.webp`);
+
+  if (fs.existsSync(outWebp) && fs.statSync(outWebp).size > 1000) {
+    return { buffer: fs.readFileSync(outWebp), cached: true, vol, page: pageNum, part, fallbackFullPage: false };
+  }
+
+  let fallbackFullPage = false;
+
+  await withLock(`crop:${vol}:${pageNum}:${yctNumber}:${part}`, async () => {
+    if (fs.existsSync(outWebp) && fs.statSync(outWebp).size > 1000) return;
+
+    const resolved = await resolveSlices({ rootDir, vol, startPage: pageNum, yctNumber, part });
+    if (!resolved.slices || !resolved.slices.length) {
+      // Fallback: serve the exact full page image so the user still sees the exact PDF diagram/question!
+      fallbackFullPage = true;
+      const fullRes = await renderYctPage({ rootDir, vol, page: resolved.page || pageNum });
+      fs.copyFileSync(fullRes.filePath, outWebp);
+      return;
+    }
+
+    const tmpFiles = [];
+    try {
+      for (let i = 0; i < resolved.slices.length; i++) {
+        const sl = resolved.slices[i];
+        const pgRes = await renderYctPage({ rootDir, vol, page: sl.page });
+        const lay = sl.page === resolved.layout.page ? resolved.layout : await getPageLayout(rootDir, vol, sl.page);
+        const dims = await getImageDims(pgRes.filePath);
+        const geo = pdfBoxToPixelGeometry(lay, dims.h, dims.w, sl.col, sl.yTop, sl.yBottom);
+        const tmpSlice = path.join(os.tmpdir(), `yct_slice_${meta.slug}_${pageNum}_${yctNumber}_${i}_${Date.now()}.png`);
+        tmpFiles.push(tmpSlice);
+        await execFileAsync('convert', [
+          pgRes.filePath,
+          '-crop', `${geo.w}x${geo.h}+${geo.x}+${geo.y}`,
+          '+repage',
+          tmpSlice
+        ]);
+      }
+
+      if (tmpFiles.length === 1) {
+        await execFileAsync('convert', [
+          tmpFiles[0],
+          '-trim', '+repage',
+          '-bordercolor', 'white', '-border', '12x10',
+          '-quality', '78', '-define', 'webp:method=4',
+          outWebp
+        ]);
+      } else {
+        await execFileAsync('convert', [
+          ...tmpFiles,
+          '-background', 'white',
+          '-gravity', 'west',
+          '-append',
+          '-trim', '+repage',
+          '-bordercolor', 'white', '-border', '12x10',
+          '-quality', '78', '-define', 'webp:method=4',
+          outWebp
+        ]);
+      }
+    } finally {
+      for (const tf of tmpFiles) {
+        try { if (fs.existsSync(tf)) fs.unlinkSync(tf); } catch {}
+      }
+    }
+  });
+
+  return { buffer: fs.readFileSync(outWebp), cached: false, vol, page: pageNum, part, fallbackFullPage };
+}

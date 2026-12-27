@@ -24,7 +24,8 @@ import {
   QuestionTypeTags,
   resolveSourcePdf,
   StructuredQuestionStem,
-  TeacherExplainBox
+  TeacherExplainBox,
+  YctPdfCropBlock
 } from './YctQuestionEnhancers.jsx';
 
 const PROGRESS_KEY = 'ae_eee_yct1_progress_v1';
@@ -103,6 +104,8 @@ export default function YctPracticePanel({
     const src = resolveSourcePdf(q.volume, indexData?.sourcePdfs);
     setPdfModal({
       title: src.title,
+      volumeKey: src.volumeKey,
+      totalPages: src.totalPages,
       previewUrl: src.previewUrl,
       viewUrl: src.viewUrl,
       page: q.page,
@@ -476,7 +479,20 @@ export default function YctPracticePanel({
                 <Bookmark size={15} fill={progress.bookmarks[currentQ.id] ? 'currentColor' : 'none'} />
               </button>
             </div>
-            <StructuredQuestionStem question={currentQ.question} meta={classifyQuestionStructure(currentQ)} />
+            {(() => {
+              const qMeta = classifyQuestionStructure(currentQ);
+              return (
+                <>
+                  <StructuredQuestionStem question={currentQ.question} meta={qMeta} />
+                  <YctPdfCropBlock
+                    q={currentQ}
+                    part="question"
+                    autoOpen={qMeta.shouldAutoCropQ}
+                    onOpenFullPage={openPdfForQuestion}
+                  />
+                </>
+              );
+            })()}
             <div className="yct-options">
               {['A', 'B', 'C', 'D'].map(key => {
                 const isSel = quiz.answers[currentQ.id] === key;
@@ -541,6 +557,12 @@ export default function YctPracticePanel({
                     </button>
                   </div>
                   <StructuredQuestionStem question={q.question} meta={qMeta} />
+                  <YctPdfCropBlock
+                    q={q}
+                    part="question"
+                    autoOpen={qMeta.shouldAutoCropQ}
+                    onOpenFullPage={openPdfForQuestion}
+                  />
                   <div className="yct-options">
                     {['A', 'B', 'C', 'D'].map(key => {
                       let cls = 'yct-opt';
@@ -556,6 +578,12 @@ export default function YctPracticePanel({
                   </div>
                   <div className="yct-explanation">
                     <strong>Answer ({q.correctKey}):</strong> {q.explanation}
+                    <YctPdfCropBlock
+                      q={q}
+                      part="answer"
+                      autoOpen={qMeta.shouldAutoCropA}
+                      onOpenFullPage={openPdfForQuestion}
+                    />
                     {q.sourceExams?.length > 0 && (
                       <div className="yct-exams">
                         {q.sourceExams.map((ex, i) => (
@@ -986,18 +1014,12 @@ export default function YctPracticePanel({
 
                     <StructuredQuestionStem question={q.question} meta={qMeta} />
 
-                    {qMeta.isDiagram && (
-                      <div className="yct-diagram-hint">
-                        <span>This question references an exact figure / circuit in YCT {q.volume || 'PDF'}.</span>
-                        <button
-                          type="button"
-                          className="yct-pdf-chip urgent"
-                          onClick={() => openPdfForQuestion(q)}
-                        >
-                          <FileImage size={13} /> Open Exact PDF Page {q.page}
-                        </button>
-                      </div>
-                    )}
+                    <YctPdfCropBlock
+                      q={q}
+                      part="question"
+                      autoOpen={qMeta.shouldAutoCropQ}
+                      onOpenFullPage={openPdfForQuestion}
+                    />
 
                     <div className="yct-options">
                       {['A', 'B', 'C', 'D'].map(key => {
@@ -1030,7 +1052,7 @@ export default function YctPracticePanel({
                           type="button"
                           className="yct-pdf-chip"
                           onClick={() => openPdfForQuestion(q)}
-                          title={`Open YCT ${q.volume || 'PDF'} at page ${q.page}`}
+                          title={`Open exact ${q.volume || 'PDF'} Page ${q.page}`}
                         >
                           <FileImage size={13} /> Exact PDF ({q.volume || 'Vol'} · p.{q.page})
                         </button>
@@ -1052,6 +1074,12 @@ export default function YctPracticePanel({
                           )}
                         </div>
                         <p>{q.explanation}</p>
+                        <YctPdfCropBlock
+                          q={q}
+                          part="answer"
+                          autoOpen={qMeta.shouldAutoCropA}
+                          onOpenFullPage={openPdfForQuestion}
+                        />
                         {q.sourceExams?.length > 0 && (
                           <div className="yct-exams">
                             {q.sourceExams.map((ex, i) => (

@@ -388,76 +388,78 @@ export default function YctNotesPanel({ fixedUnitNumber = null, onIndexLoaded })
       ) : viewMode === 'page' ? (
         /* Exact Rendered PDF Page Image Viewer */
         <div className={`yctn-img-shell ${pageFullscreen ? 'fullscreen' : ''}`}>
-          <div className="yctn-img-bar">
-            <div className="yctn-img-bar-meta">
-              <strong>{activeChapter?.title || 'YCT Capsule Notes'}</strong>
-              <span className="yct-meta-tag">PDF Page {currentPageNumber}</span>
-              <span className="yct-meta-tag">
-                {currentPageIdx + 1} / {chapterPages.length}
-              </span>
-            </div>
-
-            <div className="yctn-img-controls">
-              <div className="yctn-zoom-group" role="group" aria-label="Zoom controls">
-                <button
-                  type="button"
-                  className="yctn-icon-btn"
-                  disabled={zoom <= ZOOM_LEVELS[0]}
-                  onClick={() => stepZoom(-1)}
-                  title="Zoom out"
-                >
-                  <ZoomOut size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="yctn-zoom-readout"
-                  onClick={() => setZoom(1)}
-                  title="Reset zoom to fit"
-                >
-                  {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}
-                </button>
-                <button
-                  type="button"
-                  className="yctn-icon-btn"
-                  disabled={zoom >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
-                  onClick={() => stepZoom(1)}
-                  title="Zoom in"
-                >
-                  <ZoomIn size={15} />
-                </button>
+          {!pageFullscreen && (
+            <div className="yctn-img-bar">
+              <div className="yctn-img-bar-meta">
+                <strong>{activeChapter?.title || 'YCT Capsule Notes'}</strong>
+                <span className="yct-meta-tag">PDF Page {currentPageNumber}</span>
+                <span className="yct-meta-tag">
+                  {currentPageIdx + 1} / {chapterPages.length}
+                </span>
               </div>
 
-              <button
-                type="button"
-                className={`btn btn-sm ${isRead ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => toggleRead(currentPageNumber)}
-              >
-                <CheckCircle2 size={14} />
-                {isRead ? 'Read' : 'Mark Read'}
-              </button>
+              <div className="yctn-img-controls">
+                <div className="yctn-zoom-group" role="group" aria-label="Zoom controls">
+                  <button
+                    type="button"
+                    className="yctn-icon-btn"
+                    disabled={zoom <= ZOOM_LEVELS[0]}
+                    onClick={() => stepZoom(-1)}
+                    title="Zoom out"
+                  >
+                    <ZoomOut size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="yctn-zoom-readout"
+                    onClick={() => setZoom(1)}
+                    title="Reset zoom to fit"
+                  >
+                    {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}
+                  </button>
+                  <button
+                    type="button"
+                    className="yctn-icon-btn"
+                    disabled={zoom >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+                    onClick={() => stepZoom(1)}
+                    title="Zoom in"
+                  >
+                    <ZoomIn size={15} />
+                  </button>
+                </div>
 
-              <button
-                type="button"
-                className={`yct-bm-btn ${isBookmarked ? 'active' : ''}`}
-                onClick={() => toggleBookmark(currentPageNumber)}
-                title="Bookmark page"
-              >
-                <Bookmark size={15} fill={isBookmarked ? 'currentColor' : 'none'} />
-              </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${isRead ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => toggleRead(currentPageNumber)}
+                >
+                  <CheckCircle2 size={14} />
+                  {isRead ? 'Read' : 'Mark Read'}
+                </button>
 
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setPageFullscreen(v => !v)}
-              >
-                {pageFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                {pageFullscreen ? 'Exit (Esc)' : 'Expand'}
-              </button>
+                <button
+                  type="button"
+                  className={`yct-bm-btn ${isBookmarked ? 'active' : ''}`}
+                  onClick={() => toggleBookmark(currentPageNumber)}
+                  title="Bookmark page"
+                >
+                  <Bookmark size={15} fill={isBookmarked ? 'currentColor' : 'none'} />
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setPageFullscreen(true)}
+                  title="View pure PDF page in fullscreen"
+                >
+                  <Maximize2 size={14} /> Fullscreen
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Quick page chips */}
-          {chapterPages.length > 1 && (
+          {/* Quick page chips (hidden in fullscreen so only pure PDF displays) */}
+          {!pageFullscreen && chapterPages.length > 1 && (
             <div className="yctn-page-strip" role="navigation" aria-label="Jump to PDF page">
               {chapterPages.map(pg => {
                 const isActive = pg.page === currentPageNumber;
@@ -478,8 +480,8 @@ export default function YctNotesPanel({ fixedUnitNumber = null, onIndexLoaded })
             </div>
           )}
 
-          {/* Crisp rendered PDF sheet */}
-          <div className="yctn-img-viewport">
+          {/* Crisp rendered PDF sheet (fills viewport purely in fullscreen) */}
+          <div className={`yctn-img-viewport ${pageFullscreen ? 'pure-full' : ''}`}>
             {imgError ? (
               <div className="yctn-img-fallback">
                 <p>Could not load exact image for PDF page {currentPageNumber}.</p>
@@ -503,44 +505,103 @@ export default function YctNotesPanel({ fixedUnitNumber = null, onIndexLoaded })
               </div>
             ) : (
               <div
-                className="yctn-img-sheet"
+                className={`yctn-img-sheet ${pageFullscreen ? 'pure-full' : ''}`}
                 style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: 'none' } : undefined}
               >
                 <img
                   key={pageImgUrl}
                   src={pageImgUrl}
                   alt={`YCT Capsule Notes — ${activeChapter?.title || ''} PDF Page ${currentPageNumber}`}
-                  className="yctn-page-img"
+                  className={`yctn-page-img ${pageFullscreen && zoom === 1 ? 'contain-full' : ''}`}
                   onError={() => setImgError(true)}
                   loading="eager"
                 />
               </div>
             )}
+
+            {/* Minimal floating control pill shown ONLY in fullscreen */}
+            {pageFullscreen && (
+              <div className="yctn-fs-pill" role="toolbar" aria-label="Fullscreen PDF controls">
+                <button
+                  type="button"
+                  disabled={currentPageIdx <= 0}
+                  onClick={() => setActivePageNum(chapterPages[currentPageIdx - 1].page)}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <span className="yctn-fs-page">p.{currentPageNumber}</span>
+                <button
+                  type="button"
+                  disabled={currentPageIdx >= chapterPages.length - 1}
+                  onClick={() => setActivePageNum(chapterPages[currentPageIdx + 1].page)}
+                  aria-label="Next page"
+                >
+                  <ChevronRight size={16} />
+                </button>
+                <span className="yctn-fs-sep" />
+                <button
+                  type="button"
+                  disabled={zoom <= ZOOM_LEVELS[0]}
+                  onClick={() => stepZoom(-1)}
+                  aria-label="Zoom out"
+                >
+                  <ZoomOut size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="yctn-fs-zoom"
+                  onClick={() => setZoom(1)}
+                  title="Reset zoom"
+                >
+                  {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}
+                </button>
+                <button
+                  type="button"
+                  disabled={zoom >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+                  onClick={() => stepZoom(1)}
+                  aria-label="Zoom in"
+                >
+                  <ZoomIn size={15} />
+                </button>
+                <span className="yctn-fs-sep" />
+                <button
+                  type="button"
+                  className="yctn-fs-exit"
+                  onClick={() => { setPageFullscreen(false); setZoom(1); }}
+                  aria-label="Exit fullscreen"
+                  title="Exit fullscreen (Esc)"
+                >
+                  <Minimize2 size={15} />
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Prev / Next Navigation Footer */}
-          <div className="yctn-img-footer">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={currentPageIdx <= 0}
-              onClick={() => setActivePageNum(chapterPages[currentPageIdx - 1].page)}
-            >
-              <ChevronLeft size={15} /> Prev Page
-            </button>
-            <span className="yct-page-info">
-              PDF Page <strong>{currentPageNumber}</strong> ({currentPageIdx + 1} of {chapterPages.length})
-              {pageFullscreen ? ' · Use ← / → arrow keys' : ''}
-            </span>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={currentPageIdx >= chapterPages.length - 1}
-              onClick={() => setActivePageNum(chapterPages[currentPageIdx + 1].page)}
-            >
-              Next Page <ChevronRight size={15} />
-            </button>
-          </div>
+          {/* Prev / Next Navigation Footer (hidden in fullscreen) */}
+          {!pageFullscreen && (
+            <div className="yctn-img-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={currentPageIdx <= 0}
+                onClick={() => setActivePageNum(chapterPages[currentPageIdx - 1].page)}
+              >
+                <ChevronLeft size={15} /> Prev Page
+              </button>
+              <span className="yct-page-info">
+                PDF Page <strong>{currentPageNumber}</strong> ({currentPageIdx + 1} of {chapterPages.length})
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={currentPageIdx >= chapterPages.length - 1}
+                onClick={() => setActivePageNum(chapterPages[currentPageIdx + 1].page)}
+              >
+                Next Page <ChevronRight size={15} />
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         /* Searchable Structured Two-Column Text View */
