@@ -103,6 +103,7 @@ export default function UnitPage() {
   if (!data) return null;
 
   const { unit, topics } = data;
+  const isElectricMachines = Number(unit.unitNumber) === 5;
   const hasAnimatedVideos = Number(unit.unitNumber) >= 1 && Number(unit.unitNumber) <= 10;
   const yctTopicCountMap = Object.fromEntries(
     (yctUnit?.topics || []).map(t => [t.slug, t.total])
@@ -190,8 +191,8 @@ export default function UnitPage() {
           <span>YCT Notes</span>
           <span className="unit-subnav-count">{yctNotesUnit ? `${yctNotesUnit.totalPages}p` : 'PDF'}</span>
         </button>
-        {isElectricMachines && (
-          <Link to="/unit/5/animated-videos" className="unit-subnav-tab" role="tab" aria-selected="false">
+        {hasAnimatedVideos && (
+          <Link to={`/unit/${unit.unitNumber}/animated-videos`} className="unit-subnav-tab" role="tab" aria-selected="false">
             <Film size={16} />
             <span>Animated Videos</span>
             <span className="unit-subnav-tag">Tamil · Thanglish + English</span>

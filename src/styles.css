@@ -10282,6 +10282,138 @@ body {
 .sr-done-card h3 { margin: 0; }
 .sr-done-card p { margin: 0; }
 
+/* =====================================================================
+   INSTALLED MOBILE PWA: FULL WINDOW FIT & BOTTOM SYSTEM BUTTON CLEARANCE
+   ===================================================================== */
+:root {
+  --nav-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+}
+
+.app-shell,
+.main-area {
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+}
+
+.page-content {
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --nav-safe-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  .app-shell {
+    overflow-x: clip;
+  }
+
+  .page-content {
+    max-width: none;
+    width: 100%;
+    padding: 12px max(12px, env(safe-area-inset-right, 0px)) calc(78px + var(--nav-safe-bottom)) max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .exam-route-shell .page-content {
+    padding-bottom: calc(28px + var(--nav-safe-bottom));
+  }
+
+  .reader-route-shell .page-content {
+    padding: 0;
+  }
+
+  /* Bottom bar surface fits flush to the window bottom while icons sit slightly above phone buttons */
+  .bottom-nav {
+    display: grid;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: calc(62px + var(--nav-safe-bottom));
+    padding: 0 max(env(safe-area-inset-right, 0px), 4px) var(--nav-safe-bottom) max(env(safe-area-inset-left, 0px), 4px);
+    box-sizing: border-box;
+    border-radius: 0;
+    margin: 0;
+    background: var(--surface);
+    background: rgba(255, 255, 255, 0.96);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
+  }
+
+  [data-theme='dark'] .bottom-nav {
+    background: rgba(17, 28, 48, 0.96);
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.36);
+  }
+
+  .bottom-nav-item {
+    min-height: 54px;
+    padding: 6px 2px 4px;
+  }
+
+  /* Keep floating elements cleanly above the elevated bottom nav */
+  .install-floating-banner {
+    bottom: calc(74px + var(--nav-safe-bottom));
+  }
+
+  .offline-toast {
+    bottom: calc(74px + var(--nav-safe-bottom));
+  }
+
+  .toast-stack {
+    bottom: calc(76px + var(--nav-safe-bottom));
+  }
+
+  .scratchpad-drawer {
+    bottom: calc(14px + var(--nav-safe-bottom));
+  }
+
+  .fs-floating-pill,
+  .fs-exit-fab {
+    bottom: calc(14px + var(--nav-safe-bottom));
+  }
+
+  .cbt-palette-pane,
+  .install-sheet,
+  .reader-notes-drawer,
+  .confirm-modal {
+    padding-bottom: calc(20px + var(--nav-safe-bottom));
+  }
+}
+
+/* Installed PWA (Android WebAPK / iOS Add-to-Home-Screen):
+   Ensure extra bottom cushion so app nav never touches system Home/Back/Recents buttons
+   even when the OS reports safe-area-inset-bottom: 0px. */
+@media (display-mode: standalone) and (max-width: 900px) {
+  :root {
+    --nav-safe-bottom: max(env(safe-area-inset-bottom, 0px), 18px);
+  }
+}
+
+@media (display-mode: fullscreen) and (max-width: 900px) {
+  :root {
+    --nav-safe-bottom: max(env(safe-area-inset-bottom, 0px), 18px);
+  }
+}
+
+
 
 
 
