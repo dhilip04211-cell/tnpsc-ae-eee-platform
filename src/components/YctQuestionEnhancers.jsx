@@ -18,6 +18,7 @@ import {
   ZoomIn,
   ZoomOut
 } from 'lucide-react';
+import { getApiBase, isApiAvailable } from '../utils/runtimeEnv';
 
 export const SOURCE_PDF_FALLBACK = {
   'Vol-I': {
@@ -47,12 +48,12 @@ export function buildYctCropUrl(q, part = 'question') {
   const page = Number(q?.page || 0);
   const yct = Number(q?.yctNumber || 0);
   if (!page || !yct) return '';
-  return `/api/yct/crop?vol=${encodeURIComponent(vol)}&page=${page}&yct=${yct}&part=${encodeURIComponent(part)}`;
+  return `${getApiBase()}/yct/crop?vol=${encodeURIComponent(vol)}&page=${page}&yct=${yct}&part=${encodeURIComponent(part)}`;
 }
 
 export function buildYctPageUrl(volume, page) {
   const vol = String(volume || '').includes('II') ? 'Vol-II' : 'Vol-I';
-  return `/api/yct/page?vol=${encodeURIComponent(vol)}&page=${Number(page || 1)}`;
+  return `${getApiBase()}/yct/page?vol=${encodeURIComponent(vol)}&page=${Number(page || 1)}`;
 }
 
 export function classifyQuestionStructure(q) {
@@ -294,7 +295,9 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
 
   const baseCropUrl = buildYctCropUrl(q, part);
   if (!baseCropUrl) return null;
+  const apiReady = isApiAvailable();
   const cropUrl = retryTick > 0 ? `${baseCropUrl}&r=${retryTick}` : baseCropUrl;
+  const drivePdf = resolveSourcePdf(q.volume);
 
   const isAnswer = part === 'answer';
   const label = isAnswer
@@ -325,31 +328,47 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
 
       {open && (
         <div className="yct-crop-stage">
-          {!loaded && !failed && (
-            <div className="yct-crop-loading">
-              <Loader2 size={15} className="yct-spin" /> Cropping exact {isAnswer ? 'answer' : 'question'} from {q.volume || 'PDF'} p.{q.page}…
-            </div>
-          )}
-          {failed ? (
+          {!apiReady ? (
             <div className="yct-crop-error">
-              <span>Could not load crop for p.{q.page} Q{q.yctNumber}.</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setFailed(false);
-                  setLoaded(false);
-                  setRetryTick(t => t + 1);
-                }}
-              >
-                <RefreshCw size={12} /> Retry
-              </button>
+              <span>
+                Live PDF image cropping needs the app backend server (static hosting serves the Drive PDF instead).
+              </span>
               {onOpenFullPage && (
                 <button type="button" onClick={() => onOpenFullPage(q)}>
-                  Open Exact Page {q.page}
+                  Preview Page {q.page}
                 </button>
               )}
+              <a href={drivePdf.viewUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalLink size={12} /> Open {drivePdf.volumeKey} in Drive
+              </a>
             </div>
           ) : (
+            <>
+              {!loaded && !failed && (
+                <div className="yct-crop-loading">
+                  <Loader2 size={15} className="yct-spin" /> Cropping exact {isAnswer ? 'answer' : 'question'} from {q.volume || 'PDF'} p.{q.page}…
+                </div>
+              )}
+              {failed ? (
+                <div className="yct-crop-error">
+                  <span>Could not load crop for p.{q.page} Q{q.yctNumber}.</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFailed(false);
+                      setLoaded(false);
+                      setRetryTick(t => t + 1);
+                    }}
+                  >
+                    <RefreshCw size={12} /> Retry
+                  </button>
+                  {onOpenFullPage && (
+                    <button type="button" onClick={() => onOpenFullPage(q)}>
+                      Open Exact Page {q.page}
+                    </button>
+                  )}
+                </div>
+              ) : (
             <button
               type="button"
               className={`yct-crop-img-btn ${loaded ? 'ready' : 'loading'}`}
@@ -365,6 +384,8 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
                 loading="lazy"
               />
             </button>
+              )}
+            </>
           )}
         </div>
       )}
@@ -394,10 +415,15 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
       return;
     }
 
+    if (!isApiAvailable()) {
+      setError('Detailed teacher explanations require the backend server (not available on static hosting).');
+      return;
+    }
+
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/explain', {
+      const res = await fetch(`${getApiBase()}/explain`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -575,7 +601,7 @@ export function PdfPagePreviewModal({ modal, onClose }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [imgLoaded, setImgLoaded] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
+  const [imgFailed, setImgFailed] = useState(() => !isApiAvailable());
 
   const totalPages = Number(modal?.totalPages || 1328);
   const volKey = modal?.volumeKey || 'Vol-I';
@@ -588,12 +614,12 @@ export function PdfPagePreviewModal({ modal, onClose }) {
     setZoom(1);
     setFullscreen(false);
     setImgLoaded(false);
-    setImgFailed(false);
+    setImgFailed(!isApiAvailable());
   }, [modal, totalPages]);
 
   useEffect(() => {
     setImgLoaded(false);
-    setImgFailed(false);
+    setImgFailed(!isApiAvailable());
     setPageInput(String(pageNum));
   }, [pageNum, volKey]);
 

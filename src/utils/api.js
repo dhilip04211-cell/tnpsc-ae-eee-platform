@@ -1,18 +1,27 @@
 import { localBackend } from './localBackend';
 import { emitSyllabusStateChanged } from './studyStore';
 import { getFirebaseIdToken } from './googleAuth';
+import {
+  getApiBase,
+  isApiAvailable,
+  isStaticHost,
+  markApiUnavailable,
+  resetApiAvailability
+} from './runtimeEnv';
 
-const API_BASE = '/api';
-let useLocal = false;
+let useLocal = !isApiAvailable();
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
-    useLocal = false;
+    if (!isStaticHost()) {
+      resetApiAvailability();
+      useLocal = false;
+    }
   });
 }
 
 async function callWithFallback(path, options, localFn) {
-  if (useLocal) {
+  if (useLocal || !isApiAvailable()) {
     return localFn();
   }
 
@@ -26,7 +35,7 @@ async function callWithFallback(path, options, localFn) {
 
   let res;
   try {
-    res = await fetch(`${API_BASE}${path}`, {
+    res = await fetch(`${getApiBase()}${path}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
@@ -46,6 +55,7 @@ async function callWithFallback(path, options, localFn) {
   // Static hosts like Vercel return HTML or plain 404/405 for missing /api/* routes
   if (!isJson && (!res.ok || res.status === 200)) {
     useLocal = true;
+    markApiUnavailable();
     return localFn();
   }
 
@@ -60,10 +70,12 @@ async function callWithFallback(path, options, localFn) {
         (typeof data.error === 'object' && data.error.code === 'NOT_FOUND'));
     if (isMissingRoute) {
       useLocal = true;
+      markApiUnavailable();
       return localFn();
     }
     if (res.status === 405 || res.status === 502 || res.status === 503 || res.status === 504) {
       useLocal = true;
+      markApiUnavailable();
       return localFn();
     }
     throw new Error(data.error || `Request failed (${res.status})`);

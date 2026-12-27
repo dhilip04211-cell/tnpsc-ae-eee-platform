@@ -8036,13 +8036,18 @@ body {
   font-size: 0.8rem;
   color: #b91c1c;
 }
-.yct-crop-error button {
+.yct-crop-error button,
+.yct-crop-error a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 4px 10px;
   border-radius: 6px;
   border: 1px solid #b91c1c;
   background: #ffffff;
   color: #b91c1c;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
 }
 .yct-crop-img-btn {
