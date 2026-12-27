@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ShieldCheck,
-  FileSpreadsheet,
+  Database,
   FolderOpen,
   CheckCircle2,
   AlertCircle,
@@ -72,7 +72,7 @@ export default function GoogleAuthGate({ children }) {
           </h1>
           <p className="auth-gate-subtitle">
             Each Google account gets its own isolated study workspace, stays signed in until you log out,
-            and automatically backs up all progress live to a personal Google Sheet.
+            and backs up the whole app to Firebase automatically once per day or manually anytime.
           </p>
 
           {authNotice && (
@@ -106,10 +106,10 @@ export default function GoogleAuthGate({ children }) {
               </div>
             </div>
             <div className="gconnect-feature">
-              <FileSpreadsheet size={17} className="text-success" />
+              <Database size={17} className="text-success" />
               <div>
-                <strong>Live Google Sheet Auto-Backup</strong>
-                <span>Automatically creates and syncs your own backup spreadsheet whenever you study.</span>
+                <strong>Firebase Backup (Daily Auto + Manual)</strong>
+                <span>Automatically backs up once per day and lets you back up the whole app anytime with one tap.</span>
               </div>
             </div>
           </div>

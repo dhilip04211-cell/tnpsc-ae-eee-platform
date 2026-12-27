@@ -12,7 +12,6 @@ export const EXTRA_VIDEO_PROGRESS_KEY = 'ae_eee_extra_videos_v1';
 export const MISTAKES_KEY = 'ae_eee_mistakes_v1';
 export const GOALS_KEY = 'ae_eee_goals_v1';
 export const SMART_PLAN_KEY = 'ae_eee_smart_plan_v1';
-export const SHEET_QUEUE_KEY = 'ae_eee_sheet_queue_v1';
 export const THEME_KEY = 'ae_theme';
 
 const ACTIVE_UID_KEY = 'ae_eee_active_uid_v1';
@@ -251,7 +250,7 @@ export function applyStudySnapshot(snapshot, uid = '') {
 
 /**
  * Resets active working keys on sign-out so the next Google account starts isolated.
- * (The signed-out account's vault remains safely saved under VAULT_PREFIX + uid AND on the server + Google Sheet.)
+ * (The signed-out account's vault remains safely saved under VAULT_PREFIX + uid AND in Firebase Firestore.)
  */
 export function clearActiveStudyKeys() {
   writeJson(WORKSPACE_STORE_KEY, createDefaultWorkspaceStore());
@@ -263,7 +262,6 @@ export function clearActiveStudyKeys() {
   localStorage.removeItem(MISTAKES_KEY);
   localStorage.removeItem(GOALS_KEY);
   localStorage.removeItem(SMART_PLAN_KEY);
-  localStorage.removeItem(SHEET_QUEUE_KEY);
   setActiveAccountUid('');
   emitSyllabusStateChanged('restore');
   emitAccountSwitched('');

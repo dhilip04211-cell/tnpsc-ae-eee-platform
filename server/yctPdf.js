@@ -8,8 +8,20 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 const execFileAsync = promisify(execFile);
 
 const VOL_FILES = {
-  'Vol-I': { file: 'yct-vol1.pdf', slug: 'vol1', defaultPages: 1296 },
-  'Vol-II': { file: 'yct-vol2.pdf', slug: 'vol2', defaultPages: 1328 }
+  'Vol-I': {
+    file: 'yct-vol1.pdf',
+    slug: 'vol1',
+    defaultPages: 1296,
+    driveFileId: '1--sEfKOr6IlIF32cNueNNTnz6CBGVZaO',
+    minValidBytes: 10 * 1024 * 1024
+  },
+  'Vol-II': {
+    file: 'yct-vol2.pdf',
+    slug: 'vol2',
+    defaultPages: 1328,
+    driveFileId: '1gFi-yhQ1mdPn9B_lErdRfOrn4vkcGHKY',
+    minValidBytes: 10 * 1024 * 1024
+  }
 };
 
 const RENDER_DPI = 150;
@@ -52,14 +64,66 @@ async function withLock(key, fn) {
   return p;
 }
 
+function isPdfFileComplete(filePath, minBytes = 1024 * 1024) {
+  try {
+    if (!fs.existsSync(filePath)) return false;
+    const st = fs.statSync(filePath);
+    if (!st.isFile() || st.size < minBytes) return false;
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const head = Buffer.alloc(16);
+      fs.readSync(fd, head, 0, head.length, 0);
+      if (!head.toString('latin1').startsWith('%PDF-')) return false;
+      const tailLen = Math.min(8192, st.size);
+      const tail = Buffer.alloc(tailLen);
+      fs.readSync(fd, tail, 0, tailLen, st.size - tailLen);
+      const tailText = tail.toString('latin1');
+      return tailText.includes('startxref') && tailText.includes('%%EOF');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+
+async function ensurePdfFile(rootDir, vol) {
+  const meta = VOL_FILES[vol];
+  const pdfPath = getPdfPath(rootDir, vol);
+  if (isPdfFileComplete(pdfPath, meta.minValidBytes)) return pdfPath;
+
+  ensureDir(path.dirname(pdfPath));
+  await withLock(`download-pdf:${vol}`, async () => {
+    if (isPdfFileComplete(pdfPath, meta.minValidBytes)) return;
+    docCache.delete(vol);
+    const tmpPath = `${pdfPath}.tmp.${process.pid}.${Date.now()}`;
+    const url = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(meta.driveFileId)}&export=download&confirm=t`;
+    try {
+      await execFileAsync('curl', [
+        '-sSL',
+        '--fail',
+        '--retry', '2',
+        '--max-time', '180',
+        '-o', tmpPath,
+        url
+      ], { timeout: 190000 });
+      if (!isPdfFileComplete(tmpPath, meta.minValidBytes)) {
+        throw new Error(`Downloaded ${vol} PDF failed integrity verification.`);
+      }
+      fs.renameSync(tmpPath, pdfPath);
+    } catch (err) {
+      try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch {}
+      const outErr = new Error(`PDF file for ${vol} is unavailable or incomplete (${err?.message || 'download failed'}).`);
+      outErr.statusCode = 503;
+      throw outErr;
+    }
+  });
+  return pdfPath;
+}
+
 async function getPdfDoc(rootDir, vol) {
   if (docCache.has(vol)) return docCache.get(vol);
-  const pdfPath = getPdfPath(rootDir, vol);
-  if (!fs.existsSync(pdfPath)) {
-    const err = new Error(`PDF file for ${vol} is not available on the server.`);
-    err.statusCode = 404;
-    throw err;
-  }
+  const pdfPath = await ensurePdfFile(rootDir, vol);
   const promise = (async () => {
     const data = new Uint8Array(fs.readFileSync(pdfPath));
     return pdfjs.getDocument({ data, verbosity: 0, useSystemFonts: true }).promise;
@@ -78,7 +142,7 @@ export function getYctPdfStatus(rootDir) {
   for (const [vol, meta] of Object.entries(VOL_FILES)) {
     const pdfPath = getPdfPath(rootDir, vol);
     out[vol] = {
-      available: fs.existsSync(pdfPath),
+      available: isPdfFileComplete(pdfPath, meta.minValidBytes),
       totalPages: meta.defaultPages
     };
   }
@@ -91,12 +155,7 @@ export function getYctPdfStatus(rootDir) {
 export async function renderYctPage({ rootDir, vol: rawVol, page: rawPage }) {
   const vol = normalizeVol(rawVol);
   const meta = VOL_FILES[vol];
-  const pdfPath = getPdfPath(rootDir, vol);
-  if (!fs.existsSync(pdfPath)) {
-    const err = new Error(`PDF for ${vol} is not installed on the server.`);
-    err.statusCode = 404;
-    throw err;
-  }
+  const pdfPath = await ensurePdfFile(rootDir, vol);
 
   const pageNum = Math.floor(Number(rawPage));
   if (!Number.isFinite(pageNum) || pageNum < 1 || pageNum > meta.defaultPages) {

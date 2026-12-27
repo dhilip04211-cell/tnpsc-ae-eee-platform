@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(uid)
+        && request.auth.uid == uid;
+    }
+
+    function isDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isOptionalDateKey(val) {
+      return val is string && val.size() <= 10 && val.matches('^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidStats(stats) {
+      return stats is map
+        && stats.keys().hasOnly([
+          'yctDone',
+          'yctNotesRead',
+          'videosWatched',
+          'mistakesCount',
+          'driveNotes',
+          'bookmarks',
+          'attempts',
+          'readFiles'
+        ]);
+    }
+
+    function isValidBackupPayload(data) {
+      return data is map
+        && data.keys().hasOnly([
+          'version',
+          'updatedAt',
+          'workspaceStore',
+          'syllabusLocalState',
+          'yctProgress',
+          'yctNotesProgress',
+          'videoProgress',
+          'extraVideoProgress',
+          'mistakes',
+          'goals',
+          'smartPlan',
+          'theme'
+        ]);
+    }
+
+    function isValidAppBackup(docData, uid) {
+      return docData.keys().hasAll([
+          'ownerId',
+          'version',
+          'backupType',
+          'backupDateKey',
+          'autoBackupDateKey',
+          'autoBackupEnabled',
+          'stats',
+          'data',
+          'createdAt',
+          'updatedAt'
+        ])
+        && docData.keys().hasOnly([
+          'ownerId',
+          'version',
+          'backupType',
+          'backupDateKey',
+          'autoBackupDateKey',
+          'autoBackupEnabled',
+          'stats',
+          'data',
+          'createdAt',
+          'updatedAt'
+        ])
+        && docData.ownerId is string
+        && docData.ownerId == uid
+        && docData.ownerId.size() <= 128
+        && docData.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && docData.version is number
+        && docData.version >= 1
+        && docData.version <= 100
+        && docData.backupType in ['manual', 'auto_daily']
+        && isDateKey(docData.backupDateKey)
+        && isOptionalDateKey(docData.autoBackupDateKey)
+        && docData.autoBackupEnabled is bool
+        && isValidStats(docData.stats)
+        && isValidBackupPayload(docData.data)
+        && docData.createdAt is timestamp
+        && docData.updatedAt is timestamp;
+    }
+
+    function isValidCatalogBackup(docData, uid) {
+      return docData.keys().hasAll(['ownerId', 'catalog', 'createdAt', 'updatedAt'])
+        && docData.keys().hasOnly(['ownerId', 'catalog', 'createdAt', 'updatedAt'])
+        && docData.ownerId is string
+        && docData.ownerId == uid
+        && docData.ownerId.size() <= 128
+        && docData.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && docData.catalog is map
+        && docData.createdAt is timestamp
+        && docData.updatedAt is timestamp;
+    }
+
+    // Per-user primary whole-app backup document
+    match /users/{uid}/backups/latest {
+      allow get: if isVerifiedOwner(uid);
+      allow list: if false;
+      allow create: if isVerifiedOwner(uid)
+        && isValidAppBackup(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid)
+        && isValidAppBackup(incoming(), uid)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'version',
+          'backupType',
+          'backupDateKey',
+          'autoBackupDateKey',
+          'autoBackupEnabled',
+          'stats',
+          'data',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(uid);
+    }
+
+    // Per-user optional Drive catalog backup document
+    match /users/{uid}/backups/catalog {
+      allow get: if isVerifiedOwner(uid);
+      allow list: if false;
+      allow create: if isVerifiedOwner(uid)
+        && isValidCatalogBackup(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid)
+        && isValidCatalogBackup(incoming(), uid)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['catalog', 'updatedAt']);
+      allow delete: if isVerifiedOwner(uid);
+    }
+  }
+}

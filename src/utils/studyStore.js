@@ -7,10 +7,6 @@ export function createDefaultWorkspaceStore() {
   return {
     folderId: DEFAULT_DRIVE_FOLDER_ID,
     catalog: null, // { rootFolder, subjects, files, scannedAt }
-    spreadsheetId: '',
-    spreadsheetUrl: '',
-    spreadsheetTitle: '',
-    autoSyncEnabled: true,
     readingProgress: {}, // { [fileId]: { subject, category, fileName, lastPage, totalPages, percent, status, timeSeconds, lastReadAt } }
     notes: [], // [{ id, targetType, targetId, subject, page, title, content, updatedAt }]
     driveBookmarks: [], // [{ itemType: 'drive_file', itemId, label, subject, note, createdAt }]

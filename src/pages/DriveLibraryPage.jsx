@@ -12,20 +12,19 @@ import {
   Search,
   CheckCircle2,
   Clock,
-  FileSpreadsheet,
+  Database,
   UploadCloud,
   DownloadCloud,
   LogOut,
   Plus,
   Trash2,
   Edit3,
-  Link2,
-  Unlink,
   BookOpen,
   AlertCircle,
   StickyNote,
   FolderEdit,
-  X
+  X,
+  CalendarCheck
 } from 'lucide-react';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { GoogleConnectScreen } from '../components/GoogleSignInButton';
@@ -65,28 +64,29 @@ export default function DriveLibraryPage() {
     user,
     isSignedIn,
     isAuthenticated,
-    needsSheetRefresh,
-    serverBackedUpAt,
-    pendingSheetSync,
+    isOnline,
     isCheckingAuth,
     isLoggingIn,
     authNotice,
     store,
     syncStatus,
     syncError,
+    lastBackupAt,
+    lastBackupType,
+    lastBackupDateKey,
+    autoBackupEnabled,
+    backedUpToday,
+    lastBackupStats,
     scanStatus,
     scanProgress,
     scanError,
     signIn,
-    refreshSheetAuth,
+    refreshDriveAuth,
     signOut,
     scanFolder,
-    createSheet,
-    linkSheet,
-    disconnectSheet,
-    toggleAutoSync,
-    syncAllToSheet,
-    restoreFromSheet,
+    backupToFirebase,
+    restoreFromFirebase,
+    toggleAutoBackup,
     toggleDriveBookmark,
     toggleDriveRevision,
     saveNote,
@@ -100,10 +100,6 @@ export default function DriveLibraryPage() {
 
   const [showFolderModal, setShowFolderModal] = useState(false);
   const [folderInput, setFolderInput] = useState('');
-  const [sheetInput, setSheetInput] = useState('');
-  const [showLinkSheet, setShowLinkSheet] = useState(false);
-  const [showCreateSheet, setShowCreateSheet] = useState(false);
-  const [newSheetTitle, setNewSheetTitle] = useState('AE EEE Study Hub — Sync Sheet');
   const [actionToast, setActionToast] = useState({ type: '', text: '' });
 
   // Note editor state
@@ -246,7 +242,7 @@ export default function DriveLibraryPage() {
     });
     setNoteFormOpen(false);
     setEditingNoteId(null);
-    showToast(editingNoteId ? 'Note updated & queued for Sheets sync.' : 'Note saved locally & queued for Sheets sync.');
+    showToast(editingNoteId ? 'Note updated & saved locally (backed up daily or via Backup Now).' : 'Note saved locally (backed up daily or via Backup Now).');
   };
 
   const handleChangeFolderSubmit = async (e) => {
@@ -258,108 +254,44 @@ export default function DriveLibraryPage() {
     showToast('Drive folder refreshed.');
   };
 
-  const handleCreateSheetConfirm = () => {
-    openConfirm({
-      title: 'Create Google Sync Sheet?',
-      description:
-        'A new spreadsheet will be created in your Google Drive with 6 tabs and populated with your current study data.',
-      details: [
-        `Sheet title: ${newSheetTitle.trim() || 'AE EEE Study Hub — Sync Sheet'}`,
-        'Tabs: Catalog, ReadingProgress, Notes, Attempts, Bookmarks, LocalState',
-        `Includes ${files.length} Drive files, ${summaryStats.notesCount} notes, and local syllabus progress`
-      ],
-      confirmLabel: 'Create & Sync Sheet',
-      action: async () => {
-        await createSheet(newSheetTitle);
-        setShowCreateSheet(false);
-        showToast('Google Sheet created and synced successfully.');
-      }
-    });
-  };
-
-  const handleLinkSheetConfirm = () => {
-    if (!sheetInput.trim()) return;
-    openConfirm({
-      title: 'Link Existing Google Sheet?',
-      description:
-        'The app will connect to this spreadsheet and ensure the required study tabs exist. No existing rows will be deleted until you choose Sync or Restore.',
-      details: [
-        `Target: ${sheetInput.trim()}`,
-        'Ensures tabs: Catalog, ReadingProgress, Notes, Attempts, Bookmarks, LocalState'
-      ],
-      confirmLabel: 'Link Sheet',
-      action: async () => {
-        await linkSheet(sheetInput.trim());
-        setShowLinkSheet(false);
-        setSheetInput('');
-        showToast('Google Sheet linked. You can now Sync or Restore.');
-      }
-    });
-  };
-
-  const handlePushAllConfirm = () => {
-    openConfirm({
-      title: 'Overwrite Google Sheet with Local Data?',
-      description:
-        'This replaces the contents of all 6 tabs in your linked Google Sheet with your current Drive catalog, reading progress, notes, bookmarks, attempts, and syllabus state.',
-      details: [
-        `Sheet: ${store.spreadsheetTitle || store.spreadsheetId}`,
-        `${files.length} catalog files, ${Object.keys(readingProgress).length} read records, ${summaryStats.notesCount} notes`
-      ],
-      confirmLabel: 'Sync All to Sheet',
-      action: async () => {
-        await syncAllToSheet();
-        showToast('All local reads, writes, and progress synced to Google Sheets.');
-      }
-    });
+  const handleBackupNow = async () => {
+    try {
+      const res = await backupToFirebase({ isAutoDaily: false });
+      const kb = Math.max(1, Math.round((res?.sizeBytes || 0) / 1024));
+      showToast(`Whole app backed up to Firebase (${kb} KB).`);
+    } catch (err) {
+      showToast(err?.message || 'Backup failed.', 'error');
+    }
   };
 
   const handleRestoreConfirm = () => {
     openConfirm({
-      title: 'Restore Study Data from Google Sheet?',
+      title: 'Restore Whole App from Firebase?',
       description:
-        'This will overwrite your local reading progress, notes, Drive bookmarks, and saved syllabus progress on this device with the snapshot stored in your Google Sheet.',
+        'This will overwrite your local syllabus progress, YCT answers & notes, video history, mistake notebook, goals, smart plan, Drive reading progress, and notes on this device with your saved Firebase backup.',
       details: [
-        `Source Sheet: ${store.spreadsheetTitle || store.spreadsheetId}`,
-        'Use this when switching devices or recovering saved history.'
+        `Last backup: ${lastBackupAt ? formatRelativeTime(lastBackupAt) : 'Unknown'} (${lastBackupType === 'auto_daily' ? 'Auto Daily' : 'Manual'})`,
+        'Use this when switching phones/devices or recovering saved progress.'
       ],
-      confirmLabel: 'Restore from Sheet',
+      confirmLabel: 'Restore from Firebase',
       variant: 'danger',
       action: async () => {
-        await restoreFromSheet();
-        showToast('Study progress and notes restored from Google Sheets.');
-      }
-    });
-  };
-
-  const handleDisconnectConfirm = () => {
-    openConfirm({
-      title: 'Disconnect Google Sheet?',
-      description:
-        'Your spreadsheet stays safely in Google Drive, but this app will stop auto-syncing to it until you link or create a sheet again.',
-      confirmLabel: 'Disconnect',
-      variant: 'danger',
-      action: async () => {
-        disconnectSheet();
-        showToast('Sheet disconnected. Local data kept safely.');
+        await restoreFromFirebase();
+        showToast('Whole app progress restored from Firebase backup.');
       }
     });
   };
 
   const syncBadgeLabel =
     syncStatus === 'syncing'
-      ? 'Syncing…'
-      : syncStatus === 'synced'
-        ? 'Sheet Live Backed Up'
-        : syncStatus === 'server_saved'
-          ? 'Saved (Cloud + Local)'
-          : syncStatus === 'needs_refresh'
-            ? 'Refresh Sheet Token'
-            : syncStatus === 'error'
-              ? 'Sync Error'
-              : store.spreadsheetId
-                ? 'Ready'
-                : 'Auto-Setting Up';
+      ? 'Backing up…'
+      : backedUpToday
+        ? 'Backed Up Today'
+        : syncStatus === 'error'
+          ? 'Backup Error'
+          : !isOnline
+            ? 'Offline (Saved Locally)'
+            : 'Ready to Back Up';
 
   return (
     <div className="library-page">
@@ -407,7 +339,7 @@ export default function DriveLibraryPage() {
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={() => (isAuthenticated ? scanFolder() : refreshSheetAuth())}
+            onClick={() => (isAuthenticated ? scanFolder() : refreshDriveAuth())}
             disabled={scanStatus === 'scanning' || isLoggingIn}
           >
             <RefreshCw size={15} className={scanStatus === 'scanning' || isLoggingIn ? 'spin-icon' : ''} />
@@ -475,59 +407,63 @@ export default function DriveLibraryPage() {
         </div>
       )}
 
-      {/* Google Sheets Sync Panel */}
+      {/* Firebase Whole-App Backup Panel */}
       <section className="sheets-panel">
         <div className="sheets-panel-top">
           <div className="sheets-title-group">
             <span className="sheets-icon-wrap">
-              <FileSpreadsheet size={20} />
+              <Database size={20} />
             </span>
             <div>
               <div className="sheets-title-line">
-                <h3>Google Sheets Cloud Sync</h3>
-                <span className={`sync-pill sync-${syncStatus}`}>{syncBadgeLabel}</span>
+                <h3>Firebase Cloud Backup</h3>
+                <span className={`sync-pill sync-${backedUpToday ? 'synced' : syncStatus}`}>
+                  {syncBadgeLabel}
+                </span>
               </div>
-              {store.spreadsheetId ? (
-                <div className="sheets-sub">
-                  <a href={store.spreadsheetUrl} target="_blank" rel="noreferrer" className="inline-ext-link">
-                    {store.spreadsheetTitle || 'Study Sync Sheet'} <ExternalLink size={12} />
-                  </a>
-                  <span> · Sheet synced: {formatRelativeTime(store.lastSyncedAt)}</span>
-                  {serverBackedUpAt && (
-                    <span> · Auto-saved: {formatRelativeTime(serverBackedUpAt)}</span>
-                  )}
-                </div>
-              ) : (
-                <p className="sheets-sub">
-                  Each Google account automatically gets its own unique live backup sheet (AE EEE Study Hub Backup — {user?.email || 'account'}).
-                </p>
-              )}
+              <div className="sheets-sub">
+                <span>
+                  Last backup:{' '}
+                  <strong>{lastBackupAt ? formatRelativeTime(lastBackupAt) : 'Not backed up yet'}</strong>
+                  {lastBackupType && lastBackupAt
+                    ? ` (${lastBackupType === 'auto_daily' ? 'Auto Daily' : 'Manual'})`
+                    : ''}
+                </span>
+                <span>
+                  {' · '}
+                  <CalendarCheck size={12} style={{ verticalAlign: '-2px', marginRight: 3 }} />
+                  {autoBackupEnabled
+                    ? backedUpToday
+                      ? `Daily auto done (${lastBackupDateKey || 'today'})`
+                      : 'Auto backup runs once per day'
+                    : 'Daily auto backup paused'}
+                </span>
+              </div>
             </div>
           </div>
 
-          {needsSheetRefresh && (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={refreshSheetAuth}
-              disabled={isLoggingIn}
-            >
-              <RefreshCw size={14} className={isLoggingIn ? 'spin-icon' : ''} />
-              <span>{pendingSheetSync ? 'Resume Live Sheet Sync' : 'Refresh Sheet Sync'}</span>
-            </button>
-          )}
-
-          {store.spreadsheetId && (
-            <label className="auto-sync-toggle">
-              <input
-                type="checkbox"
-                checked={store.autoSyncEnabled}
-                onChange={toggleAutoSync}
-              />
-              <span>Auto-sync changes</span>
-            </label>
-          )}
+          <label className="auto-sync-toggle">
+            <input
+              type="checkbox"
+              checked={autoBackupEnabled}
+              onChange={toggleAutoBackup}
+            />
+            <span>Auto backup (1× per day)</span>
+          </label>
         </div>
+
+        <p className="sheets-sub" style={{ marginTop: 8 }}>
+          Manual backup works anytime and backs up the <strong>whole app</strong> (Syllabus, Mock Attempts, YCT MCQs,
+          174-page Notes progress, Animated Videos, Mistakes, Goals, Smart Plan, Drive Reading Progress &amp; Notes).
+          {lastBackupStats && (
+            <>
+              {' '}
+              Current snapshot: {lastBackupStats.yctDone || 0} YCT MCQs · {lastBackupStats.yctNotesRead || 0} note pages ·{' '}
+              {lastBackupStats.videosWatched || 0} videos · {lastBackupStats.mistakesCount || 0} mistakes ·{' '}
+              {lastBackupStats.driveNotes || 0} notes.
+            </>
+          )}
+        </p>
 
         {syncError && (
           <div className="gconnect-alert alert-error mt-12">
@@ -537,98 +473,31 @@ export default function DriveLibraryPage() {
         )}
 
         <div className="sheets-actions-row">
-          {!store.spreadsheetId ? (
-            <>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  setShowCreateSheet((v) => !v);
-                  setShowLinkSheet(false);
-                }}
-              >
-                <Plus size={15} />
-                <span>Create Sync Sheet</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  setShowLinkSheet((v) => !v);
-                  setShowCreateSheet(false);
-                }}
-              >
-                <Link2 size={15} />
-                <span>Link Existing Sheet</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={handlePushAllConfirm}
-                disabled={syncStatus === 'syncing'}
-              >
-                <UploadCloud size={15} />
-                <span>Sync All to Sheet</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleRestoreConfirm}
-                disabled={syncStatus === 'syncing'}
-              >
-                <DownloadCloud size={15} />
-                <span>Restore from Sheet</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleDisconnectConfirm}
-              >
-                <Unlink size={15} />
-                <span>Disconnect</span>
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={handleBackupNow}
+            disabled={syncStatus === 'syncing' || !isOnline}
+          >
+            <UploadCloud size={15} />
+            <span>
+              {syncStatus === 'syncing'
+                ? 'Backing Up Whole App…'
+                : !isOnline
+                  ? 'Offline — Connect to Backup'
+                  : 'Backup Whole App Now'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={handleRestoreConfirm}
+            disabled={syncStatus === 'syncing' || !isOnline}
+          >
+            <DownloadCloud size={15} />
+            <span>Restore from Firebase</span>
+          </button>
         </div>
-
-        {showCreateSheet && !store.spreadsheetId && (
-          <div className="inline-config-row mt-12">
-            <input
-              type="text"
-              className="text-input"
-              value={newSheetTitle}
-              onChange={(e) => setNewSheetTitle(e.target.value)}
-              placeholder="Spreadsheet title"
-            />
-            <button type="button" className="btn btn-primary btn-sm" onClick={handleCreateSheetConfirm}>
-              Create
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowCreateSheet(false)}>
-              Cancel
-            </button>
-          </div>
-        )}
-
-        {showLinkSheet && !store.spreadsheetId && (
-          <div className="inline-config-row mt-12">
-            <input
-              type="text"
-              className="text-input"
-              value={sheetInput}
-              onChange={(e) => setSheetInput(e.target.value)}
-              placeholder="Paste Google Sheets URL or Spreadsheet ID"
-            />
-            <button type="button" className="btn btn-primary btn-sm" onClick={handleLinkSheetConfirm}>
-              Link
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowLinkSheet(false)}>
-              Cancel
-            </button>
-          </div>
-        )}
       </section>
 
       {/* Summary KPI strip */}
@@ -798,7 +667,7 @@ export default function DriveLibraryPage() {
                   rows={5}
                   value={noteContent}
                   onChange={(e) => setNoteContent(e.target.value)}
-                  placeholder="Write your notes, formulas, reminders, or Q&A takeaways... Saved locally & synced to Google Sheets."
+                  placeholder="Write your notes, formulas, reminders, or Q&A takeaways... Saved locally & included in Firebase backup."
                   required
                 />
                 <div className="note-editor-actions">
@@ -851,7 +720,7 @@ export default function DriveLibraryPage() {
                           onClick={() =>
                             openConfirm({
                               title: 'Delete Study Note?',
-                              description: `Delete "${note.title || 'Untitled Note'}"? This change will also sync to your linked Google Sheet.`,
+                              description: `Delete "${note.title || 'Untitled Note'}"? This change will be included in your next Firebase backup.`,
                               confirmLabel: 'Delete Note',
                               variant: 'danger',
                               action: async () => {

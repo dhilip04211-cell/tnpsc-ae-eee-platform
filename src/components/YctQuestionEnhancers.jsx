@@ -283,15 +283,18 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
   const [open, setOpen] = useState(Boolean(autoOpen));
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     setOpen(Boolean(autoOpen));
     setLoaded(false);
     setFailed(false);
+    setRetryTick(0);
   }, [q.id, part, autoOpen]);
 
-  const cropUrl = buildYctCropUrl(q, part);
-  if (!cropUrl) return null;
+  const baseCropUrl = buildYctCropUrl(q, part);
+  if (!baseCropUrl) return null;
+  const cropUrl = retryTick > 0 ? `${baseCropUrl}&r=${retryTick}` : baseCropUrl;
 
   const isAnswer = part === 'answer';
   const label = isAnswer
@@ -330,6 +333,16 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
           {failed ? (
             <div className="yct-crop-error">
               <span>Could not load crop for p.{q.page} Q{q.yctNumber}.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setFailed(false);
+                  setLoaded(false);
+                  setRetryTick(t => t + 1);
+                }}
+              >
+                <RefreshCw size={12} /> Retry
+              </button>
               {onOpenFullPage && (
                 <button type="button" onClick={() => onOpenFullPage(q)}>
                   Open Exact Page {q.page}
@@ -626,12 +639,24 @@ export function PdfPagePreviewModal({ modal, onClose }) {
       >
         {!fullscreen && (
           <div className="yct-pdf-modal-bar">
-            <div className="yct-pdf-modal-title">
-              <strong>{modal.title}</strong>
-              <span>
-                Exact Page <strong>{pageNum}</strong> / {totalPages}
-                {modal.yctNumber && pageNum === Number(modal.page) ? ` · YCT Q${modal.yctNumber}` : ''}
-              </span>
+            <div className="yct-pdf-modal-top">
+              <div className="yct-pdf-modal-title">
+                <strong>{modal.title}</strong>
+                <span>
+                  Exact Page <strong>{pageNum}</strong> / {totalPages}
+                  {modal.yctNumber && pageNum === Number(modal.page) ? ` · YCT Q${modal.yctNumber}` : ''}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="yct-pdf-modal-close"
+                onClick={onClose}
+                aria-label="Close PDF viewer"
+                title="Close (Esc)"
+              >
+                <X size={20} />
+                <span className="yct-pdf-close-label">Close</span>
+              </button>
             </div>
             <div className="yct-pdf-modal-actions">
               <form className="yct-pdf-jump" onSubmit={handleJump}>
@@ -672,16 +697,21 @@ export function PdfPagePreviewModal({ modal, onClose }) {
               >
                 <ExternalLink size={14} /> Drive
               </a>
-              <button
-                type="button"
-                className="yctn-icon-btn"
-                onClick={onClose}
-                aria-label="Close PDF viewer"
-              >
-                <X size={18} />
-              </button>
             </div>
           </div>
+        )}
+
+        {fullscreen && (
+          <button
+            type="button"
+            className="yct-pdf-close-fab"
+            onClick={onClose}
+            aria-label="Close full page PDF"
+            title="Close PDF (Esc)"
+          >
+            <X size={20} />
+            <span>Close</span>
+          </button>
         )}
 
         <div className={`yctn-img-viewport ${fullscreen ? 'pure-full' : ''}`}>
@@ -734,8 +764,11 @@ export function PdfPagePreviewModal({ modal, onClose }) {
                 <ZoomIn size={15} />
               </button>
               <span className="yctn-fs-sep" />
-              <button type="button" className="yctn-fs-exit" onClick={() => { setFullscreen(false); setZoom(1); }} aria-label="Exit fullscreen">
+              <button type="button" onClick={() => { setFullscreen(false); setZoom(1); }} aria-label="Exit fullscreen" title="Exit fullscreen">
                 <Minimize2 size={15} />
+              </button>
+              <button type="button" className="yctn-fs-exit" onClick={onClose} aria-label="Close PDF viewer" title="Close PDF">
+                <X size={15} />
               </button>
             </div>
           )}

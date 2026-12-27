@@ -11,6 +11,7 @@ import {
   Maximize2,
   Minimize2,
   Search,
+  X,
   ZoomIn,
   ZoomOut
 } from 'lucide-react';
@@ -548,6 +549,20 @@ export default function YctNotesPanel({ fixedUnitNumber = null, initialPage = nu
                   loading="eager"
                 />
               </div>
+            )}
+
+            {/* Prominent floating Close button shown in fullscreen */}
+            {pageFullscreen && (
+              <button
+                type="button"
+                className="yct-pdf-close-fab"
+                onClick={() => { setPageFullscreen(false); setZoom(1); }}
+                aria-label="Close fullscreen PDF"
+                title="Close fullscreen (Esc)"
+              >
+                <X size={20} />
+                <span>Close</span>
+              </button>
             )}
 
             {/* Minimal floating control pill shown ONLY in fullscreen */}

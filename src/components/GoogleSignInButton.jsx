@@ -1,5 +1,5 @@
 import React from 'react';
-import { FolderOpen, FileSpreadsheet, BookOpen, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
+import { FolderOpen, Database, BookOpen, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
 import { DEFAULT_DRIVE_FOLDER_URL } from '../utils/googleDrive';
 
 export function GoogleSignInButton({ onClick, loading = false, label = 'Sign in with Google' }) {
@@ -46,8 +46,8 @@ export function GoogleSignInButton({ onClick, loading = false, label = 'Sign in 
 }
 
 export function GoogleConnectScreen({
-  title = 'Connect Google Drive & Sheets',
-  subtitle = 'Sign in with Google to browse your study folder PDFs inside the built-in reader and save all reading progress, notes, bookmarks, and practice history to Google Sheets.',
+  title = 'Connect Google Drive & Firebase Backup',
+  subtitle = 'Sign in with Google to browse your study folder PDFs inside the built-in reader and keep a private Firebase backup of your entire app (automatic once per day + manual anytime).',
   notice = '',
   error = '',
   loading = false,
@@ -73,7 +73,7 @@ export function GoogleConnectScreen({
             <FolderOpen size={22} />
           </span>
           <span className="gconnect-service-badge bg-green">
-            <FileSpreadsheet size={22} />
+            <Database size={22} />
           </span>
           <span className="gconnect-service-badge bg-indigo">
             <BookOpen size={22} />
@@ -106,10 +106,10 @@ export function GoogleConnectScreen({
             </div>
           </div>
           <div className="gconnect-feature">
-            <FileSpreadsheet size={17} className="text-success" />
+            <Database size={17} className="text-success" />
             <div>
-              <strong>Live Auto-Backup to Google Sheets</strong>
-              <span>Automatically creates and syncs your personal backup spreadsheet on every study update.</span>
+              <strong>Firebase Whole-App Backup</strong>
+              <span>Runs automatically once per day, or tap Backup Now anytime to save your entire progress.</span>
             </div>
           </div>
         </div>
@@ -121,7 +121,7 @@ export function GoogleConnectScreen({
         <div className="gconnect-footnote">
           <ShieldCheck size={15} />
           <span>
-            Uses least-privilege access (<code>drive.readonly</code> &amp; <code>spreadsheets</code>). Access tokens stay strictly in memory.{' '}
+            Uses least-privilege access (<code>drive.readonly</code>) plus private Firebase backup. Access tokens stay strictly in memory.{' '}
             <a href={DEFAULT_DRIVE_FOLDER_URL} target="_blank" rel="noreferrer">
               View target folder
             </a>

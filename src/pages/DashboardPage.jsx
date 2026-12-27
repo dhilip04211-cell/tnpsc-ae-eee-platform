@@ -12,7 +12,7 @@ import {
   ArrowRight,
   Layers,
   FolderOpen,
-  FileSpreadsheet,
+  Database,
   Flame,
   Calendar
 } from 'lucide-react';
@@ -287,31 +287,33 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Google Drive Library & Google Sheets Sync Banner */}
+      {/* Google Drive Library & Firebase Backup Banner */}
       <section className="dashboard-drive-card">
         <div className="dashboard-drive-left">
           <div className="dashboard-drive-icons">
             <span className="drive-mini-icon bg-blue"><FolderOpen size={19} /></span>
-            <span className="drive-mini-icon bg-green"><FileSpreadsheet size={19} /></span>
+            <span className="drive-mini-icon bg-green"><Database size={19} /></span>
           </div>
           <div>
-            <h3>Drive Study Library &amp; Google Sheets Sync</h3>
-            {workspace.isAuthenticated ? (
+            <h3>Drive Study Library &amp; Firebase Backup</h3>
+            {workspace.isSignedIn ? (
               <p>
                 {workspace.store.catalog?.files?.length
                   ? `${workspace.store.catalog.files.length} Drive files · ${(workspace.store.notes || []).length} notes · ${Object.values(workspace.store.readingProgress || {}).filter(p => p.status === 'completed').length} read`
-                  : 'Connected to Google — open the library to scan your subject folders and PDFs.'}
-                {workspace.store.spreadsheetId ? ' · Synced to Google Sheets' : ' · Link a Sheet to auto-save'}
+                  : 'Signed in — open the library to scan Drive PDFs or manage backups.'}
+                {workspace.backedUpToday
+                  ? ' · Backed up to Firebase today'
+                  : ' · Firebase backup ready (1× daily auto + manual)'}
               </p>
             ) : (
               <p>
-                Connect your Google account to read Drive subject PDFs in-app and save all reads, notes, and local progress to Google Sheets.
+                Connect your Google account to read Drive subject PDFs and keep a daily automatic + manual Firebase backup.
               </p>
             )}
           </div>
         </div>
         <Link to="/library" className="btn btn-primary btn-sm dashboard-drive-btn">
-          {workspace.isAuthenticated ? 'Open Library' : 'Connect Google'}
+          {workspace.isSignedIn ? 'Open Backup & Library' : 'Connect Google'}
           <ArrowRight size={15} />
         </Link>
       </section>

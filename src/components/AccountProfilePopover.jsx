@@ -1,18 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  FileSpreadsheet,
+  Database,
   RefreshCw,
   Download,
   LogOut,
   CheckCircle2,
   Cloud,
   WifiOff,
-  ExternalLink,
-  AlertTriangle,
-  HardDrive,
   Loader2,
-  RotateCcw
+  RotateCcw,
+  CalendarCheck
 } from 'lucide-react';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { snapshotAllStudyData } from '../utils/accountStorage';
@@ -38,7 +36,12 @@ export default function AccountProfilePopover() {
   const [open, setOpen] = useState(false);
   const [busyAction, setBusyAction] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
-  const [offlineInfo, setOfflineInfo] = useState({ supported: true, cachedCount: 0, notePagesCount: 0, estimatedFullMb: 18 });
+  const [offlineInfo, setOfflineInfo] = useState({
+    supported: true,
+    cachedCount: 0,
+    notePagesCount: 0,
+    estimatedFullMb: 18
+  });
   const [packProgress, setPackProgress] = useState(null);
   const wrapRef = useRef(null);
 
@@ -69,17 +72,13 @@ export default function AccountProfilePopover() {
   const name = ws.user.displayName || email.split('@')[0];
   const initial = (name[0] || 'U').toUpperCase();
 
-  const handleSyncNow = async () => {
-    setBusyAction('sync');
+  const handleBackupNow = async () => {
+    setBusyAction('backup');
     setStatusMsg('');
     try {
-      if (ws.needsSheetRefresh) {
-        await ws.refreshSheetAuth();
-        setStatusMsg('Sheet sync resumed & backed up.');
-      } else {
-        await ws.syncAllToSheet();
-        setStatusMsg('All study data backed up to Google Sheet.');
-      }
+      const res = await ws.backupToFirebase({ isAutoDaily: false });
+      const kb = Math.max(1, Math.round((res?.sizeBytes || 0) / 1024));
+      setStatusMsg(`Whole app backed up to Firebase (${kb} KB).`);
     } catch (err) {
       setStatusMsg(err?.message || 'Backup could not complete right now.');
     } finally {
@@ -91,10 +90,10 @@ export default function AccountProfilePopover() {
     setBusyAction('restore');
     setStatusMsg('');
     try {
-      await ws.restoreFromSheet();
-      setStatusMsg('Restored latest backup from your Google Sheet.');
+      await ws.restoreFromFirebase();
+      setStatusMsg('Restored whole app from Firebase backup.');
     } catch (err) {
-      setStatusMsg(err?.message || 'Could not restore from Sheet.');
+      setStatusMsg(err?.message || 'Could not restore from Firebase.');
     } finally {
       setBusyAction('');
     }
@@ -102,9 +101,10 @@ export default function AccountProfilePopover() {
 
   const handleExportJson = () => {
     const snap = snapshotAllStudyData(ws.store);
-    const blob = new Blob([JSON.stringify({ email, exportedAt: new Date().toISOString(), snapshot: snap }, null, 2)], {
-      type: 'application/json'
-    });
+    const blob = new Blob(
+      [JSON.stringify({ email, exportedAt: new Date().toISOString(), snapshot: snap }, null, 2)],
+      { type: 'application/json' }
+    );
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -148,12 +148,12 @@ export default function AccountProfilePopover() {
   };
 
   const statusTone =
-    ws.syncStatus === 'synced'
-      ? 'synced'
-      : ws.needsSheetRefresh
-        ? 'warn'
-        : ws.syncStatus === 'syncing'
-          ? 'syncing'
+    ws.syncStatus === 'syncing'
+      ? 'syncing'
+      : ws.backedUpToday
+        ? 'synced'
+        : ws.syncStatus === 'error'
+          ? 'warn'
           : 'saved';
 
   return (
@@ -167,7 +167,12 @@ export default function AccountProfilePopover() {
         title={`${name} (${email})`}
       >
         {ws.user.photoURL ? (
-          <img src={ws.user.photoURL} alt={name} className="acct-avatar-img" referrerPolicy="no-referrer" />
+          <img
+            src={ws.user.photoURL}
+            alt={name}
+            className="acct-avatar-img"
+            referrerPolicy="no-referrer"
+          />
         ) : (
           <span className="acct-avatar-fallback">{initial}</span>
         )}
@@ -175,10 +180,15 @@ export default function AccountProfilePopover() {
       </button>
 
       {open && (
-        <div className="acct-popover-panel" role="dialog" aria-label="Account and backup details">
+        <div className="acct-popover-panel" role="dialog" aria-label="Account and Firebase backup details">
           <div className="acct-popover-head">
             {ws.user.photoURL ? (
-              <img src={ws.user.photoURL} alt={name} className="acct-head-img" referrerPolicy="no-referrer" />
+              <img
+                src={ws.user.photoURL}
+                alt={name}
+                className="acct-head-img"
+                referrerPolicy="no-referrer"
+              />
             ) : (
               <div className="acct-head-fallback">{initial}</div>
             )}
@@ -191,39 +201,36 @@ export default function AccountProfilePopover() {
           <div className="acct-sync-grid">
             <div className="acct-sync-box">
               <span className="acct-sync-label">
-                {ws.syncStatus === 'synced' ? <CheckCircle2 size={13} className="text-success" /> : <Cloud size={13} className="text-primary" />}
-                Google Sheet
+                {ws.backedUpToday ? (
+                  <CheckCircle2 size={13} className="text-success" />
+                ) : (
+                  <Cloud size={13} className="text-primary" />
+                )}
+                Firebase Backup
               </span>
-              <strong>{ws.needsSheetRefresh ? 'Tap Refresh' : formatRelTime(ws.store.lastSyncedAt)}</strong>
+              <strong>{formatRelTime(ws.lastBackupAt)}</strong>
             </div>
             <div className="acct-sync-box">
               <span className="acct-sync-label">
-                <HardDrive size={13} className="text-primary" />
-                Server Backup
+                <CalendarCheck size={13} className="text-primary" />
+                Daily Auto
               </span>
-              <strong>{formatRelTime(ws.serverBackedUpAt)}</strong>
+              <strong>
+                {!ws.autoBackupEnabled
+                  ? 'Paused'
+                  : ws.backedUpToday
+                    ? 'Done Today'
+                    : 'Pending'}
+              </strong>
             </div>
           </div>
 
-          {ws.store.spreadsheetUrl && (
-            <a
-              href={ws.store.spreadsheetUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="acct-sheet-link"
-            >
-              <FileSpreadsheet size={15} className="text-success" />
-              <span>{ws.store.spreadsheetTitle || 'Open My Backup Sheet'}</span>
-              <ExternalLink size={13} />
-            </a>
-          )}
-
-          {ws.needsSheetRefresh && (
-            <div className="acct-warn-note">
-              <AlertTriangle size={14} />
-              <span>Sheet token expired (~1 hr). Your sign-in &amp; server backup are still active.</span>
-            </div>
-          )}
+          <div className="acct-warn-note" style={{ background: 'var(--surface-alt)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}>
+            <Database size={14} className="text-primary" />
+            <span>
+              Auto backup runs once per day. Tap below anytime to back up the whole app immediately.
+            </span>
+          </div>
 
           {statusMsg && <div className="acct-status-msg">{statusMsg}</div>}
 
@@ -231,21 +238,29 @@ export default function AccountProfilePopover() {
             <button
               type="button"
               className="acct-action-btn primary"
-              disabled={busyAction !== ''}
-              onClick={handleSyncNow}
+              disabled={busyAction !== '' || !ws.isOnline}
+              onClick={handleBackupNow}
             >
-              {busyAction === 'sync' ? <Loader2 size={15} className="spin-icon" /> : <RefreshCw size={15} />}
-              <span>{ws.needsSheetRefresh ? 'Refresh Sheet Sync' : 'Backup to Sheet Now'}</span>
+              {busyAction === 'backup' ? (
+                <Loader2 size={15} className="spin-icon" />
+              ) : (
+                <RefreshCw size={15} />
+              )}
+              <span>{ws.isOnline ? 'Backup Whole App Now' : 'Offline — Connect to Backup'}</span>
             </button>
 
             <button
               type="button"
               className="acct-action-btn"
-              disabled={busyAction !== '' || !ws.store.spreadsheetId}
+              disabled={busyAction !== '' || !ws.isOnline}
               onClick={handleRestore}
             >
-              {busyAction === 'restore' ? <Loader2 size={15} className="spin-icon" /> : <RotateCcw size={15} />}
-              <span>Restore from Sheet</span>
+              {busyAction === 'restore' ? (
+                <Loader2 size={15} className="spin-icon" />
+              ) : (
+                <RotateCcw size={15} />
+              )}
+              <span>Restore from Firebase</span>
             </button>
 
             <button
@@ -254,7 +269,11 @@ export default function AccountProfilePopover() {
               disabled={busyAction !== '' || !offlineInfo.supported}
               onClick={() => handleOfflinePack(false)}
             >
-              {busyAction === 'offline' ? <Loader2 size={15} className="spin-icon" /> : <WifiOff size={15} />}
+              {busyAction === 'offline' ? (
+                <Loader2 size={15} className="spin-icon" />
+              ) : (
+                <WifiOff size={15} />
+              )}
               <span>
                 {busyAction === 'offline' && packProgress
                   ? `Saving Core Pack (${packProgress.pct}%)`
@@ -270,7 +289,11 @@ export default function AccountProfilePopover() {
               disabled={busyAction !== '' || !offlineInfo.supported || offlineInfo.notePagesCount >= 174}
               onClick={() => handleOfflinePack(true)}
             >
-              {busyAction === 'offline_full' ? <Loader2 size={15} className="spin-icon" /> : <Download size={15} />}
+              {busyAction === 'offline_full' ? (
+                <Loader2 size={15} className="spin-icon" />
+              ) : (
+                <Download size={15} />
+              )}
               <span>
                 {busyAction === 'offline_full' && packProgress
                   ? `Downloading All Notes (${packProgress.pct}%)`

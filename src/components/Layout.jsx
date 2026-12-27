@@ -25,7 +25,6 @@ import { PWAInstallModal, PWAInstallBanner } from './PWAInstallPrompt';
 import OfflineIndicator from './OfflineIndicator';
 import GlobalSearchModal from './GlobalSearchModal';
 import AccountProfilePopover from './AccountProfilePopover';
-import SheetReconnectBanner from './SheetReconnectBanner';
 
 function getMobileTitle(pathname) {
   if (pathname === '/') return 'AE EEE Prep';
@@ -233,24 +232,20 @@ export default function Layout({ children }) {
               }`}
               title={
                 workspace.isSignedIn
-                  ? `Signed in as ${workspace.user?.email || 'Google User'} — unique backup active`
-                  : 'Sign in with Google for unique live Sheet backup'
+                  ? `Signed in as ${workspace.user?.email || 'Google User'} — Firebase backup ${workspace.backedUpToday ? 'done today' : 'ready'}`
+                  : 'Sign in with Google for Firebase backup'
               }
             >
               <Cloud size={15} />
               <span className="sync-topbar-label">
                 {workspace.isSignedIn
                   ? workspace.syncStatus === 'syncing'
-                    ? 'Syncing…'
-                    : workspace.syncStatus === 'synced'
+                    ? 'Backing up…'
+                    : workspace.backedUpToday
                       ? 'Backed Up'
-                      : workspace.needsSheetRefresh
-                        ? 'Refresh Sync'
-                        : workspace.syncStatus === 'server_saved'
-                          ? 'Saved'
-                          : workspace.store.spreadsheetId
-                            ? 'Synced'
-                            : 'Cloud'
+                      : workspace.isOnline
+                        ? 'Backup'
+                        : 'Offline'
                   : 'Sign In'}
               </span>
             </Link>
@@ -280,8 +275,6 @@ export default function Layout({ children }) {
             <AccountProfilePopover />
           </div>
         </header>
-
-        {!isFullFocusRoute && <SheetReconnectBanner />}
 
         <main className={`page-content ${isReaderRoute ? 'reader-page-content' : ''}`}>{children}</main>
       </div>
