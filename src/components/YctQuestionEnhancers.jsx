@@ -19,6 +19,8 @@ import {
   ZoomOut
 } from 'lucide-react';
 import { getApiBase, isApiAvailable } from '../utils/runtimeEnv';
+import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
+import { renderClientYctCrop, renderClientYctPage } from '../utils/clientYctPdf';
 
 export const SOURCE_PDF_FALLBACK = {
   'Vol-I': {
@@ -281,28 +283,103 @@ export function QuestionTypeTags({ meta }) {
  * Auto-shown for diagram, match, and complex-equation items; click-to-toggle for others.
  */
 export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpenFullPage }) {
+  const workspace = useGoogleWorkspace();
   const [open, setOpen] = useState(Boolean(autoOpen));
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [needsDriveAuth, setNeedsDriveAuth] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
+  const [clientCropUrl, setClientCropUrl] = useState('');
+  const [clientLoading, setClientLoading] = useState(false);
+
+  const apiReady = isApiAvailable();
+  const baseCropUrl = buildYctCropUrl(q, part);
+  const drivePdf = resolveSourcePdf(q.volume);
+  const accessToken = workspace?.accessToken || null;
 
   useEffect(() => {
     setOpen(Boolean(autoOpen));
     setLoaded(false);
     setFailed(false);
+    setErrorMsg('');
+    setNeedsDriveAuth(false);
+    setClientCropUrl('');
+    setClientLoading(false);
     setRetryTick(0);
   }, [q.id, part, autoOpen]);
 
-  const baseCropUrl = buildYctCropUrl(q, part);
+  // Browser-side live cropping on static hosts (Vercel) using Google Drive PDF Range requests
+  useEffect(() => {
+    if (!open || apiReady || !baseCropUrl) return undefined;
+    let active = true;
+
+    if (!accessToken) {
+      setClientLoading(false);
+      setNeedsDriveAuth(true);
+      setFailed(true);
+      setErrorMsg('Tap "Connect Drive" once to crop live from the original PDF.');
+      return undefined;
+    }
+
+    setClientLoading(true);
+    setFailed(false);
+    setLoaded(false);
+    setNeedsDriveAuth(false);
+    setErrorMsg('');
+
+    renderClientYctCrop({
+      vol: q.volume,
+      page: q.page,
+      yctNumber: q.yctNumber,
+      part,
+      accessToken
+    })
+      .then((blobUrl) => {
+        if (!active) return;
+        setClientCropUrl(blobUrl);
+        setClientLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setClientLoading(false);
+        setFailed(true);
+        if (err?.code === 'NEED_DRIVE_AUTH') {
+          setNeedsDriveAuth(true);
+          setErrorMsg(err.message || 'Drive access expired. Tap "Reconnect Drive" to load live crops.');
+        } else {
+          setNeedsDriveAuth(false);
+          setErrorMsg(err?.message || `Could not crop p.${q.page} Q${q.yctNumber}.`);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [open, apiReady, baseCropUrl, accessToken, q.volume, q.page, q.yctNumber, part, retryTick]);
+
   if (!baseCropUrl) return null;
-  const apiReady = isApiAvailable();
-  const cropUrl = retryTick > 0 ? `${baseCropUrl}&r=${retryTick}` : baseCropUrl;
-  const drivePdf = resolveSourcePdf(q.volume);
+  const imgSrc = apiReady
+    ? retryTick > 0
+      ? `${baseCropUrl}&r=${retryTick}`
+      : baseCropUrl
+    : clientCropUrl;
 
   const isAnswer = part === 'answer';
   const label = isAnswer
     ? 'Original PDF Answer & Derivation Crop'
     : 'Original PDF Question & Diagram Crop';
+
+  const handleConnectDrive = async () => {
+    if (!workspace?.refreshDriveAuth) return;
+    setErrorMsg('');
+    const ok = await workspace.refreshDriveAuth();
+    if (ok) {
+      setNeedsDriveAuth(false);
+      setFailed(false);
+      setRetryTick((t) => t + 1);
+    }
+  };
 
   return (
     <div className={`yct-crop-box ${isAnswer ? 'is-answer' : 'is-question'}`}>
@@ -310,7 +387,7 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
         <button
           type="button"
           className="yct-crop-toggle"
-          onClick={() => setOpen(o => !o)}
+          onClick={() => setOpen((o) => !o)}
         >
           {open ? <EyeOff size={13} /> : <Eye size={13} />}
           <span>{open ? `Hide ${label}` : `Show ${label}`}</span>
@@ -328,11 +405,32 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
 
       {open && (
         <div className="yct-crop-stage">
-          {!apiReady ? (
+          {((apiReady && !loaded && !failed) || (!apiReady && clientLoading && !failed)) && (
+            <div className="yct-crop-loading">
+              <Loader2 size={15} className="yct-spin" /> Cropping exact {isAnswer ? 'answer' : 'question'} from {q.volume || 'PDF'} p.{q.page}…
+            </div>
+          )}
+          {failed ? (
             <div className="yct-crop-error">
-              <span>
-                Live PDF image cropping needs the app backend server (static hosting serves the Drive PDF instead).
-              </span>
+              <span>{errorMsg || `Could not load crop for p.${q.page} Q${q.yctNumber}.`}</span>
+              {needsDriveAuth ? (
+                <button type="button" onClick={handleConnectDrive} disabled={workspace?.isLoggingIn}>
+                  <RefreshCw size={12} className={workspace?.isLoggingIn ? 'yct-spin' : ''} />
+                  {workspace?.isLoggingIn ? 'Connecting…' : 'Connect Drive'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFailed(false);
+                    setLoaded(false);
+                    setErrorMsg('');
+                    setRetryTick((t) => t + 1);
+                  }}
+                >
+                  <RefreshCw size={12} /> Retry
+                </button>
+              )}
               {onOpenFullPage && (
                 <button type="button" onClick={() => onOpenFullPage(q)}>
                   Preview Page {q.page}
@@ -342,33 +440,7 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
                 <ExternalLink size={12} /> Open {drivePdf.volumeKey} in Drive
               </a>
             </div>
-          ) : (
-            <>
-              {!loaded && !failed && (
-                <div className="yct-crop-loading">
-                  <Loader2 size={15} className="yct-spin" /> Cropping exact {isAnswer ? 'answer' : 'question'} from {q.volume || 'PDF'} p.{q.page}…
-                </div>
-              )}
-              {failed ? (
-                <div className="yct-crop-error">
-                  <span>Could not load crop for p.{q.page} Q{q.yctNumber}.</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFailed(false);
-                      setLoaded(false);
-                      setRetryTick(t => t + 1);
-                    }}
-                  >
-                    <RefreshCw size={12} /> Retry
-                  </button>
-                  {onOpenFullPage && (
-                    <button type="button" onClick={() => onOpenFullPage(q)}>
-                      Open Exact Page {q.page}
-                    </button>
-                  )}
-                </div>
-              ) : (
+          ) : imgSrc ? (
             <button
               type="button"
               className={`yct-crop-img-btn ${loaded ? 'ready' : 'loading'}`}
@@ -376,17 +448,18 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
               title={`Click to open exact ${q.volume || 'PDF'} Page ${q.page}`}
             >
               <img
-                src={cropUrl}
+                src={imgSrc}
                 alt={`${label} — ${q.volume || ''} p.${q.page} Q${q.yctNumber}`}
                 className="yct-crop-img"
                 onLoad={() => setLoaded(true)}
-                onError={() => setFailed(true)}
+                onError={() => {
+                  setFailed(true);
+                  setErrorMsg(`Could not load crop for p.${q.page} Q${q.yctNumber}.`);
+                }}
                 loading="lazy"
               />
             </button>
-              )}
-            </>
-          )}
+          ) : null}
         </div>
       )}
     </div>
@@ -596,13 +669,17 @@ const ZOOM_LEVELS = [1, 1.25, 1.5, 2];
  * with Prev/Next navigation, direct page jump, zoom, pure fullscreen (PDF only), and Drive fallback.
  */
 export function PdfPagePreviewModal({ modal, onClose }) {
+  const workspace = useGoogleWorkspace();
   const [pageNum, setPageNum] = useState(Number(modal?.page || 1));
   const [pageInput, setPageInput] = useState(String(modal?.page || 1));
   const [fullscreen, setFullscreen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [imgLoaded, setImgLoaded] = useState(false);
-  const [imgFailed, setImgFailed] = useState(() => !isApiAvailable());
+  const [imgFailed, setImgFailed] = useState(false);
+  const [clientPageUrl, setClientPageUrl] = useState('');
 
+  const apiReady = isApiAvailable();
+  const accessToken = workspace?.accessToken || null;
   const totalPages = Number(modal?.totalPages || 1328);
   const volKey = modal?.volumeKey || 'Vol-I';
 
@@ -614,14 +691,36 @@ export function PdfPagePreviewModal({ modal, onClose }) {
     setZoom(1);
     setFullscreen(false);
     setImgLoaded(false);
-    setImgFailed(!isApiAvailable());
-  }, [modal, totalPages]);
+    setClientPageUrl('');
+    setImgFailed(!apiReady && !accessToken);
+  }, [modal, totalPages, apiReady, accessToken]);
 
   useEffect(() => {
     setImgLoaded(false);
-    setImgFailed(!isApiAvailable());
+    setClientPageUrl('');
+    setImgFailed(!apiReady && !accessToken);
     setPageInput(String(pageNum));
-  }, [pageNum, volKey]);
+  }, [pageNum, volKey, apiReady, accessToken]);
+
+  // Browser-side exact page rendering on static hosts (Vercel) when Drive is connected
+  useEffect(() => {
+    if (!modal || apiReady || !accessToken) return undefined;
+    let active = true;
+    setImgFailed(false);
+    setImgLoaded(false);
+    renderClientYctPage({ vol: volKey, page: pageNum, accessToken })
+      .then((blobUrl) => {
+        if (!active) return;
+        setClientPageUrl(blobUrl);
+      })
+      .catch(() => {
+        if (!active) return;
+        setImgFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [modal, apiReady, accessToken, volKey, pageNum]);
 
   useEffect(() => {
     if (!modal) return undefined;
@@ -630,9 +729,9 @@ export function PdfPagePreviewModal({ modal, onClose }) {
         if (fullscreen) setFullscreen(false);
         else onClose();
       } else if (e.key === 'ArrowRight' && pageNum < totalPages) {
-        setPageNum(p => p + 1);
+        setPageNum((p) => p + 1);
       } else if (e.key === 'ArrowLeft' && pageNum > 1) {
-        setPageNum(p => p - 1);
+        setPageNum((p) => p - 1);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -641,7 +740,7 @@ export function PdfPagePreviewModal({ modal, onClose }) {
 
   if (!modal) return null;
 
-  const pageUrl = buildYctPageUrl(volKey, pageNum);
+  const pageUrl = apiReady ? buildYctPageUrl(volKey, pageNum) : clientPageUrl;
   const stepZoom = (delta) => {
     setZoom(prev => {
       const idx = ZOOM_LEVELS.indexOf(prev);
@@ -754,7 +853,7 @@ export function PdfPagePreviewModal({ modal, onClose }) {
               className="yct-pdf-modal-iframe"
               allow="autoplay; fullscreen"
             />
-          ) : (
+          ) : pageUrl ? (
             <div
               className={`yctn-img-sheet ${fullscreen ? 'pure-full' : ''}`}
               style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: 'none' } : undefined}
@@ -768,7 +867,7 @@ export function PdfPagePreviewModal({ modal, onClose }) {
                 onError={() => setImgFailed(true)}
               />
             </div>
-          )}
+          ) : null}
 
           {fullscreen && (
             <div className="yctn-fs-pill" role="toolbar" aria-label="Fullscreen PDF controls">

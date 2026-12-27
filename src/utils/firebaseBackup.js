@@ -45,14 +45,46 @@ export function handleFirestoreError(error, operationType, path) {
   throw new Error(JSON.stringify(errInfo));
 }
 
+export function isOfflineOrUnavailableError(error) {
+  const code = String(error?.code || '').toLowerCase();
+  const msg = String(error?.message || error || '').toLowerCase();
+  return (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    msg.includes('the client is offline') ||
+    msg.includes('client is offline') ||
+    msg.includes('could not reach cloud firestore') ||
+    msg.includes('backend didn\'t respond') ||
+    msg.includes('network error')
+  );
+}
+
+function createOfflineError(originalError) {
+  const err = new Error(
+    originalError instanceof Error && originalError.message
+      ? originalError.message
+      : 'Cloud Firestore is temporarily unreachable because the client is offline.'
+  );
+  err.code = 'OFFLINE';
+  return err;
+}
+
+function rethrowFirestoreOrOffline(error, operationType, path) {
+  if (isOfflineOrUnavailableError(error)) {
+    throw createOfflineError(error);
+  }
+  handleFirestoreError(error, operationType, path);
+}
+
 export async function testConnection() {
   if (connectionChecked) return;
   connectionChecked = true;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    if (isOfflineOrUnavailableError(error)) {
+      console.warn('Cloud Firestore is temporarily unreachable; operating in local-first mode until connected.');
     }
   }
 }
@@ -174,7 +206,7 @@ export async function fetchFirebaseBackup(uid, { includeCatalog = true } = {}) {
   try {
     snap = await getDoc(doc(db, 'users', uid, 'backups', 'latest'));
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, backupPath);
+    rethrowFirestoreOrOffline(error, OperationType.GET, backupPath);
   }
   if (!snap || !snap.exists()) return null;
 
@@ -287,7 +319,7 @@ export async function saveFirebaseBackup({
   try {
     existingSnap = await getDoc(backupRef);
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, backupPath);
+    rethrowFirestoreOrOffline(error, OperationType.GET, backupPath);
   }
 
   if (existingSnap && existingSnap.exists()) {
@@ -303,7 +335,7 @@ export async function saveFirebaseBackup({
         updatedAt: serverTimestamp()
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, backupPath);
+      rethrowFirestoreOrOffline(error, OperationType.UPDATE, backupPath);
     }
   } else {
     try {
@@ -320,7 +352,7 @@ export async function saveFirebaseBackup({
         updatedAt: serverTimestamp()
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, backupPath);
+      rethrowFirestoreOrOffline(error, OperationType.CREATE, backupPath);
     }
   }
 

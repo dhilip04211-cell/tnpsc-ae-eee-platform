@@ -67,8 +67,14 @@ function normalizeFirebaseErrorMessage(err) {
   } catch {
     // plain error string
   }
-  if (raw.includes('offline')) {
-    return 'You appear to be offline. Your study data is saved locally and will auto-backup once today when online.';
+  const lower = raw.toLowerCase();
+  if (
+    err?.code === 'OFFLINE' ||
+    lower.includes('offline') ||
+    lower.includes('could not reach cloud firestore') ||
+    lower.includes('backend didn\'t respond')
+  ) {
+    return 'Cloud Firestore is temporarily unreachable. Your study progress is saved locally and will auto-backup once today when connected.';
   }
   return raw;
 }
