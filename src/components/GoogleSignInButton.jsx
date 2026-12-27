@@ -94,22 +94,22 @@ export function GoogleConnectScreen({
           <div className="gconnect-feature">
             <FolderOpen size={17} className="text-primary" />
             <div>
-              <strong>Read-Only Drive Library</strong>
-              <span>Browse subject folders, notes, Q&A sets, revision sheets, and PDFs directly in-app.</span>
+              <strong>Persistent Sign-In &amp; Drive Library</strong>
+              <span>Stay signed in until you log out, and browse your subject PDFs directly in-app.</span>
             </div>
           </div>
           <div className="gconnect-feature">
             <BookOpen size={17} className="text-primary" />
             <div>
-              <strong>Built-In PDF & Doc Reader</strong>
-              <span>Resume at your last page, zoom smoothly on mobile & desktop, and pin study notes.</span>
+              <strong>Unique Backup Per Google Account</strong>
+              <span>Each Google account keeps its own isolated progress, YCT answers, notes, bookmarks, and videos.</span>
             </div>
           </div>
           <div className="gconnect-feature">
             <FileSpreadsheet size={17} className="text-success" />
             <div>
-              <strong>Full Google Sheets Sync</strong>
-              <span>Save reads, notes, bookmarks, attempts, and local progress across devices in your own Sheet.</span>
+              <strong>Live Auto-Backup to Google Sheets</strong>
+              <span>Automatically creates and syncs your personal backup spreadsheet on every study update.</span>
             </div>
           </div>
         </div>

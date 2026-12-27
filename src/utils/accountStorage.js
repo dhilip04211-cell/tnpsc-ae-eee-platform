@@ -1,0 +1,270 @@
+import {
+  WORKSPACE_STORE_KEY,
+  SYLLABUS_LOCAL_KEY,
+  createDefaultWorkspaceStore,
+  emitSyllabusStateChanged
+} from './studyStore';
+
+export const YCT_PROGRESS_KEY = 'ae_eee_yct1_progress_v1';
+export const YCT_NOTES_KEY = 'ae_eee_yct_notes_v1';
+export const VIDEO_PROGRESS_KEY = 'ae_eee_unit5_videos_v1';
+export const EXTRA_VIDEO_PROGRESS_KEY = 'ae_eee_extra_videos_v1';
+export const MISTAKES_KEY = 'ae_eee_mistakes_v1';
+export const GOALS_KEY = 'ae_eee_goals_v1';
+export const SMART_PLAN_KEY = 'ae_eee_smart_plan_v1';
+export const SHEET_QUEUE_KEY = 'ae_eee_sheet_queue_v1';
+export const THEME_KEY = 'ae_theme';
+
+const ACTIVE_UID_KEY = 'ae_eee_active_uid_v1';
+const VAULT_PREFIX = 'ae_eee_vault_v1:';
+
+function readJson(key, fallback = null) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key, val) {
+  try {
+    if (val === null || val === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(val));
+  } catch {
+    // ignore storage quota limits
+  }
+}
+
+export function getActiveAccountUid() {
+  try {
+    return localStorage.getItem(ACTIVE_UID_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setActiveAccountUid(uid) {
+  try {
+    if (uid) localStorage.setItem(ACTIVE_UID_KEY, String(uid));
+    else localStorage.removeItem(ACTIVE_UID_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function emitAccountSwitched(uid = '') {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('ae-eee-account-switched', { detail: { uid, at: Date.now() } }));
+  }
+}
+
+/**
+ * Reads ALL study progress across every section of the app into one serializable snapshot.
+ */
+export function snapshotAllStudyData(workspaceStoreOverride = null) {
+  const workspaceStore = workspaceStoreOverride || readJson(WORKSPACE_STORE_KEY, createDefaultWorkspaceStore());
+  const syllabusLocalState = readJson(SYLLABUS_LOCAL_KEY, null);
+  const yctProgress = readJson(YCT_PROGRESS_KEY, { answers: {}, bookmarks: {} });
+  const yctNotesProgress = readJson(YCT_NOTES_KEY, { readPages: {}, bookmarks: {} });
+  const videoProgress = readJson(VIDEO_PROGRESS_KEY, {
+    watchedScenes: {},
+    completedLessons: {},
+    lastLessonSlug: '',
+    lastSceneIdx: 0
+  });
+  const extraVideoProgress = readJson(EXTRA_VIDEO_PROGRESS_KEY, {
+    watchedScenes: {},
+    completedLessons: {}
+  });
+  const mistakes = readJson(MISTAKES_KEY, { items: {} });
+  const goals = readJson(GOALS_KEY, { dailyTarget: 25, examDate: '', log: {} });
+  const smartPlan = readJson(SMART_PLAN_KEY, { durationMin: 20, completedByDate: {} });
+  let theme = 'light';
+  try {
+    theme = localStorage.getItem(THEME_KEY) || 'light';
+  } catch {}
+
+  return {
+    version: 3,
+    updatedAt: new Date().toISOString(),
+    workspaceStore: {
+      ...createDefaultWorkspaceStore(),
+      ...(workspaceStore || {})
+    },
+    syllabusLocalState,
+    yctProgress: {
+      answers: yctProgress?.answers || {},
+      bookmarks: yctProgress?.bookmarks || {}
+    },
+    yctNotesProgress: {
+      readPages: yctNotesProgress?.readPages || {},
+      bookmarks: yctNotesProgress?.bookmarks || {}
+    },
+    videoProgress: {
+      watchedScenes: videoProgress?.watchedScenes || {},
+      completedLessons: videoProgress?.completedLessons || {},
+      lastLessonSlug: videoProgress?.lastLessonSlug || '',
+      lastSceneIdx: Number(videoProgress?.lastSceneIdx || 0)
+    },
+    extraVideoProgress: {
+      watchedScenes: extraVideoProgress?.watchedScenes || {},
+      completedLessons: extraVideoProgress?.completedLessons || {}
+    },
+    mistakes: {
+      items: mistakes?.items || {}
+    },
+    goals: {
+      dailyTarget: Number(goals?.dailyTarget || 25),
+      examDate: String(goals?.examDate || ''),
+      log: goals?.log || {}
+    },
+    smartPlan: {
+      durationMin: Number(smartPlan?.durationMin || 20),
+      completedByDate: smartPlan?.completedByDate && typeof smartPlan.completedByDate === 'object' ? smartPlan.completedByDate : {}
+    },
+    theme: theme === 'dark' ? 'dark' : 'light'
+  };
+}
+
+export function hasAnyStudyData(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return false;
+  const yctAns = Object.keys(snapshot.yctProgress?.answers || {}).length;
+  const yctBm = Object.keys(snapshot.yctProgress?.bookmarks || {}).length;
+  const notesRead = Object.keys(snapshot.yctNotesProgress?.readPages || {}).length;
+  const notesBm = Object.keys(snapshot.yctNotesProgress?.bookmarks || {}).length;
+  const vids = Object.keys(snapshot.videoProgress?.watchedScenes || {}).length;
+  const extraVids = Object.keys(snapshot.extraVideoProgress?.watchedScenes || {}).length;
+  const mistakeCount = Object.keys(snapshot.mistakes?.items || {}).length;
+  const sylAttempts = (snapshot.syllabusLocalState?.attempts || []).length;
+  const sylProgress = Object.keys(snapshot.syllabusLocalState?.progress || {}).length;
+  const driveReads = Object.keys(snapshot.workspaceStore?.readingProgress || {}).length;
+  const driveNotes = (snapshot.workspaceStore?.notes || []).length;
+  const driveBm = (snapshot.workspaceStore?.driveBookmarks || []).length;
+  return (
+    yctAns +
+      yctBm +
+      notesRead +
+      notesBm +
+      vids +
+      extraVids +
+      mistakeCount +
+      sylAttempts +
+      sylProgress +
+      driveReads +
+      driveNotes +
+      driveBm >
+    0
+  );
+}
+
+export function countSnapshotStats(snapshot) {
+  return {
+    yctDone: Object.keys(snapshot?.yctProgress?.answers || {}).length,
+    yctNotesRead: Object.keys(snapshot?.yctNotesProgress?.readPages || {}).length,
+    videosWatched:
+      Object.keys(snapshot?.videoProgress?.watchedScenes || {}).length +
+      Object.keys(snapshot?.extraVideoProgress?.watchedScenes || {}).length,
+    driveNotes: (snapshot?.workspaceStore?.notes || []).length,
+    bookmarks:
+      Object.keys(snapshot?.yctProgress?.bookmarks || {}).length +
+      Object.keys(snapshot?.yctNotesProgress?.bookmarks || {}).length +
+      (snapshot?.workspaceStore?.driveBookmarks || []).length +
+      (snapshot?.syllabusLocalState?.bookmarks || []).length
+  };
+}
+
+export function getSnapshotTimestamp(snapshot) {
+  const t = snapshot?.updatedAt ? new Date(snapshot.updatedAt).getTime() : 0;
+  return Number.isFinite(t) ? t : 0;
+}
+
+/**
+ * Saves an isolated snapshot strictly under one Google Account UID in localStorage.
+ */
+export function saveAccountVault(uid, snapshot) {
+  if (!uid || !snapshot) return;
+  writeJson(`${VAULT_PREFIX}${uid}`, snapshot);
+}
+
+export function loadAccountVault(uid) {
+  if (!uid) return null;
+  return readJson(`${VAULT_PREFIX}${uid}`, null);
+}
+
+/**
+ * Applies a full account snapshot to active working keys and notifies all open panels to reload.
+ */
+export function applyStudySnapshot(snapshot, uid = '') {
+  const safe = snapshot || {};
+  writeJson(WORKSPACE_STORE_KEY, {
+    ...createDefaultWorkspaceStore(),
+    ...(safe.workspaceStore || {})
+  });
+  if (safe.syllabusLocalState && typeof safe.syllabusLocalState === 'object') {
+    writeJson(SYLLABUS_LOCAL_KEY, safe.syllabusLocalState);
+  } else {
+    localStorage.removeItem(SYLLABUS_LOCAL_KEY);
+  }
+  writeJson(YCT_PROGRESS_KEY, {
+    answers: safe.yctProgress?.answers || {},
+    bookmarks: safe.yctProgress?.bookmarks || {}
+  });
+  writeJson(YCT_NOTES_KEY, {
+    readPages: safe.yctNotesProgress?.readPages || {},
+    bookmarks: safe.yctNotesProgress?.bookmarks || {}
+  });
+  writeJson(VIDEO_PROGRESS_KEY, {
+    watchedScenes: safe.videoProgress?.watchedScenes || {},
+    completedLessons: safe.videoProgress?.completedLessons || {},
+    lastLessonSlug: safe.videoProgress?.lastLessonSlug || '',
+    lastSceneIdx: Number(safe.videoProgress?.lastSceneIdx || 0)
+  });
+  writeJson(EXTRA_VIDEO_PROGRESS_KEY, {
+    watchedScenes: safe.extraVideoProgress?.watchedScenes || {},
+    completedLessons: safe.extraVideoProgress?.completedLessons || {}
+  });
+  writeJson(MISTAKES_KEY, {
+    items: safe.mistakes?.items || {}
+  });
+  writeJson(GOALS_KEY, {
+    dailyTarget: Number(safe.goals?.dailyTarget || 25),
+    examDate: String(safe.goals?.examDate || ''),
+    log: safe.goals?.log || {}
+  });
+  if (safe.smartPlan && typeof safe.smartPlan === 'object') {
+    writeJson(SMART_PLAN_KEY, {
+      durationMin: Number(safe.smartPlan.durationMin || 20),
+      completedByDate: safe.smartPlan.completedByDate || {}
+    });
+  }
+  if (safe.theme === 'dark' || safe.theme === 'light') {
+    try {
+      localStorage.setItem(THEME_KEY, safe.theme);
+      document.documentElement.setAttribute('data-theme', safe.theme);
+    } catch {}
+  }
+
+  emitSyllabusStateChanged('restore');
+  emitAccountSwitched(uid);
+}
+
+/**
+ * Resets active working keys on sign-out so the next Google account starts isolated.
+ * (The signed-out account's vault remains safely saved under VAULT_PREFIX + uid AND on the server + Google Sheet.)
+ */
+export function clearActiveStudyKeys() {
+  writeJson(WORKSPACE_STORE_KEY, createDefaultWorkspaceStore());
+  localStorage.removeItem(SYLLABUS_LOCAL_KEY);
+  localStorage.removeItem(YCT_PROGRESS_KEY);
+  localStorage.removeItem(YCT_NOTES_KEY);
+  localStorage.removeItem(VIDEO_PROGRESS_KEY);
+  localStorage.removeItem(EXTRA_VIDEO_PROGRESS_KEY);
+  localStorage.removeItem(MISTAKES_KEY);
+  localStorage.removeItem(GOALS_KEY);
+  localStorage.removeItem(SMART_PLAN_KEY);
+  localStorage.removeItem(SHEET_QUEUE_KEY);
+  setActiveAccountUid('');
+  emitSyllabusStateChanged('restore');
+  emitAccountSwitched('');
+}

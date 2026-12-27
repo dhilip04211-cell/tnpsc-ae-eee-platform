@@ -1,6 +1,8 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
+  setPersistence,
+  browserLocalPersistence,
   signInWithPopup,
   GoogleAuthProvider,
   onAuthStateChanged
@@ -15,44 +17,116 @@ export const WORKSPACE_SCOPES = [
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
-const provider = new GoogleAuthProvider();
-WORKSPACE_SCOPES.forEach((scope) => provider.addScope(scope));
-provider.setCustomParameters({
-  prompt: 'select_account'
-});
+// Keep user signed in persistently across refreshes/restarts until explicit logout
+const persistenceReady = setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+function createProvider(loginHint = '') {
+  const provider = new GoogleAuthProvider();
+  WORKSPACE_SCOPES.forEach((scope) => provider.addScope(scope));
+  const params = { prompt: loginHint ? 'none' : 'select_account' };
+  if (loginHint) {
+    params.login_hint = loginHint;
+    // Use select_account only when interactive chooser is needed; Google ignores prompt:'none' in popup on some setups
+    delete params.prompt;
+  }
+  provider.setCustomParameters(params);
+  return provider;
+}
 
 let isSigningIn = false;
 // Access token strictly cached in memory (never localStorage or sessionStorage)
 let cachedAccessToken = null;
+let cachedTokenExpiresAt = 0;
 
-export function initAuth(onAuthSuccess, onAuthFailure) {
-  return onAuthStateChanged(auth, async (user) => {
-    if (user) {
-      if (cachedAccessToken) {
-        onAuthSuccess?.(user, cachedAccessToken);
-      } else if (!isSigningIn) {
-        cachedAccessToken = null;
-        onAuthFailure?.(user);
+function storeTokenInMemory(token) {
+  cachedAccessToken = token || null;
+  // Google OAuth access tokens typically live 60 minutes; treat as needing refresh at 55 minutes
+  cachedTokenExpiresAt = token ? Date.now() + 55 * 60 * 1000 : 0;
+}
+
+export function isAccessTokenFresh() {
+  return Boolean(cachedAccessToken && Date.now() < cachedTokenExpiresAt);
+}
+
+/**
+ * Listens for persistent Firebase Auth session.
+ * Note: user stays recognized across reloads (browserLocalPersistence) until explicit logout,
+ * even when the in-memory Google Sheets access token needs a quick 1-tap refresh.
+ */
+export function initAuth(onUserSession) {
+  let active = true;
+  let unsubscribe = () => {};
+
+  persistenceReady.finally(() => {
+    if (!active) return;
+    unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
+      if (user) {
+        if (!isSigningIn) {
+          onUserSession?.(user, isAccessTokenFresh() ? cachedAccessToken : null);
+        }
+      } else {
+        storeTokenInMemory(null);
+        onUserSession?.(null, null);
       }
-    } else {
-      cachedAccessToken = null;
-      onAuthFailure?.(null);
-    }
+    });
   });
+
+  return () => {
+    active = false;
+    unsubscribe?.();
+  };
 }
 
 export async function googleSignIn() {
+  await persistenceReady;
   try {
     isSigningIn = true;
+    const provider = createProvider('');
     const result = await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Could not obtain Google access token. Please try signing in again.');
     }
-    cachedAccessToken = credential.accessToken;
+    storeTokenInMemory(credential.accessToken);
     return { user: result.user, accessToken: cachedAccessToken };
   } finally {
     isSigningIn = false;
+  }
+}
+
+/**
+ * Refreshes the in-memory Google Sheets / Drive access token for the already signed-in account.
+ * Uses login_hint so Google opens straight to the user's account without forcing re-selection.
+ */
+export async function refreshWorkspaceToken(expectedEmail = '') {
+  await persistenceReady;
+  try {
+    isSigningIn = true;
+    const provider = createProvider(expectedEmail);
+    const result = await signInWithPopup(auth, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error('Could not refresh Google Sheets access token.');
+    }
+    storeTokenInMemory(credential.accessToken);
+    return { user: result.user, accessToken: cachedAccessToken };
+  } finally {
+    isSigningIn = false;
+  }
+}
+
+/**
+ * Gets a fresh Firebase Auth ID token for verified server-side per-account backup.
+ * Firebase automatically refreshes this token permanently as long as the user stays signed in.
+ */
+export async function getFirebaseIdToken(forceRefresh = false) {
+  const u = auth.currentUser;
+  if (!u) return null;
+  try {
+    return await u.getIdToken(forceRefresh);
+  } catch {
+    return null;
   }
 }
 
@@ -61,10 +135,10 @@ export function getAccessToken() {
 }
 
 export function clearAccessToken() {
-  cachedAccessToken = null;
+  storeTokenInMemory(null);
 }
 
 export async function logout() {
-  cachedAccessToken = null;
+  storeTokenInMemory(null);
   await auth.signOut();
 }

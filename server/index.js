@@ -6,6 +6,8 @@ import { getDb, initSchema, ROOT_DIR, safeJsonParse, getTodayDateStr } from './d
 import { synthesizeSpeechWav, isTtsConfigured } from './tts.js';
 import { explainQuestionDeeply, isTeacherConfigured } from './teacher.js';
 import { getYctPdfStatus, renderYctPage, renderYctCrop } from './yctPdf.js';
+import { verifyFirebaseIdToken, getAccountBackup, saveAccountBackup } from './accountBackup.js';
+import { pickYctRefsForUnits, hydrateYctQuestion } from './yctPool.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
@@ -64,20 +66,48 @@ function readJsonBody(req) {
   });
 }
 
-function recordDailyActivity(db, { topicsDelta = 0, questionsDelta = 0, correctDelta = 0, secondsDelta = 0 }) {
+async function resolveOptionalUid(req) {
+  const authHeader = req.headers?.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) return '';
+  try {
+    const user = await verifyFirebaseIdToken({ rootDir: ROOT_DIR, authHeader });
+    return user?.uid || '';
+  } catch {
+    return '';
+  }
+}
+
+async function requireVerifiedUid(req, res) {
+  try {
+    const user = await verifyFirebaseIdToken({
+      rootDir: ROOT_DIR,
+      authHeader: req.headers?.authorization || ''
+    });
+    return user.uid;
+  } catch (err) {
+    const status = Number(err?.statusCode || 401);
+    sendJson(res, status >= 400 && status < 600 ? status : 401, {
+      error: err?.message || 'Sign in with Google to continue.'
+    });
+    return null;
+  }
+}
+
+function recordDailyActivity(db, userUid, { topicsDelta = 0, questionsDelta = 0, correctDelta = 0, secondsDelta = 0 }) {
+  if (!userUid) return;
   const today = getTodayDateStr();
   db.prepare(`
-    INSERT INTO study_activity_daily (study_date, topics_studied, questions_answered, correct_answers, study_seconds)
-    VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(study_date) DO UPDATE SET
+    INSERT INTO acc_study_activity_daily (user_uid, study_date, topics_studied, questions_answered, correct_answers, study_seconds)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_uid, study_date) DO UPDATE SET
       topics_studied = topics_studied + excluded.topics_studied,
       questions_answered = questions_answered + excluded.questions_answered,
       correct_answers = correct_answers + excluded.correct_answers,
       study_seconds = study_seconds + excluded.study_seconds
-  `).run(today, topicsDelta, questionsDelta, correctDelta, secondsDelta);
+  `).run(userUid, today, topicsDelta, questionsDelta, correctDelta, secondsDelta);
 }
 
-function formatPyqRow(db, row) {
+function formatPyqRow(db, row, userUid = '') {
   const options = db.prepare(`
     SELECT option_key, option_text FROM pyq_options WHERE pyq_id = ? ORDER BY option_key
   `).all(row.id);
@@ -99,15 +129,19 @@ function formatPyqRow(db, row) {
     ORDER BY m.is_primary DESC, m.unit_id, m.topic_id
   `).all(row.id);
 
-  const latestAttempt = db.prepare(`
-    SELECT selected_option, is_correct, attempted_at
-    FROM user_attempts
-    WHERE question_kind = 'pyq' AND question_id = ?
-    ORDER BY id DESC LIMIT 1
-  `).get(row.id);
-
-  const bookmarked = !!db.prepare(`SELECT 1 FROM bookmarks WHERE item_type = 'pyq' AND item_id = ?`).get(row.id);
-  const inRevision = !!db.prepare(`SELECT 1 FROM revision_items WHERE item_type = 'pyq' AND item_id = ?`).get(row.id);
+  let latestAttempt = null;
+  let bookmarked = false;
+  let inRevision = false;
+  if (userUid) {
+    latestAttempt = db.prepare(`
+      SELECT selected_option, is_correct, attempted_at
+      FROM acc_user_attempts
+      WHERE user_uid = ? AND question_kind = 'pyq' AND question_id = ?
+      ORDER BY id DESC LIMIT 1
+    `).get(userUid, row.id) || null;
+    bookmarked = !!db.prepare(`SELECT 1 FROM acc_bookmarks WHERE user_uid = ? AND item_type = 'pyq' AND item_id = ?`).get(userUid, row.id);
+    inRevision = !!db.prepare(`SELECT 1 FROM acc_revision_items WHERE user_uid = ? AND item_type = 'pyq' AND item_id = ?`).get(userUid, row.id);
+  }
 
   const optMap = {};
   for (const o of options) optMap[o.option_key] = o.option_text;
@@ -127,13 +161,13 @@ function formatPyqRow(db, row) {
     explanation: row.explanation,
     sources,
     mappings,
-    latestAttempt: latestAttempt || null,
+    latestAttempt,
     bookmarked,
     inRevision
   };
 }
 
-function getUnitSummaries(db) {
+function getUnitSummaries(db, userUid = '') {
   const units = db.prepare(`SELECT * FROM units ORDER BY unit_number`).all();
   return units.map(u => {
     const topicStats = db.prepare(`
@@ -141,9 +175,9 @@ function getUnitSummaries(db) {
         COUNT(t.id) AS total_topics,
         COALESCE(SUM(CASE WHEN up.completed = 1 THEN 1 ELSE 0 END), 0) AS completed_topics
       FROM topics t
-      LEFT JOIN user_progress up ON up.topic_id = t.id
+      LEFT JOIN acc_user_progress up ON up.topic_id = t.id AND up.user_uid = ?
       WHERE t.unit_id = ?
-    `).get(u.id);
+    `).get(userUid, u.id);
 
     const pyqCountRow = db.prepare(`
       SELECT COUNT(DISTINCT pyq_id) AS cnt
@@ -161,21 +195,21 @@ function getUnitSummaries(db) {
       SELECT COUNT(*) AS cnt FROM practice_questions WHERE unit_id = ?
     `).get(u.id);
 
-    const perf = db.prepare(`
+    const perf = userUid ? db.prepare(`
       SELECT
         COUNT(*) AS attempted,
         COALESCE(SUM(ua.is_correct), 0) AS correct
-      FROM user_attempts ua
-      WHERE (
-        ua.question_kind = 'pyq' AND ua.question_id IN (
+      FROM acc_user_attempts ua
+      WHERE ua.user_uid = ? AND (
+        (ua.question_kind = 'pyq' AND ua.question_id IN (
           SELECT pyq_id FROM question_topic_mapping WHERE unit_id = ? AND is_primary = 1
-        )
-      ) OR (
-        ua.question_kind = 'practice' AND ua.question_id IN (
-          SELECT id FROM practice_questions WHERE unit_id = ?
+        )) OR (
+          ua.question_kind = 'practice' AND ua.question_id IN (
+            SELECT id FROM practice_questions WHERE unit_id = ?
+          )
         )
       )
-    `).get(u.id, u.id);
+    `).get(userUid, u.id, u.id) : { attempted: 0, correct: 0 };
 
     const totalTopics = topicStats.total_topics || 0;
     const completedTopics = topicStats.completed_topics || 0;
@@ -202,8 +236,8 @@ function getUnitSummaries(db) {
   });
 }
 
-function handleDashboard(db, res) {
-  const unitSummaries = getUnitSummaries(db);
+function handleDashboard(db, userUid, res) {
+  const unitSummaries = getUnitSummaries(db, userUid);
   const totalTopics = unitSummaries.reduce((acc, u) => acc + u.totalTopics, 0);
   const completedTopics = unitSummaries.reduce((acc, u) => acc + u.completedTopics, 0);
   const remainingTopics = totalTopics - completedTopics;
@@ -217,29 +251,30 @@ function handleDashboard(db, res) {
   `).all();
   const totalPracticeBank = db.prepare(`SELECT COUNT(*) AS cnt FROM practice_questions`).get().cnt;
 
-  const attemptSummary = db.prepare(`
+  const attemptSummary = userUid ? db.prepare(`
     SELECT
       COUNT(*) AS total_attempted,
       COALESCE(SUM(is_correct), 0) AS total_correct,
       COUNT(DISTINCT CASE WHEN question_kind = 'pyq' THEN question_id END) AS unique_pyqs_attempted,
       COUNT(DISTINCT CASE WHEN question_kind = 'practice' THEN question_id END) AS unique_practice_attempted
-    FROM user_attempts
-  `).get();
+    FROM acc_user_attempts
+    WHERE user_uid = ?
+  `).get(userUid) : { total_attempted: 0, total_correct: 0, unique_pyqs_attempted: 0, unique_practice_attempted: 0 };
 
   const totalAttempted = attemptSummary.total_attempted || 0;
   const totalCorrect = attemptSummary.total_correct || 0;
   const overallAccuracy = totalAttempted > 0 ? Math.round((totalCorrect / totalAttempted) * 1000) / 10 : null;
 
-  const recentTopics = db.prepare(`
+  const recentTopics = userUid ? db.prepare(`
     SELECT t.id, t.slug, t.title, u.unit_number, u.roman_numeral, u.title AS unit_title,
            up.completed, up.bookmarked, up.needs_revision, up.last_studied_at
-    FROM user_progress up
+    FROM acc_user_progress up
     JOIN topics t ON t.id = up.topic_id
     JOIN units u ON u.id = t.unit_id
-    WHERE up.last_studied_at IS NOT NULL
+    WHERE up.user_uid = ? AND up.last_studied_at IS NOT NULL
     ORDER BY up.last_studied_at DESC
     LIMIT 6
-  `).all();
+  `).all(userUid) : [];
 
   let continueTopic = recentTopics[0] || null;
   if (!continueTopic) {
@@ -247,20 +282,21 @@ function handleDashboard(db, res) {
       SELECT t.id, t.slug, t.title, u.unit_number, u.roman_numeral, u.title AS unit_title
       FROM topics t
       JOIN units u ON u.id = t.unit_id
-      LEFT JOIN user_progress up ON up.topic_id = t.id
+      LEFT JOIN acc_user_progress up ON up.topic_id = t.id AND up.user_uid = ?
       WHERE COALESCE(up.completed, 0) = 0
       ORDER BY u.unit_number, t.order_index
       LIMIT 1
-    `).get();
+    `).get(userUid);
     continueTopic = firstTopic || null;
   }
 
-  const dailyProgress = db.prepare(`
+  const dailyProgress = userUid ? db.prepare(`
     SELECT study_date, topics_studied, questions_answered, correct_answers, study_seconds
-    FROM study_activity_daily
+    FROM acc_study_activity_daily
+    WHERE user_uid = ?
     ORDER BY study_date DESC
     LIMIT 14
-  `).all().reverse();
+  `).all(userUid).reverse() : [];
 
   const attemptedUnits = unitSummaries.filter(u => u.attemptedCount > 0);
   const strongUnits = [...attemptedUnits]
@@ -272,14 +308,15 @@ function handleDashboard(db, res) {
     .sort((a, b) => (a.accuracyPct ?? 0) - (b.accuracyPct ?? 0))
     .slice(0, 3);
 
-  const recentMocks = db.prepare(`
-    SELECT mta.id, mt.title, mt.mode, mt.total_questions, mta.status,
-           mta.score, mta.accuracy_pct, mta.submitted_at, mta.started_at
-    FROM mock_test_attempts mta
-    JOIN mock_tests mt ON mt.id = mta.mock_test_id
+  const recentMocks = userUid ? db.prepare(`
+    SELECT mta.id, mt.title, mt.mode, mt.total_questions, mt.negative_marking, mta.status,
+           mta.score, mta.negative_penalty, mta.accuracy_pct, mta.submitted_at, mta.started_at
+    FROM acc_mock_test_attempts mta
+    JOIN acc_mock_tests mt ON mt.id = mta.mock_test_id
+    WHERE mta.user_uid = ?
     ORDER BY mta.id DESC
-    LIMIT 5
-  `).all();
+    LIMIT 10
+  `).all(userUid) : [];
 
   sendJson(res, 200, {
     overview: {
@@ -309,7 +346,7 @@ function handleDashboard(db, res) {
   });
 }
 
-function handleUnitDetail(db, unitNumber, urlObj, res) {
+function handleUnitDetail(db, unitNumber, urlObj, userUid, res) {
   const unit = db.prepare(`SELECT * FROM units WHERE unit_number = ?`).get(unitNumber);
   if (!unit) return sendJson(res, 404, { error: 'Unit not found' });
 
@@ -322,10 +359,10 @@ function handleUnitDetail(db, unitNumber, urlObj, res) {
            up.last_studied_at,
            COALESCE(up.study_seconds, 0) AS study_seconds
     FROM topics t
-    LEFT JOIN user_progress up ON up.topic_id = t.id
+    LEFT JOIN acc_user_progress up ON up.topic_id = t.id AND up.user_uid = ?
     WHERE t.unit_id = ?
     ORDER BY t.order_index
-  `).all(unit.id);
+  `).all(userUid, unit.id);
 
   const enrichedTopics = topics.map(t => {
     const subtopics = db.prepare(`
@@ -345,14 +382,16 @@ function handleUnitDetail(db, unitNumber, urlObj, res) {
       SELECT COUNT(*) AS cnt FROM formulas WHERE topic_id = ?
     `).get(t.id).cnt;
 
-    const perf = db.prepare(`
+    const perf = userUid ? db.prepare(`
       SELECT
         COUNT(*) AS attempted,
         COALESCE(SUM(is_correct), 0) AS correct
-      FROM user_attempts
-      WHERE (question_kind = 'pyq' AND question_id IN (SELECT pyq_id FROM question_topic_mapping WHERE topic_id = ?))
-         OR (question_kind = 'practice' AND question_id IN (SELECT id FROM practice_questions WHERE topic_id = ?))
-    `).get(t.id, t.id);
+      FROM acc_user_attempts
+      WHERE user_uid = ? AND (
+        (question_kind = 'pyq' AND question_id IN (SELECT pyq_id FROM question_topic_mapping WHERE topic_id = ?))
+        OR (question_kind = 'practice' AND question_id IN (SELECT id FROM practice_questions WHERE topic_id = ?))
+      )
+    `).get(userUid, t.id, t.id) : { attempted: 0, correct: 0 };
 
     const attempted = perf.attempted || 0;
     const correct = perf.correct || 0;
@@ -405,7 +444,7 @@ function handleUnitDetail(db, unitNumber, urlObj, res) {
   });
 }
 
-function handleTopicDetail(db, slug, urlObj, res) {
+function handleTopicDetail(db, slug, urlObj, userUid, res) {
   const topic = db.prepare(`
     SELECT t.*, u.unit_number, u.roman_numeral, u.title AS unit_title, u.question_weightage
     FROM topics t
@@ -414,26 +453,30 @@ function handleTopicDetail(db, slug, urlObj, res) {
   `).get(slug);
   if (!topic) return sendJson(res, 404, { error: 'Topic not found' });
 
-  // Record visit timestamp only (never auto-completes)
-  const nowIso = new Date().toISOString();
-  db.prepare(`
-    INSERT INTO user_progress (topic_id, completed, bookmarked, needs_revision, last_studied_at, study_seconds)
-    VALUES (?, 0, 0, 0, ?, 0)
-    ON CONFLICT(topic_id) DO UPDATE SET last_studied_at = excluded.last_studied_at
-  `).run(topic.id, nowIso);
+  // Record visit timestamp only when authenticated (never auto-completes)
+  if (userUid) {
+    const nowIso = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO acc_user_progress (user_uid, topic_id, completed, bookmarked, needs_revision, last_studied_at, study_seconds)
+      VALUES (?, ?, 0, 0, 0, ?, 0)
+      ON CONFLICT(user_uid, topic_id) DO UPDATE SET last_studied_at = excluded.last_studied_at
+    `).run(userUid, topic.id, nowIso);
+  }
 
-  const progress = db.prepare(`SELECT * FROM user_progress WHERE topic_id = ?`).get(topic.id);
+  const progress = userUid
+    ? db.prepare(`SELECT * FROM acc_user_progress WHERE user_uid = ? AND topic_id = ?`).get(userUid, topic.id)
+    : null;
   const subtopics = db.prepare(`SELECT * FROM subtopics WHERE topic_id = ? ORDER BY order_index`).all(topic.id);
   const exp = db.prepare(`SELECT * FROM topic_explanations WHERE topic_id = ?`).get(topic.id);
 
   const formulas = db.prepare(`
     SELECT f.*,
-           EXISTS(SELECT 1 FROM bookmarks b WHERE b.item_type = 'formula' AND b.item_id = f.id) AS bookmarked,
-           EXISTS(SELECT 1 FROM revision_items r WHERE r.item_type = 'formula' AND r.item_id = f.id) AS in_revision
+           EXISTS(SELECT 1 FROM acc_bookmarks b WHERE b.user_uid = ? AND b.item_type = 'formula' AND b.item_id = f.id) AS bookmarked,
+           EXISTS(SELECT 1 FROM acc_revision_items r WHERE r.user_uid = ? AND r.item_type = 'formula' AND r.item_id = f.id) AS in_revision
     FROM formulas f
     WHERE f.topic_id = ?
     ORDER BY f.order_index, f.id
-  `).all(topic.id).map(f => ({
+  `).all(userUid, userUid, topic.id).map(f => ({
     id: f.id,
     title: f.title,
     formulaLatex: f.formula_latex,
@@ -467,7 +510,7 @@ function handleTopicDetail(db, slug, urlObj, res) {
     `).all(topic.id);
   }
 
-  const pyqs = pyqRows.map(r => formatPyqRow(db, r));
+  const pyqs = pyqRows.map(r => formatPyqRow(db, r, userUid));
   const practiceCount = db.prepare(`SELECT COUNT(*) AS cnt FROM practice_questions WHERE topic_id = ?`).get(topic.id).cnt;
 
   const prevTopic = db.prepare(`
@@ -528,11 +571,11 @@ function handleTopicDetail(db, slug, urlObj, res) {
   });
 }
 
-function handleTopicProgressUpdate(db, slug, body, res) {
+function handleTopicProgressUpdate(db, slug, userUid, body, res) {
   const topic = db.prepare(`SELECT id FROM topics WHERE slug = ?`).get(slug);
   if (!topic) return sendJson(res, 404, { error: 'Topic not found' });
 
-  const existing = db.prepare(`SELECT * FROM user_progress WHERE topic_id = ?`).get(topic.id) || {
+  const existing = db.prepare(`SELECT * FROM acc_user_progress WHERE user_uid = ? AND topic_id = ?`).get(userUid, topic.id) || {
     completed: 0, completed_at: null, bookmarked: 0, needs_revision: 0, study_seconds: 0
   };
 
@@ -541,41 +584,41 @@ function handleTopicProgressUpdate(db, slug, body, res) {
   const completedAt = body.completed !== undefined ? (body.completed ? nowIso : null) : existing.completed_at;
   const bookmarked = body.bookmarked !== undefined ? (body.bookmarked ? 1 : 0) : existing.bookmarked;
   const needsRevision = body.needsRevision !== undefined ? (body.needsRevision ? 1 : 0) : existing.needs_revision;
-  const addSec = Number(body.addStudySeconds || 0);
+  const addSec = Math.max(0, Math.min(86400, Number(body.addStudySeconds || 0)));
 
   db.prepare(`
-    INSERT INTO user_progress (topic_id, completed, completed_at, bookmarked, needs_revision, last_studied_at, study_seconds)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(topic_id) DO UPDATE SET
+    INSERT INTO acc_user_progress (user_uid, topic_id, completed, completed_at, bookmarked, needs_revision, last_studied_at, study_seconds)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_uid, topic_id) DO UPDATE SET
       completed = excluded.completed,
       completed_at = excluded.completed_at,
       bookmarked = excluded.bookmarked,
       needs_revision = excluded.needs_revision,
       last_studied_at = excluded.last_studied_at,
       study_seconds = study_seconds + ?
-  `).run(topic.id, completed, completedAt, bookmarked, needsRevision, nowIso, addSec, addSec);
+  `).run(userUid, topic.id, completed, completedAt, bookmarked, needsRevision, nowIso, addSec, addSec);
 
   if (body.bookmarked !== undefined) {
     if (bookmarked) {
-      db.prepare(`INSERT OR IGNORE INTO bookmarks (item_type, item_id) VALUES ('topic', ?)`).run(topic.id);
+      db.prepare(`INSERT OR IGNORE INTO acc_bookmarks (user_uid, item_type, item_id) VALUES (?, 'topic', ?)`).run(userUid, topic.id);
     } else {
-      db.prepare(`DELETE FROM bookmarks WHERE item_type = 'topic' AND item_id = ?`).run(topic.id);
+      db.prepare(`DELETE FROM acc_bookmarks WHERE user_uid = ? AND item_type = 'topic' AND item_id = ?`).run(userUid, topic.id);
     }
   }
   if (body.needsRevision !== undefined) {
     if (needsRevision) {
-      db.prepare(`INSERT OR IGNORE INTO revision_items (item_type, item_id) VALUES ('topic', ?)`).run(topic.id);
+      db.prepare(`INSERT OR IGNORE INTO acc_revision_items (user_uid, item_type, item_id) VALUES (?, 'topic', ?)`).run(userUid, topic.id);
     } else {
-      db.prepare(`DELETE FROM revision_items WHERE item_type = 'topic' AND item_id = ?`).run(topic.id);
+      db.prepare(`DELETE FROM acc_revision_items WHERE user_uid = ? AND item_type = 'topic' AND item_id = ?`).run(userUid, topic.id);
     }
   }
 
   const topicsDelta = (!existing.completed && completed) ? 1 : 0;
   if (topicsDelta > 0 || addSec > 0) {
-    recordDailyActivity(db, { topicsDelta, secondsDelta: addSec });
+    recordDailyActivity(db, userUid, { topicsDelta, secondsDelta: addSec });
   }
 
-  const updated = db.prepare(`SELECT * FROM user_progress WHERE topic_id = ?`).get(topic.id);
+  const updated = db.prepare(`SELECT * FROM acc_user_progress WHERE user_uid = ? AND topic_id = ?`).get(userUid, topic.id);
   sendJson(res, 200, {
     completed: Boolean(updated.completed),
     completedAt: updated.completed_at,
@@ -586,7 +629,7 @@ function handleTopicProgressUpdate(db, slug, body, res) {
   });
 }
 
-function handleTopicPracticeSet(db, slug, body, res) {
+function handleTopicPracticeSet(db, slug, userUid, body, res) {
   const topic = db.prepare(`SELECT * FROM topics WHERE slug = ?`).get(slug);
   if (!topic) return sendJson(res, 404, { error: 'Topic not found' });
 
@@ -598,7 +641,7 @@ function handleTopicPracticeSet(db, slug, body, res) {
     WHERE qtm.topic_id = ?
   `).all(topic.id);
 
-  const formattedPyqs = pyqRows.map(r => formatPyqRow(db, r));
+  const formattedPyqs = pyqRows.map(r => formatPyqRow(db, r, userUid));
   const unattemptedPyqs = formattedPyqs.filter(q => !q.latestAttempt);
   const incorrectPyqs = formattedPyqs.filter(q => q.latestAttempt && !q.latestAttempt.is_correct);
   const otherPyqs = formattedPyqs.filter(q => q.latestAttempt && q.latestAttempt.is_correct);
@@ -646,7 +689,7 @@ function handleTopicPracticeSet(db, slug, body, res) {
   });
 }
 
-function handlePyqBank(db, urlObj, res) {
+function handlePyqBank(db, urlObj, userUid, res) {
   const year = urlObj.searchParams.get('year');
   const unit = urlObj.searchParams.get('unit');
   const topicId = urlObj.searchParams.get('topicId');
@@ -687,15 +730,20 @@ function handlePyqBank(db, urlObj, res) {
   }
 
   if (status === 'attempted') {
-    where.push(`EXISTS (SELECT 1 FROM user_attempts ua WHERE ua.question_kind = 'pyq' AND ua.question_id = pq.id)`);
+    where.push(`EXISTS (SELECT 1 FROM acc_user_attempts ua WHERE ua.user_uid = ? AND ua.question_kind = 'pyq' AND ua.question_id = pq.id)`);
+    params.push(userUid);
   } else if (status === 'unattempted') {
-    where.push(`NOT EXISTS (SELECT 1 FROM user_attempts ua WHERE ua.question_kind = 'pyq' AND ua.question_id = pq.id)`);
+    where.push(`NOT EXISTS (SELECT 1 FROM acc_user_attempts ua WHERE ua.user_uid = ? AND ua.question_kind = 'pyq' AND ua.question_id = pq.id)`);
+    params.push(userUid);
   } else if (status === 'correct') {
-    where.push(`(SELECT ua.is_correct FROM user_attempts ua WHERE ua.question_kind = 'pyq' AND ua.question_id = pq.id ORDER BY ua.id DESC LIMIT 1) = 1`);
+    where.push(`(SELECT ua.is_correct FROM acc_user_attempts ua WHERE ua.user_uid = ? AND ua.question_kind = 'pyq' AND ua.question_id = pq.id ORDER BY ua.id DESC LIMIT 1) = 1`);
+    params.push(userUid);
   } else if (status === 'incorrect') {
-    where.push(`(SELECT ua.is_correct FROM user_attempts ua WHERE ua.question_kind = 'pyq' AND ua.question_id = pq.id ORDER BY ua.id DESC LIMIT 1) = 0`);
+    where.push(`(SELECT ua.is_correct FROM acc_user_attempts ua WHERE ua.user_uid = ? AND ua.question_kind = 'pyq' AND ua.question_id = pq.id ORDER BY ua.id DESC LIMIT 1) = 0`);
+    params.push(userUid);
   } else if (status === 'bookmarked') {
-    where.push(`EXISTS (SELECT 1 FROM bookmarks b WHERE b.item_type = 'pyq' AND b.item_id = pq.id)`);
+    where.push(`EXISTS (SELECT 1 FROM acc_bookmarks b WHERE b.user_uid = ? AND b.item_type = 'pyq' AND b.item_id = pq.id)`);
+    params.push(userUid);
   }
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
@@ -717,11 +765,11 @@ function handlePyqBank(db, urlObj, res) {
     page,
     limit,
     totalPages: Math.max(1, Math.ceil(total / limit)),
-    items: rows.map(r => formatPyqRow(db, r))
+    items: rows.map(r => formatPyqRow(db, r, userUid))
   });
 }
 
-function handleSingleAttempt(db, body, res) {
+function handleSingleAttempt(db, userUid, body, res) {
   const { questionKind, questionId, selectedOption, practiceMode = 'instant', timeSpentSeconds = 0 } = body;
   if (!['pyq', 'practice'].includes(questionKind) || !questionId || !['A', 'B', 'C', 'D', 'E'].includes(selectedOption)) {
     return sendJson(res, 400, { error: 'Invalid attempt payload' });
@@ -747,11 +795,11 @@ function handleSingleAttempt(db, body, res) {
   const isCorrect = correctOption ? (selectedOption === correctOption ? 1 : 0) : 0;
 
   db.prepare(`
-    INSERT INTO user_attempts (question_kind, question_id, selected_option, is_correct, time_spent_seconds, practice_mode)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(questionKind, questionId, selectedOption, isCorrect, Number(timeSpentSeconds || 0), practiceMode);
+    INSERT INTO acc_user_attempts (user_uid, question_kind, question_id, selected_option, is_correct, time_spent_seconds, practice_mode)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(userUid, questionKind, questionId, selectedOption, isCorrect, Number(timeSpentSeconds || 0), practiceMode);
 
-  recordDailyActivity(db, { questionsDelta: 1, correctDelta: isCorrect, secondsDelta: Number(timeSpentSeconds || 0) });
+  recordDailyActivity(db, userUid, { questionsDelta: 1, correctDelta: isCorrect, secondsDelta: Number(timeSpentSeconds || 0) });
 
   sendJson(res, 200, {
     isCorrect: Boolean(isCorrect),
@@ -762,99 +810,100 @@ function handleSingleAttempt(db, body, res) {
   });
 }
 
-function handleToggleBookmark(db, body, res) {
+function handleToggleBookmark(db, userUid, body, res) {
   const { itemType, itemId, note = '' } = body;
   if (!['topic', 'pyq', 'formula', 'practice'].includes(itemType) || !itemId) {
     return sendJson(res, 400, { error: 'Invalid bookmark request' });
   }
-  const exists = db.prepare(`SELECT id FROM bookmarks WHERE item_type = ? AND item_id = ?`).get(itemType, itemId);
+  const exists = db.prepare(`SELECT id FROM acc_bookmarks WHERE user_uid = ? AND item_type = ? AND item_id = ?`).get(userUid, itemType, itemId);
   let active = false;
   if (exists) {
-    db.prepare(`DELETE FROM bookmarks WHERE id = ?`).run(exists.id);
+    db.prepare(`DELETE FROM acc_bookmarks WHERE id = ? AND user_uid = ?`).run(exists.id, userUid);
     if (itemType === 'topic') {
-      db.prepare(`UPDATE user_progress SET bookmarked = 0 WHERE topic_id = ?`).run(itemId);
+      db.prepare(`UPDATE acc_user_progress SET bookmarked = 0 WHERE user_uid = ? AND topic_id = ?`).run(userUid, itemId);
     }
   } else {
-    db.prepare(`INSERT INTO bookmarks (item_type, item_id, note) VALUES (?, ?, ?)`).run(itemType, itemId, note);
+    db.prepare(`INSERT INTO acc_bookmarks (user_uid, item_type, item_id, note) VALUES (?, ?, ?, ?)`).run(userUid, itemType, itemId, String(note || '').slice(0, 500));
     if (itemType === 'topic') {
       db.prepare(`
-        INSERT INTO user_progress (topic_id, bookmarked) VALUES (?, 1)
-        ON CONFLICT(topic_id) DO UPDATE SET bookmarked = 1
-      `).run(itemId);
+        INSERT INTO acc_user_progress (user_uid, topic_id, bookmarked) VALUES (?, ?, 1)
+        ON CONFLICT(user_uid, topic_id) DO UPDATE SET bookmarked = 1
+      `).run(userUid, itemId);
     }
     active = true;
   }
   sendJson(res, 200, { active });
 }
 
-function handleToggleRevision(db, body, res) {
+function handleToggleRevision(db, userUid, body, res) {
   const { itemType, itemId, note = '', markReviewed = false } = body;
   if (!['topic', 'pyq', 'formula'].includes(itemType) || !itemId) {
     return sendJson(res, 400, { error: 'Invalid revision request' });
   }
-  const exists = db.prepare(`SELECT * FROM revision_items WHERE item_type = ? AND item_id = ?`).get(itemType, itemId);
+  const exists = db.prepare(`SELECT * FROM acc_revision_items WHERE user_uid = ? AND item_type = ? AND item_id = ?`).get(userUid, itemType, itemId);
   if (markReviewed && exists) {
     const nowIso = new Date().toISOString();
-    db.prepare(`UPDATE revision_items SET review_count = review_count + 1, last_reviewed_at = ? WHERE id = ?`).run(nowIso, exists.id);
+    db.prepare(`UPDATE acc_revision_items SET review_count = review_count + 1, last_reviewed_at = ? WHERE id = ? AND user_uid = ?`).run(nowIso, exists.id, userUid);
     return sendJson(res, 200, { active: true, reviewed: true });
   }
 
   let active = false;
   if (exists) {
-    db.prepare(`DELETE FROM revision_items WHERE id = ?`).run(exists.id);
+    db.prepare(`DELETE FROM acc_revision_items WHERE id = ? AND user_uid = ?`).run(exists.id, userUid);
     if (itemType === 'topic') {
-      db.prepare(`UPDATE user_progress SET needs_revision = 0 WHERE topic_id = ?`).run(itemId);
+      db.prepare(`UPDATE acc_user_progress SET needs_revision = 0 WHERE user_uid = ? AND topic_id = ?`).run(userUid, itemId);
     }
   } else {
-    db.prepare(`INSERT INTO revision_items (item_type, item_id, note) VALUES (?, ?, ?)`).run(itemType, itemId, note);
+    db.prepare(`INSERT INTO acc_revision_items (user_uid, item_type, item_id, note) VALUES (?, ?, ?, ?)`).run(userUid, itemType, itemId, String(note || '').slice(0, 500));
     if (itemType === 'topic') {
       db.prepare(`
-        INSERT INTO user_progress (topic_id, needs_revision) VALUES (?, 1)
-        ON CONFLICT(topic_id) DO UPDATE SET needs_revision = 1
-      `).run(itemId);
+        INSERT INTO acc_user_progress (user_uid, topic_id, needs_revision) VALUES (?, ?, 1)
+        ON CONFLICT(user_uid, topic_id) DO UPDATE SET needs_revision = 1
+      `).run(userUid, itemId);
     }
     active = true;
   }
   sendJson(res, 200, { active });
 }
 
-function handleRevisionCenter(db, urlObj, res) {
+function handleRevisionCenter(db, urlObj, userUid, res) {
   const topicIdsParam = urlObj.searchParams.get('topicIds');
   const selectedTopicIds = topicIdsParam
     ? topicIdsParam.split(',').map(Number).filter(n => Number.isInteger(n) && n > 0)
     : [];
 
-  const topicFilterSql = (alias) => selectedTopicIds.length > 0
-    ? `AND ${alias} IN (${selectedTopicIds.join(',')})`
+  const topicPlaceholders = selectedTopicIds.map(() => '?').join(',');
+  const topicClause = (alias) => selectedTopicIds.length > 0
+    ? `AND ${alias} IN (${topicPlaceholders})`
     : '';
 
-  const revisionTopics = db.prepare(`
+  const revisionTopics = userUid ? db.prepare(`
     SELECT t.id, t.slug, t.title, u.unit_number, u.roman_numeral, u.title AS unit_title,
            te.quick_revision_notes, te.exam_points_json, te.common_mistakes_json,
            ri.review_count, ri.last_reviewed_at
-    FROM revision_items ri
+    FROM acc_revision_items ri
     JOIN topics t ON t.id = ri.item_id
     JOIN units u ON u.id = t.unit_id
     LEFT JOIN topic_explanations te ON te.topic_id = t.id
-    WHERE ri.item_type = 'topic' ${topicFilterSql('t.id')}
+    WHERE ri.user_uid = ? AND ri.item_type = 'topic' ${topicClause('t.id')}
     ORDER BY u.unit_number, t.order_index
-  `).all().map(r => ({
+  `).all(userUid, ...selectedTopicIds).map(r => ({
     ...r,
     examPoints: safeJsonParse(r.exam_points_json, []),
     commonMistakes: safeJsonParse(r.common_mistakes_json, [])
-  }));
+  })) : [];
 
-  const bookmarkedFormulas = db.prepare(`
+  const bookmarkedFormulas = userUid ? db.prepare(`
     SELECT f.*, t.slug AS topic_slug, t.title AS topic_title, u.unit_number, u.roman_numeral
     FROM formulas f
     JOIN topics t ON t.id = f.topic_id
     JOIN units u ON u.id = t.unit_id
     WHERE (
-      EXISTS (SELECT 1 FROM bookmarks b WHERE b.item_type = 'formula' AND b.item_id = f.id)
-      OR EXISTS (SELECT 1 FROM revision_items ri WHERE ri.item_type = 'formula' AND ri.item_id = f.id)
-    ) ${topicFilterSql('t.id')}
+      EXISTS (SELECT 1 FROM acc_bookmarks b WHERE b.user_uid = ? AND b.item_type = 'formula' AND b.item_id = f.id)
+      OR EXISTS (SELECT 1 FROM acc_revision_items ri WHERE ri.user_uid = ? AND ri.item_type = 'formula' AND ri.item_id = f.id)
+    ) ${topicClause('t.id')}
     ORDER BY u.unit_number, f.topic_id, f.order_index
-  `).all().map(f => ({
+  `).all(userUid, userUid, ...selectedTopicIds).map(f => ({
     id: f.id,
     title: f.title,
     formulaLatex: f.formula_latex,
@@ -867,17 +916,17 @@ function handleRevisionCenter(db, urlObj, res) {
     topicTitle: f.topic_title,
     unitNumber: f.unit_number,
     romanNumeral: f.roman_numeral
-  }));
+  })) : [];
 
   const highYieldFormulas = db.prepare(`
     SELECT f.*, t.slug AS topic_slug, t.title AS topic_title, u.unit_number, u.roman_numeral
     FROM formulas f
     JOIN topics t ON t.id = f.topic_id
     JOIN units u ON u.id = t.unit_id
-    WHERE f.is_high_yield = 1 ${topicFilterSql('t.id')}
+    WHERE f.is_high_yield = 1 ${topicClause('t.id')}
     ORDER BY u.unit_number, f.topic_id, f.order_index
     LIMIT 120
-  `).all().map(f => ({
+  `).all(...selectedTopicIds).map(f => ({
     id: f.id,
     title: f.title,
     formulaLatex: f.formula_latex,
@@ -891,29 +940,29 @@ function handleRevisionCenter(db, urlObj, res) {
     romanNumeral: f.roman_numeral
   }));
 
-  const incorrectPyqRows = db.prepare(`
+  const incorrectPyqRows = userUid ? db.prepare(`
     SELECT DISTINCT pq.*
     FROM pyq_questions pq
     LEFT JOIN question_topic_mapping qtm ON qtm.pyq_id = pq.id
     WHERE (
-      SELECT ua.is_correct FROM user_attempts ua
-      WHERE ua.question_kind = 'pyq' AND ua.question_id = pq.id
+      SELECT ua.is_correct FROM acc_user_attempts ua
+      WHERE ua.user_uid = ? AND ua.question_kind = 'pyq' AND ua.question_id = pq.id
       ORDER BY ua.id DESC LIMIT 1
     ) = 0
-    ${selectedTopicIds.length > 0 ? `AND qtm.topic_id IN (${selectedTopicIds.join(',')})` : ''}
+    ${topicClause('qtm.topic_id')}
     LIMIT 100
-  `).all();
+  `).all(userUid, ...selectedTopicIds) : [];
 
-  const attemptedPyqRows = db.prepare(`
+  const attemptedPyqRows = userUid ? db.prepare(`
     SELECT DISTINCT pq.*
     FROM pyq_questions pq
     LEFT JOIN question_topic_mapping qtm ON qtm.pyq_id = pq.id
     WHERE EXISTS (
-      SELECT 1 FROM user_attempts ua WHERE ua.question_kind = 'pyq' AND ua.question_id = pq.id
+      SELECT 1 FROM acc_user_attempts ua WHERE ua.user_uid = ? AND ua.question_kind = 'pyq' AND ua.question_id = pq.id
     )
-    ${selectedTopicIds.length > 0 ? `AND qtm.topic_id IN (${selectedTopicIds.join(',')})` : ''}
+    ${topicClause('qtm.topic_id')}
     LIMIT 100
-  `).all();
+  `).all(userUid, ...selectedTopicIds) : [];
 
   const allTopics = db.prepare(`
     SELECT t.id, t.slug, t.title, u.unit_number, u.roman_numeral
@@ -921,21 +970,21 @@ function handleRevisionCenter(db, urlObj, res) {
     ORDER BY u.unit_number, t.order_index
   `).all();
 
-  const importantNotes = db.prepare(`
+  const importantNotes = userUid ? db.prepare(`
     SELECT t.id AS topic_id, t.slug, t.title, u.unit_number, u.roman_numeral,
            te.quick_revision_notes, te.exam_points_json, te.common_mistakes_json
     FROM topics t
     JOIN units u ON u.id = t.unit_id
     JOIN topic_explanations te ON te.topic_id = t.id
-    LEFT JOIN user_progress up ON up.topic_id = t.id
-    WHERE (up.bookmarked = 1 OR up.needs_revision = 1 ${selectedTopicIds.length > 0 ? `OR t.id IN (${selectedTopicIds.join(',')})` : ''})
-    ${selectedTopicIds.length > 0 ? `AND t.id IN (${selectedTopicIds.join(',')})` : ''}
+    LEFT JOIN acc_user_progress up ON up.topic_id = t.id AND up.user_uid = ?
+    WHERE (up.bookmarked = 1 OR up.needs_revision = 1 ${selectedTopicIds.length > 0 ? `OR t.id IN (${topicPlaceholders})` : ''})
+    ${topicClause('t.id')}
     ORDER BY u.unit_number, t.order_index
-  `).all().map(r => ({
+  `).all(userUid, ...selectedTopicIds, ...selectedTopicIds).map(r => ({
     ...r,
     examPoints: safeJsonParse(r.exam_points_json, []),
     commonMistakes: safeJsonParse(r.common_mistakes_json, [])
-  }));
+  })) : [];
 
   sendJson(res, 200, {
     allTopics,
@@ -944,12 +993,52 @@ function handleRevisionCenter(db, urlObj, res) {
     bookmarkedFormulas,
     highYieldFormulas,
     importantNotes,
-    incorrectPyqs: incorrectPyqRows.map(r => formatPyqRow(db, r)),
-    attemptedPyqs: attemptedPyqRows.map(r => formatPyqRow(db, r))
+    incorrectPyqs: incorrectPyqRows.map(r => formatPyqRow(db, r, userUid)),
+    attemptedPyqs: attemptedPyqRows.map(r => formatPyqRow(db, r, userUid))
   });
 }
 
-function buildQuestionRefsForMode(db, body) {
+function handleMistakesList(db, userUid, res) {
+  const incorrectPyqRows = db.prepare(`
+    SELECT DISTINCT pq.*
+    FROM pyq_questions pq
+    WHERE (
+      SELECT ua.is_correct FROM acc_user_attempts ua
+      WHERE ua.user_uid = ? AND ua.question_kind = 'pyq' AND ua.question_id = pq.id
+      ORDER BY ua.id DESC LIMIT 1
+    ) = 0
+    LIMIT 150
+  `).all(userUid).map(r => formatPyqRow(db, r, userUid));
+
+  const incorrectPractice = db.prepare(`
+    SELECT pr.*, u.unit_number, t.title AS topic_title,
+           (SELECT ua.selected_option FROM acc_user_attempts ua WHERE ua.user_uid = ? AND ua.question_kind = 'practice' AND ua.question_id = pr.id ORDER BY ua.id DESC LIMIT 1) AS last_selected
+    FROM practice_questions pr
+    JOIN units u ON u.id = pr.unit_id
+    JOIN topics t ON t.id = pr.topic_id
+    WHERE (
+      SELECT ua.is_correct FROM acc_user_attempts ua
+      WHERE ua.user_uid = ? AND ua.question_kind = 'practice' AND ua.question_id = pr.id
+      ORDER BY ua.id DESC LIMIT 1
+    ) = 0
+    LIMIT 100
+  `).all(userUid, userUid).map(pr => ({
+    id: pr.id,
+    kind: 'practice',
+    sourceLabel: 'Generated Practice',
+    unitNumber: pr.unit_number,
+    topicTitle: pr.topic_title,
+    questionText: pr.question_text,
+    options: { A: pr.option_a, B: pr.option_b, C: pr.option_c, D: pr.option_d },
+    verifiedAnswer: pr.correct_option,
+    explanation: pr.explanation,
+    latestAttempt: { selected_option: pr.last_selected, is_correct: 0 }
+  }));
+
+  sendJson(res, 200, { mistakes: [...incorrectPyqRows, ...incorrectPractice] });
+}
+
+function buildQuestionRefsForMode(db, body, userUid = '') {
   const {
     mode,
     unitNumber,
@@ -958,37 +1047,81 @@ function buildQuestionRefsForMode(db, body) {
     year,
     unitNumbers = [],
     count = 25,
-    sourceMix = 'mixed' // 'pyq_only' | 'generated_only' | 'mixed'
+    sourceMix = 'mixed' // 'pyq_only' | 'generated_only' | 'mixed' | 'yct_only' | 'all_with_yct'
   } = body;
 
   const refs = [];
-  const addRef = (kind, id) => {
-    if (!refs.some(r => r.kind === kind && r.id === id)) {
-      refs.push({ kind, id });
+  const addRef = (kind, id, extra = {}) => {
+    if (!refs.some(r => r.kind === kind && String(r.id) === String(id))) {
+      refs.push({ kind, id, ...extra });
     }
   };
 
   if (mode === 'full_mock') {
-    // Official Code 400 weightages across 10 units = 200 questions
     const units = db.prepare(`SELECT id, unit_number, question_weightage FROM units ORDER BY unit_number`).all();
     for (const u of units) {
       const target = u.question_weightage;
-      const pyqs = db.prepare(`
-        SELECT DISTINCT pq.id
-        FROM pyq_questions pq
-        JOIN question_topic_mapping qtm ON qtm.pyq_id = pq.id
-        WHERE qtm.unit_id = ? AND qtm.is_primary = 1 AND pq.verified_answer IS NOT NULL
-        ORDER BY RANDOM()
-        LIMIT ?
-      `).all(u.id, target);
-      for (const p of pyqs) addRef('pyq', p.id);
+      const unitStartLen = refs.length;
+      const pyqTarget = (sourceMix === 'generated_only' || sourceMix === 'yct_only')
+        ? 0
+        : sourceMix === 'pyq_only'
+          ? target
+          : sourceMix === 'all_with_yct'
+            ? Math.ceil(target * 0.45)
+            : Math.ceil(target * 0.7);
+      if (pyqTarget > 0) {
+        const pyqs = db.prepare(`
+          SELECT DISTINCT pq.id
+          FROM pyq_questions pq
+          JOIN question_topic_mapping qtm ON qtm.pyq_id = pq.id
+          WHERE qtm.unit_id = ? AND qtm.is_primary = 1 AND pq.verified_answer IS NOT NULL
+          ORDER BY RANDOM()
+          LIMIT ?
+        `).all(u.id, pyqTarget);
+        for (const p of pyqs) {
+          if (refs.length - unitStartLen >= target) break;
+          addRef('pyq', p.id);
+        }
+      }
 
-      const remaining = target - pyqs.length;
-      if (remaining > 0) {
+      if (sourceMix === 'all_with_yct' || sourceMix === 'yct_only') {
+        const yctNeed = sourceMix === 'yct_only' ? target : Math.max(0, Math.ceil(target * 0.35));
+        const yctRefs = pickYctRefsForUnits({ rootDir: ROOT_DIR, unitNumbers: [u.unit_number], targetCount: yctNeed });
+        for (const yr of yctRefs) {
+          if (refs.length - unitStartLen >= target) break;
+          addRef('yct', yr.id, { topicSlug: yr.topicSlug, unitNumber: yr.unitNumber });
+        }
+      }
+
+      if (sourceMix !== 'pyq_only' && sourceMix !== 'yct_only' && refs.length - unitStartLen < target) {
         const gen = db.prepare(`
           SELECT id FROM practice_questions WHERE unit_id = ? ORDER BY RANDOM() LIMIT ?
-        `).all(u.id, remaining);
-        for (const g of gen) addRef('practice', g.id);
+        `).all(u.id, target);
+        for (const g of gen) {
+          if (refs.length - unitStartLen >= target) break;
+          addRef('practice', g.id);
+        }
+      }
+
+      // Top up with remaining PYQs (or YCT) for this unit if still short of target
+      if (sourceMix !== 'generated_only' && sourceMix !== 'yct_only' && refs.length - unitStartLen < target) {
+        const extra = db.prepare(`
+          SELECT DISTINCT pq.id FROM pyq_questions pq
+          JOIN question_topic_mapping qtm ON qtm.pyq_id = pq.id
+          WHERE qtm.unit_id = ? AND pq.verified_answer IS NOT NULL
+          ORDER BY RANDOM() LIMIT ?
+        `).all(u.id, target);
+        for (const p of extra) {
+          if (refs.length - unitStartLen >= target) break;
+          addRef('pyq', p.id);
+        }
+      }
+      if (refs.length - unitStartLen < target && (sourceMix === 'all_with_yct' || sourceMix === 'yct_only')) {
+        const yctExtra = pickYctRefsForUnits({ rootDir: ROOT_DIR, unitNumbers: [u.unit_number], targetCount: target });
+        for (const yr of yctExtra) {
+          if (refs.length - unitStartLen >= target) break;
+          addRef('yct', yr.id, { topicSlug: yr.topicSlug, unitNumber: yr.unitNumber });
+        }
       }
     }
     return {
@@ -1018,15 +1151,15 @@ function buildQuestionRefsForMode(db, body) {
   if (mode === 'incorrect') {
     const badPyqs = db.prepare(`
       SELECT DISTINCT pq.id FROM pyq_questions pq
-      WHERE (SELECT ua.is_correct FROM user_attempts ua WHERE ua.question_kind = 'pyq' AND ua.question_id = pq.id ORDER BY ua.id DESC LIMIT 1) = 0
+      WHERE (SELECT ua.is_correct FROM acc_user_attempts ua WHERE ua.user_uid = ? AND ua.question_kind = 'pyq' AND ua.question_id = pq.id ORDER BY ua.id DESC LIMIT 1) = 0
       LIMIT ?
-    `).all(count);
+    `).all(userUid, count);
     for (const p of badPyqs) addRef('pyq', p.id);
     const badPrac = db.prepare(`
       SELECT DISTINCT pr.id FROM practice_questions pr
-      WHERE (SELECT ua.is_correct FROM user_attempts ua WHERE ua.question_kind = 'practice' AND ua.question_id = pr.id ORDER BY ua.id DESC LIMIT 1) = 0
+      WHERE (SELECT ua.is_correct FROM acc_user_attempts ua WHERE ua.user_uid = ? AND ua.question_kind = 'practice' AND ua.question_id = pr.id ORDER BY ua.id DESC LIMIT 1) = 0
       LIMIT ?
-    `).all(Math.max(0, count - refs.length));
+    `).all(userUid, Math.max(0, count - refs.length));
     for (const p of badPrac) addRef('practice', p.id);
     return {
       title: `Incorrect Questions Revision Test`,
@@ -1036,9 +1169,9 @@ function buildQuestionRefsForMode(db, body) {
   }
 
   if (mode === 'bookmarked') {
-    const bmPyqs = db.prepare(`SELECT item_id AS id FROM bookmarks WHERE item_type = 'pyq' LIMIT ?`).all(count);
+    const bmPyqs = db.prepare(`SELECT item_id AS id FROM acc_bookmarks WHERE user_uid = ? AND item_type = 'pyq' LIMIT ?`).all(userUid, count);
     for (const p of bmPyqs) addRef('pyq', p.id);
-    const bmPrac = db.prepare(`SELECT item_id AS id FROM bookmarks WHERE item_type = 'practice' LIMIT ?`).all(Math.max(0, count - refs.length));
+    const bmPrac = db.prepare(`SELECT item_id AS id FROM acc_bookmarks WHERE user_uid = ? AND item_type = 'practice' LIMIT ?`).all(userUid, Math.max(0, count - refs.length));
     for (const p of bmPrac) addRef('practice', p.id);
     return {
       title: `Bookmarked Questions Practice Test`,
@@ -1081,13 +1214,38 @@ function buildQuestionRefsForMode(db, body) {
     }
   }
 
-  if (sourceMix !== 'generated_only') {
-    const pyqs = db.prepare(`${pyqSql} ORDER BY RANDOM() LIMIT ?`).all(...pyqParams, targetCount);
-    for (const p of pyqs) addRef('pyq', p.id);
-  }
-  if (sourceMix !== 'pyq_only' && refs.length < targetCount) {
-    const gen = db.prepare(`${pracSql} ORDER BY RANDOM() LIMIT ?`).all(...pracParams, targetCount - refs.length);
-    for (const g of gen) addRef('practice', g.id);
+  const selectedUnitNums =
+    mode === 'unit' && unitNumber
+      ? [Number(unitNumber)]
+      : mode === 'mixed' && Array.isArray(unitNumbers) && unitNumbers.length > 0
+        ? unitNumbers.map(Number)
+        : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+  if (sourceMix === 'yct_only') {
+    const yctRefs = pickYctRefsForUnits({ rootDir: ROOT_DIR, unitNumbers: selectedUnitNums, targetCount });
+    for (const yr of yctRefs) addRef('yct', yr.id, { topicSlug: yr.topicSlug, unitNumber: yr.unitNumber });
+  } else {
+    if (sourceMix !== 'generated_only') {
+      const pyqCap = sourceMix === 'all_with_yct' ? Math.ceil(targetCount * 0.45) : targetCount;
+      const pyqs = db.prepare(`${pyqSql} ORDER BY RANDOM() LIMIT ?`).all(...pyqParams, pyqCap);
+      for (const p of pyqs) addRef('pyq', p.id);
+    }
+    if (sourceMix === 'all_with_yct' && refs.length < targetCount) {
+      const yctNeed = Math.max(1, Math.ceil(targetCount * 0.4));
+      const yctRefs = pickYctRefsForUnits({ rootDir: ROOT_DIR, unitNumbers: selectedUnitNums, targetCount: yctNeed });
+      for (const yr of yctRefs) {
+        if (refs.length >= targetCount) break;
+        addRef('yct', yr.id, { topicSlug: yr.topicSlug, unitNumber: yr.unitNumber });
+      }
+    }
+    if (sourceMix !== 'pyq_only' && refs.length < targetCount) {
+      const gen = db.prepare(`${pracSql} ORDER BY RANDOM() LIMIT ?`).all(...pracParams, targetCount - refs.length);
+      for (const g of gen) addRef('practice', g.id);
+    }
+    if (sourceMix === 'all_with_yct' && refs.length < targetCount) {
+      const yctTop = pickYctRefsForUnits({ rootDir: ROOT_DIR, unitNumbers: selectedUnitNums, targetCount: targetCount - refs.length });
+      for (const yr of yctTop) addRef('yct', yr.id, { topicSlug: yr.topicSlug, unitNumber: yr.unitNumber });
+    }
   }
   if (mode === 'subtopic' && subtopicId && refs.length < 5) {
     const st = db.prepare(`SELECT topic_id FROM subtopics WHERE id = ?`).get(Number(subtopicId));
@@ -1116,6 +1274,9 @@ function buildQuestionRefsForMode(db, body) {
 }
 
 function hydrateQuestionForExam(db, ref, includeSolutions) {
+  if (ref.kind === 'yct') {
+    return hydrateYctQuestion(ROOT_DIR, ref, includeSolutions);
+  }
   if (ref.kind === 'pyq') {
     const q = db.prepare(`SELECT * FROM pyq_questions WHERE id = ?`).get(ref.id);
     if (!q) return null;
@@ -1184,39 +1345,44 @@ function hydrateQuestionForExam(db, ref, includeSolutions) {
   }
 }
 
-function handleCreatePracticeExam(db, body, res) {
-  const { title, durationSeconds, refs } = buildQuestionRefsForMode(db, body);
+function handleCreatePracticeExam(db, userUid, body, res) {
+  const { title, durationSeconds, refs } = buildQuestionRefsForMode(db, body, userUid);
   if (refs.length === 0) {
     return sendJson(res, 400, { error: 'No matching questions found for this practice configuration.' });
   }
 
+  const allowedNeg = [0, 0.25, 0.33];
+  const rawNeg = Number(body.negativeMarking || 0);
+  const negativeMarking = allowedNeg.includes(rawNeg) ? rawNeg : 0;
+
   const testInsert = db.prepare(`
-    INSERT INTO mock_tests (title, mode, config_json, question_refs_json, total_questions, duration_seconds)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(title, body.mode || 'mixed', JSON.stringify(body), JSON.stringify(refs), refs.length, durationSeconds);
+    INSERT INTO acc_mock_tests (user_uid, title, mode, config_json, question_refs_json, total_questions, duration_seconds, negative_marking)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(userUid, title, body.mode || 'mixed', JSON.stringify(body), JSON.stringify(refs), refs.length, durationSeconds, negativeMarking);
 
   const mockTestId = Number(testInsert.lastInsertRowid);
   const attemptInsert = db.prepare(`
-    INSERT INTO mock_test_attempts (mock_test_id, status, remaining_seconds, answers_json, review_flags_json)
-    VALUES (?, 'in_progress', ?, '{}', '{}')
-  `).run(mockTestId, durationSeconds);
+    INSERT INTO acc_mock_test_attempts (user_uid, mock_test_id, status, remaining_seconds, answers_json, review_flags_json)
+    VALUES (?, ?, 'in_progress', ?, '{}', '{}')
+  `).run(userUid, mockTestId, durationSeconds);
 
   sendJson(res, 200, {
     attemptId: Number(attemptInsert.lastInsertRowid),
     mockTestId,
     title,
     totalQuestions: refs.length,
-    durationSeconds
+    durationSeconds,
+    negativeMarking
   });
 }
 
-function handleGetAttempt(db, attemptId, res) {
+function handleGetAttempt(db, attemptId, userUid, res) {
   const row = db.prepare(`
-    SELECT mta.*, mt.title, mt.mode, mt.question_refs_json, mt.total_questions, mt.duration_seconds
-    FROM mock_test_attempts mta
-    JOIN mock_tests mt ON mt.id = mta.mock_test_id
-    WHERE mta.id = ?
-  `).get(attemptId);
+    SELECT mta.*, mt.title, mt.mode, mt.question_refs_json, mt.total_questions, mt.duration_seconds, mt.negative_marking
+    FROM acc_mock_test_attempts mta
+    JOIN acc_mock_tests mt ON mt.id = mta.mock_test_id
+    WHERE mta.id = ? AND mta.user_uid = ?
+  `).get(attemptId, userUid);
   if (!row) return sendJson(res, 404, { error: 'Exam attempt not found' });
 
   const refs = safeJsonParse(row.question_refs_json, []);
@@ -1234,12 +1400,15 @@ function handleGetAttempt(db, attemptId, res) {
       submittedAt: row.submitted_at,
       totalQuestions: row.total_questions,
       durationSeconds: row.duration_seconds,
+      negativeMarking: Number(row.negative_marking || 0),
       timeTakenSeconds: row.time_taken_seconds,
       remainingSeconds: row.remaining_seconds,
       currentIndex: row.current_index,
       answers: safeJsonParse(row.answers_json, {}),
       reviewFlags: safeJsonParse(row.review_flags_json, {}),
+      questionTimes: safeJsonParse(row.question_times_json, {}),
       score: row.score,
+      negativePenalty: Number(row.negative_penalty || 0),
       correctCount: row.correct_count,
       incorrectCount: row.incorrect_count,
       unansweredCount: row.unanswered_count,
@@ -1251,42 +1420,46 @@ function handleGetAttempt(db, attemptId, res) {
   });
 }
 
-function handlePatchAttempt(db, attemptId, body, res) {
-  const row = db.prepare(`SELECT id, status FROM mock_test_attempts WHERE id = ?`).get(attemptId);
+function handlePatchAttempt(db, attemptId, userUid, body, res) {
+  const row = db.prepare(`SELECT id, status FROM acc_mock_test_attempts WHERE id = ? AND user_uid = ?`).get(attemptId, userUid);
   if (!row) return sendJson(res, 404, { error: 'Exam attempt not found' });
   if (row.status === 'submitted') return sendJson(res, 400, { error: 'Attempt already submitted' });
 
   db.prepare(`
-    UPDATE mock_test_attempts
+    UPDATE acc_mock_test_attempts
     SET answers_json = COALESCE(?, answers_json),
         review_flags_json = COALESCE(?, review_flags_json),
+        question_times_json = COALESCE(?, question_times_json),
         current_index = COALESCE(?, current_index),
         remaining_seconds = COALESCE(?, remaining_seconds),
         time_taken_seconds = COALESCE(?, time_taken_seconds)
-    WHERE id = ?
+    WHERE id = ? AND user_uid = ?
   `).run(
     body.answers ? JSON.stringify(body.answers) : null,
     body.reviewFlags ? JSON.stringify(body.reviewFlags) : null,
+    body.questionTimes ? JSON.stringify(body.questionTimes) : null,
     body.currentIndex !== undefined ? Number(body.currentIndex) : null,
     body.remainingSeconds !== undefined ? Number(body.remainingSeconds) : null,
     body.timeTakenSeconds !== undefined ? Number(body.timeTakenSeconds) : null,
-    attemptId
+    attemptId,
+    userUid
   );
   sendJson(res, 200, { ok: true });
 }
 
-function handleSubmitAttempt(db, attemptId, body, res) {
+function handleSubmitAttempt(db, attemptId, userUid, body, res) {
   const row = db.prepare(`
-    SELECT mta.*, mt.mode, mt.question_refs_json, mt.duration_seconds
-    FROM mock_test_attempts mta
-    JOIN mock_tests mt ON mt.id = mta.mock_test_id
-    WHERE mta.id = ?
-  `).get(attemptId);
+    SELECT mta.*, mt.mode, mt.question_refs_json, mt.duration_seconds, mt.negative_marking
+    FROM acc_mock_test_attempts mta
+    JOIN acc_mock_tests mt ON mt.id = mta.mock_test_id
+    WHERE mta.id = ? AND mta.user_uid = ?
+  `).get(attemptId, userUid);
   if (!row) return sendJson(res, 404, { error: 'Exam attempt not found' });
-  if (row.status === 'submitted') return handleGetAttempt(db, attemptId, res);
+  if (row.status === 'submitted') return handleGetAttempt(db, attemptId, userUid, res);
 
   const answers = body.answers || safeJsonParse(row.answers_json, {});
   const reviewFlags = body.reviewFlags || safeJsonParse(row.review_flags_json, {});
+  const questionTimes = body.questionTimes || safeJsonParse(row.question_times_json, {});
   const timeTakenSeconds = Number(body.timeTakenSeconds ?? Math.max(0, row.duration_seconds - (body.remainingSeconds ?? row.remaining_seconds)));
 
   const refs = safeJsonParse(row.question_refs_json, []);
@@ -1300,6 +1473,7 @@ function handleSubmitAttempt(db, attemptId, body, res) {
 
   for (const q of questions) {
     const selected = answers[q.key];
+    const qTime = Math.max(0, Number(questionTimes[q.key] || 0));
     const primaryMap = q.mappings?.[0];
     const unitKey = primaryMap ? `${primaryMap.roman_numeral}:${primaryMap.unit_number}:${primaryMap.unit_id}` : '0:0:0';
     if (!unitStats.has(unitKey) && primaryMap) {
@@ -1307,11 +1481,14 @@ function handleSubmitAttempt(db, attemptId, body, res) {
         unitId: primaryMap.unit_id,
         unitNumber: primaryMap.unit_number,
         romanNumeral: primaryMap.roman_numeral,
-        total: 0, correct: 0, incorrect: 0, unanswered: 0
+        total: 0, correct: 0, incorrect: 0, unanswered: 0, totalTimeSec: 0
       });
     }
     const uStat = unitStats.get(unitKey);
-    if (uStat) uStat.total += 1;
+    if (uStat) {
+      uStat.total += 1;
+      uStat.totalTimeSec += qTime;
+    }
 
     if (primaryMap) {
       if (!topicStats.has(primaryMap.topic_id)) {
@@ -1342,15 +1519,28 @@ function handleSubmitAttempt(db, attemptId, body, res) {
       if (primaryMap) topicStats.get(primaryMap.topic_id).incorrect += 1;
     }
 
-    db.prepare(`
-      INSERT INTO user_attempts (question_kind, question_id, selected_option, is_correct, practice_mode, mock_attempt_id)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(q.kind, q.id, selected, isCorrect, row.mode, attemptId);
+    if (q.kind === 'pyq' || q.kind === 'practice') {
+      db.prepare(`
+        INSERT INTO acc_user_attempts (user_uid, question_kind, question_id, selected_option, is_correct, time_spent_seconds, practice_mode, mock_attempt_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(userUid, q.kind, q.id, selected, isCorrect, qTime, row.mode, attemptId);
+    }
   }
 
+  const negRate = Number(row.negative_marking || 0);
+  const negativePenalty = Math.round(incorrectCount * negRate * 100) / 100;
+  const netScore = Math.max(0, Math.round((correctCount - negativePenalty) * 100) / 100);
   const answeredTotal = correctCount + incorrectCount;
   const accuracyPct = answeredTotal > 0 ? Math.round((correctCount / answeredTotal) * 1000) / 10 : 0;
-  const unitBreakdown = Array.from(unitStats.values()).sort((a, b) => a.unitNumber - b.unitNumber);
+  const unitBreakdown = Array.from(unitStats.values())
+    .map(u => {
+      const avgSec = u.total > 0 ? Math.round(u.totalTimeSec / u.total) : 0;
+      const uAns = u.correct + u.incorrect;
+      const uAcc = uAns > 0 ? (u.correct / uAns) * 100 : 0;
+      const speedStatus = uAns === 0 ? 'Unattempted' : avgSec <= 54 && uAcc >= 70 ? 'Fast & Accurate' : avgSec > 54 && uAcc < 60 ? 'Slow & Wrong' : avgSec > 54 ? 'Slow Pace' : uAcc < 60 ? 'Needs Accuracy' : 'Balanced';
+      return { ...u, avgTimeSec: avgSec, speedStatus };
+    })
+    .sort((a, b) => a.unitNumber - b.unitNumber);
   const weakTopics = Array.from(topicStats.values())
     .filter(t => t.incorrect > 0)
     .sort((a, b) => (b.incorrect / b.total) - (a.incorrect / a.total))
@@ -1358,43 +1548,48 @@ function handleSubmitAttempt(db, attemptId, body, res) {
 
   const nowIso = new Date().toISOString();
   db.prepare(`
-    UPDATE mock_test_attempts
+    UPDATE acc_mock_test_attempts
     SET status = 'submitted',
         submitted_at = ?,
         time_taken_seconds = ?,
         remaining_seconds = 0,
         answers_json = ?,
         review_flags_json = ?,
+        question_times_json = ?,
         score = ?,
+        negative_penalty = ?,
         correct_count = ?,
         incorrect_count = ?,
         unanswered_count = ?,
         accuracy_pct = ?,
         unit_breakdown_json = ?,
         weak_topics_json = ?
-    WHERE id = ?
+    WHERE id = ? AND user_uid = ?
   `).run(
     nowIso,
     timeTakenSeconds,
     JSON.stringify(answers),
     JSON.stringify(reviewFlags),
-    correctCount,
+    JSON.stringify(questionTimes),
+    netScore,
+    negativePenalty,
     correctCount,
     incorrectCount,
     unansweredCount,
     accuracyPct,
     JSON.stringify(unitBreakdown),
     JSON.stringify(weakTopics),
-    attemptId
+    attemptId,
+    userUid
   );
 
-  recordDailyActivity(db, {
+  recordDailyActivity(db, userUid, {
     questionsDelta: answeredTotal,
     correctDelta: correctCount,
     secondsDelta: timeTakenSeconds
   });
 
-  return handleGetAttempt(db, attemptId, res);
+  return handleGetAttempt(db, attemptId, userUid, res);
 }
 
 function serveStaticFile(reqPath, res) {
@@ -1431,6 +1626,11 @@ function serveStaticFile(reqPath, res) {
 }
 
 const db = initSchema(getDb());
+try {
+  db.exec(`ALTER TABLE acc_mock_test_attempts ADD COLUMN question_times_json TEXT NOT NULL DEFAULT '{}'`);
+} catch {
+  // column already exists
+}
 const existingUnits = db.prepare('SELECT COUNT(*) AS cnt FROM units').get().cnt;
 if (existingUnits === 0) {
   console.log('Database empty — seeding TNPSC AE EEE syllabus, content, and PYQs...');
@@ -1451,6 +1651,34 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'GET' && pathname === '/api/yct/status') {
         return sendJson(res, 200, { pdfs: getYctPdfStatus(ROOT_DIR) });
+      }
+      if (pathname === '/api/account-backup' && (req.method === 'GET' || req.method === 'PUT')) {
+        try {
+          const verifiedUser = await verifyFirebaseIdToken({
+            rootDir: ROOT_DIR,
+            authHeader: req.headers.authorization || ''
+          });
+          if (req.method === 'GET') {
+            const backup = getAccountBackup({ rootDir: ROOT_DIR, uid: verifiedUser.uid });
+            return sendJson(res, 200, {
+              ok: true,
+              user: verifiedUser,
+              backup
+            });
+          }
+          const body = await readJsonBody(req);
+          const result = saveAccountBackup({
+            rootDir: ROOT_DIR,
+            user: verifiedUser,
+            snapshot: body?.snapshot
+          });
+          return sendJson(res, 200, result);
+        } catch (err) {
+          const status = Number(err?.statusCode || 500);
+          return sendJson(res, status >= 400 && status < 600 ? status : 500, {
+            error: err?.message || 'Account backup request failed.'
+          });
+        }
       }
       if (req.method === 'GET' && pathname === '/api/yct/page') {
         try {
@@ -1551,31 +1779,39 @@ const server = http.createServer(async (req, res) => {
         }
       }
       if (req.method === 'GET' && pathname === '/api/dashboard') {
-        return handleDashboard(db, res);
+        const uid = await resolveOptionalUid(req);
+        return handleDashboard(db, uid, res);
       }
       if (req.method === 'GET' && pathname === '/api/units') {
-        return sendJson(res, 200, { units: getUnitSummaries(db) });
+        const uid = await resolveOptionalUid(req);
+        return sendJson(res, 200, { units: getUnitSummaries(db, uid) });
       }
       const unitMatch = pathname.match(/^\/api\/units\/(\d+)$/);
       if (req.method === 'GET' && unitMatch) {
-        return handleUnitDetail(db, Number(unitMatch[1]), urlObj, res);
+        const uid = await resolveOptionalUid(req);
+        return handleUnitDetail(db, Number(unitMatch[1]), urlObj, uid, res);
       }
       const topicProgressMatch = pathname.match(/^\/api\/topics\/([^/]+)\/progress$/);
       if (req.method === 'POST' && topicProgressMatch) {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
         const body = await readJsonBody(req);
-        return handleTopicProgressUpdate(db, decodeURIComponent(topicProgressMatch[1]), body, res);
+        return handleTopicProgressUpdate(db, decodeURIComponent(topicProgressMatch[1]), uid, body, res);
       }
       const topicPracticeMatch = pathname.match(/^\/api\/topics\/([^/]+)\/practice-set$/);
       if (req.method === 'POST' && topicPracticeMatch) {
+        const uid = await resolveOptionalUid(req);
         const body = await readJsonBody(req);
-        return handleTopicPracticeSet(db, decodeURIComponent(topicPracticeMatch[1]), body, res);
+        return handleTopicPracticeSet(db, decodeURIComponent(topicPracticeMatch[1]), uid, body, res);
       }
       const topicMatch = pathname.match(/^\/api\/topics\/([^/]+)$/);
       if (req.method === 'GET' && topicMatch) {
-        return handleTopicDetail(db, decodeURIComponent(topicMatch[1]), urlObj, res);
+        const uid = await resolveOptionalUid(req);
+        return handleTopicDetail(db, decodeURIComponent(topicMatch[1]), urlObj, uid, res);
       }
       if (req.method === 'GET' && pathname === '/api/pyqs') {
-        return handlePyqBank(db, urlObj, res);
+        const uid = await resolveOptionalUid(req);
+        return handlePyqBank(db, urlObj, uid, res);
       }
       if (req.method === 'GET' && pathname === '/api/topics-index') {
         const rows = db.prepare(`
@@ -1587,47 +1823,68 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { topics: rows, subtopics });
       }
       if (req.method === 'POST' && pathname === '/api/attempts') {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
         const body = await readJsonBody(req);
-        return handleSingleAttempt(db, body, res);
+        return handleSingleAttempt(db, uid, body, res);
       }
       if (req.method === 'POST' && pathname === '/api/bookmarks/toggle') {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
         const body = await readJsonBody(req);
-        return handleToggleBookmark(db, body, res);
+        return handleToggleBookmark(db, uid, body, res);
       }
       if (req.method === 'POST' && pathname === '/api/revision/toggle') {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
         const body = await readJsonBody(req);
-        return handleToggleRevision(db, body, res);
+        return handleToggleRevision(db, uid, body, res);
       }
       if (req.method === 'GET' && pathname === '/api/revision') {
-        return handleRevisionCenter(db, urlObj, res);
+        const uid = await resolveOptionalUid(req);
+        return handleRevisionCenter(db, urlObj, uid, res);
+      }
+      if (req.method === 'GET' && pathname === '/api/mistakes') {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
+        return handleMistakesList(db, uid, res);
       }
       if (req.method === 'POST' && pathname === '/api/practice/create') {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
         const body = await readJsonBody(req);
-        return handleCreatePracticeExam(db, body, res);
+        return handleCreatePracticeExam(db, uid, body, res);
       }
       if (req.method === 'GET' && pathname === '/api/practice/attempts') {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
         const rows = db.prepare(`
-          SELECT mta.id, mt.title, mt.mode, mt.total_questions, mta.status,
-                 mta.score, mta.correct_count, mta.incorrect_count, mta.unanswered_count,
+          SELECT mta.id, mt.title, mt.mode, mt.total_questions, mt.negative_marking, mta.status,
+                 mta.score, mta.negative_penalty, mta.correct_count, mta.incorrect_count, mta.unanswered_count,
                  mta.accuracy_pct, mta.time_taken_seconds, mta.started_at, mta.submitted_at
-          FROM mock_test_attempts mta
-          JOIN mock_tests mt ON mt.id = mta.mock_test_id
+          FROM acc_mock_test_attempts mta
+          JOIN acc_mock_tests mt ON mt.id = mta.mock_test_id
+          WHERE mta.user_uid = ?
           ORDER BY mta.id DESC LIMIT 30
-        `).all();
+        `).all(uid);
         return sendJson(res, 200, { attempts: rows });
       }
       const attemptSubmitMatch = pathname.match(/^\/api\/practice\/attempts\/(\d+)\/submit$/);
       if (req.method === 'POST' && attemptSubmitMatch) {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
         const body = await readJsonBody(req);
-        return handleSubmitAttempt(db, Number(attemptSubmitMatch[1]), body, res);
+        return handleSubmitAttempt(db, Number(attemptSubmitMatch[1]), uid, body, res);
       }
       const attemptMatch = pathname.match(/^\/api\/practice\/attempts\/(\d+)$/);
       if (attemptMatch) {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
         const attemptId = Number(attemptMatch[1]);
-        if (req.method === 'GET') return handleGetAttempt(db, attemptId, res);
+        if (req.method === 'GET') return handleGetAttempt(db, attemptId, uid, res);
         if (req.method === 'PATCH') {
           const body = await readJsonBody(req);
-          return handlePatchAttempt(db, attemptId, body, res);
+          return handlePatchAttempt(db, attemptId, uid, body, res);
         }
       }
 

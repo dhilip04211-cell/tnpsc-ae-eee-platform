@@ -205,3 +205,105 @@ CREATE INDEX IF NOT EXISTS idx_qtm_unit ON question_topic_mapping(unit_id);
 CREATE INDEX IF NOT EXISTS idx_qtm_pyq ON question_topic_mapping(pyq_id);
 CREATE INDEX IF NOT EXISTS idx_practice_topic ON practice_questions(topic_id);
 CREATE INDEX IF NOT EXISTS idx_attempts_q ON user_attempts(question_kind, question_id);
+
+-- ==================== Per-Account Isolated User Tables ====================
+CREATE TABLE IF NOT EXISTS acc_user_progress (
+  user_uid TEXT NOT NULL,
+  topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  completed INTEGER NOT NULL DEFAULT 0,
+  completed_at TEXT,
+  bookmarked INTEGER NOT NULL DEFAULT 0,
+  needs_revision INTEGER NOT NULL DEFAULT 0,
+  last_studied_at TEXT,
+  study_seconds INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_uid, topic_id)
+);
+
+CREATE TABLE IF NOT EXISTS acc_mock_tests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_uid TEXT NOT NULL,
+  title TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  config_json TEXT NOT NULL,
+  question_refs_json TEXT NOT NULL,
+  total_questions INTEGER NOT NULL,
+  duration_seconds INTEGER NOT NULL,
+  negative_marking REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS acc_mock_test_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_uid TEXT NOT NULL,
+  mock_test_id INTEGER NOT NULL REFERENCES acc_mock_tests(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress','submitted')),
+  started_at TEXT NOT NULL DEFAULT (datetime('now')),
+  submitted_at TEXT,
+  time_taken_seconds INTEGER NOT NULL DEFAULT 0,
+  remaining_seconds INTEGER NOT NULL DEFAULT 0,
+  current_index INTEGER NOT NULL DEFAULT 0,
+  answers_json TEXT NOT NULL DEFAULT '{}',
+  review_flags_json TEXT NOT NULL DEFAULT '{}',
+  question_times_json TEXT NOT NULL DEFAULT '{}',
+  score REAL DEFAULT 0,
+  negative_penalty REAL DEFAULT 0,
+  correct_count INTEGER DEFAULT 0,
+  incorrect_count INTEGER DEFAULT 0,
+  unanswered_count INTEGER DEFAULT 0,
+  accuracy_pct REAL DEFAULT 0,
+  unit_breakdown_json TEXT DEFAULT '[]',
+  weak_topics_json TEXT DEFAULT '[]'
+);
+
+CREATE TABLE IF NOT EXISTS acc_user_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_uid TEXT NOT NULL,
+  question_kind TEXT NOT NULL CHECK (question_kind IN ('pyq','practice')),
+  question_id INTEGER NOT NULL,
+  selected_option TEXT CHECK (selected_option IN ('A','B','C','D','E')),
+  is_correct INTEGER NOT NULL,
+  time_spent_seconds INTEGER DEFAULT 0,
+  practice_mode TEXT NOT NULL,
+  mock_attempt_id INTEGER REFERENCES acc_mock_test_attempts(id) ON DELETE SET NULL,
+  attempted_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS acc_bookmarks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_uid TEXT NOT NULL,
+  item_type TEXT NOT NULL CHECK (item_type IN ('topic','pyq','formula','practice')),
+  item_id INTEGER NOT NULL,
+  note TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(user_uid, item_type, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS acc_revision_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_uid TEXT NOT NULL,
+  item_type TEXT NOT NULL CHECK (item_type IN ('topic','pyq','formula')),
+  item_id INTEGER NOT NULL,
+  note TEXT DEFAULT '',
+  review_count INTEGER NOT NULL DEFAULT 0,
+  last_reviewed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(user_uid, item_type, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS acc_study_activity_daily (
+  user_uid TEXT NOT NULL,
+  study_date TEXT NOT NULL,
+  topics_studied INTEGER NOT NULL DEFAULT 0,
+  questions_answered INTEGER NOT NULL DEFAULT 0,
+  correct_answers INTEGER NOT NULL DEFAULT 0,
+  study_seconds INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_uid, study_date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_acc_progress_uid ON acc_user_progress(user_uid);
+CREATE INDEX IF NOT EXISTS idx_acc_attempts_uid_q ON acc_user_attempts(user_uid, question_kind, question_id);
+CREATE INDEX IF NOT EXISTS idx_acc_bookmarks_uid ON acc_bookmarks(user_uid, item_type);
+CREATE INDEX IF NOT EXISTS idx_acc_revision_uid ON acc_revision_items(user_uid, item_type);
+CREATE INDEX IF NOT EXISTS idx_acc_mock_tests_uid ON acc_mock_tests(user_uid);
+CREATE INDEX IF NOT EXISTS idx_acc_mock_attempts_uid ON acc_mock_test_attempts(user_uid);
+

@@ -69,12 +69,12 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/diagrams\//, /^\/data\//],
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/data/'),
-            handler: 'StaleWhileRevalidate',
+            urlPattern: ({ url }) => url.pathname.startsWith('/data/yct-notes/pages/'),
+            handler: 'CacheFirst',
             options: {
-              cacheName: 'ae-eee-data-bundle',
+              cacheName: 'ae-eee-yct-notes-pages',
               expiration: {
-                maxEntries: 5,
+                maxEntries: 180,
                 maxAgeSeconds: 60 * 60 * 24 * 30
               },
               cacheableResponse: {
@@ -83,13 +83,53 @@ export default defineConfig({
             }
           },
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            urlPattern: ({ url }) => url.pathname.startsWith('/data/yct/'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'ae-eee-yct-questions',
+              expiration: {
+                maxEntries: 100,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/data/'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'ae-eee-data-bundle',
+              expiration: {
+                maxEntries: 15,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
+          {
+            // Never cache per-account private API responses across logins
+            urlPattern: ({ url, request }) =>
+              url.pathname.startsWith('/api/account-backup') ||
+              url.pathname.startsWith('/api/dashboard') ||
+              url.pathname.startsWith('/api/mistakes') ||
+              url.pathname.startsWith('/api/revision') ||
+              url.pathname.startsWith('/api/practice/') ||
+              request.headers.has('authorization'),
+            handler: 'NetworkOnly'
+          },
+          {
+            urlPattern: ({ url }) =>
+              url.pathname === '/api/topics-index' || url.pathname === '/api/health',
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'ae-eee-api-cache',
-              networkTimeoutSeconds: 5,
+              cacheName: 'ae-eee-public-api-cache',
+              networkTimeoutSeconds: 4,
               expiration: {
-                maxEntries: 120,
+                maxEntries: 20,
                 maxAgeSeconds: 60 * 60 * 24 * 7
               },
               cacheableResponse: {

@@ -14,10 +14,12 @@ import {
   Cpu
 } from 'lucide-react';
 import { api } from '../utils/api';
+import { useToast } from '../context/ToastContext';
 import YctPracticePanel from '../components/YctPracticePanel';
 
 export default function PracticePage() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') === 'yct1' || searchParams.get('tab') === 'yct' ? 'yct1' : 'modes';
   const initialYctUnit = searchParams.get('unit') ? Number(searchParams.get('unit')) : null;
@@ -35,6 +37,7 @@ export default function PracticePage() {
   const [mixedUnits, setMixedUnits] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   const [questionCount, setQuestionCount] = useState(25);
   const [sourceMix, setSourceMix] = useState('mixed');
+  const [negativeMarking, setNegativeMarking] = useState(0);
   const [launching, setLaunching] = useState(false);
 
   const switchTab = (tab) => {
@@ -76,10 +79,10 @@ export default function PracticePage() {
   const startTest = async (config) => {
     setLaunching(true);
     try {
-      const res = await api.createPracticeExam(config);
+      const res = await api.createPracticeExam({ negativeMarking, ...config });
       navigate(`/exam/${res.attemptId}`);
     } catch (e) {
-      alert(e.message);
+      showToast(e.message || 'Could not start exam. Please check your selected options.', 'error');
     } finally {
       setLaunching(false);
     }
@@ -108,8 +111,18 @@ export default function PracticePage() {
               <span>Question Source Pool:</span>
               <select value={sourceMix} onChange={e => setSourceMix(e.target.value)}>
                 <option value="mixed">Original PYQs + Generated Practice (Labelled)</option>
+                <option value="all_with_yct">PYQs + Generated + YCT Vol-I &amp; II (15,662 Qs)</option>
+                <option value="yct_only">YCT Vol-I &amp; II Questions Only</option>
                 <option value="pyq_only">Original PYQs Only (2024–2026)</option>
                 <option value="generated_only">Generated Syllabus Questions Only</option>
+              </select>
+            </label>
+            <label>
+              <span>Negative Marking:</span>
+              <select value={negativeMarking} onChange={e => setNegativeMarking(Number(e.target.value))}>
+                <option value={0}>None (TNPSC Standard: 0)</option>
+                <option value={0.25}>−0.25 per wrong (−¼)</option>
+                <option value={0.33}>−0.33 per wrong (−⅓)</option>
               </select>
             </label>
           </div>
@@ -180,7 +193,7 @@ export default function PracticePage() {
               type="button"
               className="btn btn-primary"
               disabled={launching}
-              onClick={() => startTest({ mode: 'full_mock' })}
+              onClick={() => startTest({ mode: 'full_mock', sourceMix, negativeMarking })}
             >
               <Play size={16} /> Start 200-Question Mock Exam
             </button>

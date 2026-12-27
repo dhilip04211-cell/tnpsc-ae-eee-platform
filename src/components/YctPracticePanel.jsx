@@ -27,6 +27,9 @@ import {
   TeacherExplainBox,
   YctPdfCropBlock
 } from './YctQuestionEnhancers.jsx';
+import { emitSyllabusStateChanged } from '../utils/studyStore';
+import { recordMistake } from '../utils/mistakeNotebook';
+import { recordGoalActivity } from '../utils/studyGoals';
 
 const PROGRESS_KEY = 'ae_eee_yct1_progress_v1';
 const PAGE_SIZE = 20;
@@ -146,9 +149,25 @@ export default function YctPracticePanel({
     };
   }, [onIndexLoaded]);
 
+  const isSwitchingAccountRef = useRef(false);
+
   useEffect(() => {
+    if (isSwitchingAccountRef.current) {
+      isSwitchingAccountRef.current = false;
+      return;
+    }
     saveProgress(progress);
+    emitSyllabusStateChanged('yct_progress');
   }, [progress]);
+
+  useEffect(() => {
+    const onAccountSwitch = () => {
+      isSwitchingAccountRef.current = true;
+      setProgress(loadProgress());
+    };
+    window.addEventListener('ae-eee-account-switched', onAccountSwitch);
+    return () => window.removeEventListener('ae-eee-account-switched', onAccountSwitch);
+  }, []);
 
   // Quiz timer tick
   useEffect(() => {
@@ -214,6 +233,7 @@ export default function YctPracticePanel({
   };
 
   const handleSelectOption = (q, optKey) => {
+    const isCorrect = optKey === q.correctKey;
     setProgress(prev => ({
       ...prev,
       answers: {
@@ -221,13 +241,29 @@ export default function YctPracticePanel({
         [q.id]: {
           selected: optKey,
           correct: q.correctKey,
-          isCorrect: optKey === q.correctKey,
+          isCorrect,
           topicSlug: q.topicSlug,
           unitNumber: q.unitNumber,
           ts: Date.now()
         }
       }
     }));
+    recordGoalActivity(1, isCorrect ? 1 : 0);
+    if (!isCorrect && q.correctKey) {
+      recordMistake({
+        id: q.id,
+        source: 'yct',
+        unitNumber: q.unitNumber,
+        topicTitle: q.topicTitle || q.chapter || '',
+        questionText: q.question || '',
+        options: q.options || {},
+        correctOption: q.correctKey,
+        selectedOption: optKey,
+        explanation: q.explanation || '',
+        bookPart: q.bookPart || '',
+        page: q.page || null
+      });
+    }
     if (practiceMode === 'study') {
       setRevealedIds(prev => ({ ...prev, [q.id]: true }));
     }

@@ -15,13 +15,17 @@ import {
   Layers,
   Home,
   FolderOpen,
-  Cloud
+  Cloud,
+  Search
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { PWAInstallModal, PWAInstallBanner } from './PWAInstallPrompt';
 import OfflineIndicator from './OfflineIndicator';
+import GlobalSearchModal from './GlobalSearchModal';
+import AccountProfilePopover from './AccountProfilePopover';
+import SheetReconnectBanner from './SheetReconnectBanner';
 
 function getMobileTitle(pathname) {
   if (pathname === '/') return 'AE EEE Prep';
@@ -44,6 +48,7 @@ export default function Layout({ children }) {
   const [units, setUnits] = useState([]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('ae_theme') === 'dark');
   const location = useLocation();
   const pwa = usePWAInstall();
@@ -70,8 +75,22 @@ export default function Layout({ children }) {
   }, [location.pathname]);
 
   useEffect(() => {
-    api.getUnits().then(d => setUnits(d.units || [])).catch(() => {});
+    const loadUnits = () => api.getUnits().then(d => setUnits(d.units || [])).catch(() => {});
+    loadUnits();
+    window.addEventListener('ae-eee-account-switched', loadUnits);
+    return () => window.removeEventListener('ae-eee-account-switched', loadUnits);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const handleInstallTrigger = () => {
     setInstallModalOpen(true);
@@ -196,20 +215,43 @@ export default function Layout({ children }) {
           </div>
 
           <div className="topbar-right">
+            <button
+              type="button"
+              className="gsearch-trigger-btn"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Global search (Ctrl+K)"
+              title="Search syllabus, PYQs, YCT notes & videos (Ctrl+K)"
+            >
+              <Search size={15} />
+              <span className="gsearch-trigger-label">Search…</span>
+              <kbd className="gsearch-kbd">Ctrl K</kbd>
+            </button>
             <Link
               to="/library"
-              className={`sync-topbar-btn sync-state-${workspace.isAuthenticated ? workspace.syncStatus : 'offline'}`}
-              title="Drive Library & Google Sheets Sync"
+              className={`sync-topbar-btn sync-state-${
+                workspace.isSignedIn ? workspace.syncStatus : 'offline'
+              }`}
+              title={
+                workspace.isSignedIn
+                  ? `Signed in as ${workspace.user?.email || 'Google User'} — unique backup active`
+                  : 'Sign in with Google for unique live Sheet backup'
+              }
             >
               <Cloud size={15} />
               <span className="sync-topbar-label">
-                {workspace.isAuthenticated
+                {workspace.isSignedIn
                   ? workspace.syncStatus === 'syncing'
-                    ? 'Syncing'
-                    : workspace.store.spreadsheetId
-                      ? 'Synced'
-                      : 'Drive'
-                  : 'Sync'}
+                    ? 'Syncing…'
+                    : workspace.syncStatus === 'synced'
+                      ? 'Backed Up'
+                      : workspace.needsSheetRefresh
+                        ? 'Refresh Sync'
+                        : workspace.syncStatus === 'server_saved'
+                          ? 'Saved'
+                          : workspace.store.spreadsheetId
+                            ? 'Synced'
+                            : 'Cloud'
+                  : 'Sign In'}
               </span>
             </Link>
             {!pwa.isInstalled && (
@@ -235,8 +277,11 @@ export default function Layout({ children }) {
             >
               {darkMode ? <Sun size={19} /> : <Moon size={19} />}
             </button>
+            <AccountProfilePopover />
           </div>
         </header>
+
+        {!isFullFocusRoute && <SheetReconnectBanner />}
 
         <main className={`page-content ${isReaderRoute ? 'reader-page-content' : ''}`}>{children}</main>
       </div>
@@ -294,6 +339,7 @@ export default function Layout({ children }) {
         onClose={() => setInstallModalOpen(false)}
         pwa={pwa}
       />
+      <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <OfflineIndicator />
     </div>
   );

@@ -1,19 +1,38 @@
 import { localBackend } from './localBackend';
 import { emitSyllabusStateChanged } from './studyStore';
+import { getFirebaseIdToken } from './googleAuth';
 
 const API_BASE = '/api';
 let useLocal = false;
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    useLocal = false;
+  });
+}
 
 async function callWithFallback(path, options, localFn) {
   if (useLocal) {
     return localFn();
   }
 
+  let authHeader = {};
+  try {
+    const idToken = await getFirebaseIdToken();
+    if (idToken) authHeader = { Authorization: `Bearer ${idToken}` };
+  } catch {
+    // ignore token lookup error
+  }
+
   let res;
   try {
     res = await fetch(`${API_BASE}${path}`, {
-      headers: { 'Content-Type': 'application/json', ...(options?.headers || {}) },
-      ...options
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeader,
+        ...(options?.headers || {})
+      }
     });
   } catch {
     // Network unreachable or offline — seamlessly use local bundle + localStorage
@@ -33,7 +52,6 @@ async function callWithFallback(path, options, localFn) {
   const data = isJson ? await res.json().catch(() => ({})) : {};
 
   if (!res.ok) {
-    // Only fall back on missing route/gateway errors that are not domain JSON errors
     const isMissingRoute =
       res.status === 404 &&
       (!data.error ||
@@ -118,6 +136,11 @@ export const api = {
       {},
       () => localBackend.getRevision(topicIds)
     ),
+  getMistakes: () =>
+    callWithFallback('/mistakes', {}, async () => {
+      const rev = await localBackend.getRevision([]);
+      return { mistakes: rev?.incorrectPyqs || [] };
+    }),
   createPracticeExam: (config) =>
     callWithFallback(
       '/practice/create',

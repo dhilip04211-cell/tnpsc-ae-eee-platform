@@ -12,10 +12,16 @@ import {
   MinusCircle,
   BarChart3,
   LayoutGrid,
-  X
+  X,
+  Calculator,
+  FileText,
+  ShieldCheck
 } from 'lucide-react';
 import { api } from '../utils/api';
 import MathText from '../components/MathText';
+import ExamScratchpad from '../components/ExamScratchpad';
+import { recordMistake } from '../utils/mistakeNotebook';
+import { getNoteDeepLink } from '../utils/yctNotesMap';
 
 function formatTimer(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -33,15 +39,27 @@ export default function ExamRunnerPage() {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState({});
   const [reviewFlags, setReviewFlags] = useState({});
+  const [questionTimes, setQuestionTimes] = useState({});
   const [remainingSec, setRemainingSec] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submitError, setSubmitError] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [reviewFilter, setReviewFilter] = useState('all');
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [strictMode, setStrictMode] = useState(false);
 
-  const latestRef = useRef({ answers: {}, reviewFlags: {}, currentIdx: 0, remainingSec: 0, durationSec: 0 });
+  const latestRef = useRef({
+    answers: {},
+    reviewFlags: {},
+    questionTimes: {},
+    currentIdx: 0,
+    remainingSec: 0,
+    durationSec: 0,
+    currentQKey: ''
+  });
 
   useEffect(() => {
     setLoading(true);
@@ -51,14 +69,18 @@ export default function ExamRunnerPage() {
         setQuestions(d.questions || []);
         setAnswers(d.attempt.answers || {});
         setReviewFlags(d.attempt.reviewFlags || {});
+        setQuestionTimes(d.attempt.questionTimes || {});
         setCurrentIdx(d.attempt.currentIndex || 0);
         setRemainingSec(d.attempt.remainingSeconds || d.attempt.durationSeconds || 0);
+        setStrictMode(d.attempt.mode === 'full_mock');
         latestRef.current = {
           answers: d.attempt.answers || {},
           reviewFlags: d.attempt.reviewFlags || {},
+          questionTimes: d.attempt.questionTimes || {},
           currentIdx: d.attempt.currentIndex || 0,
           remainingSec: d.attempt.remainingSeconds || d.attempt.durationSeconds || 0,
-          durationSec: d.attempt.durationSeconds || 0
+          durationSec: d.attempt.durationSeconds || 0,
+          currentQKey: (d.questions || [])[d.attempt.currentIndex || 0]?.key || ''
         };
       })
       .catch(e => setError(e.message))
@@ -68,11 +90,13 @@ export default function ExamRunnerPage() {
   useEffect(() => {
     latestRef.current.answers = answers;
     latestRef.current.reviewFlags = reviewFlags;
+    latestRef.current.questionTimes = questionTimes;
     latestRef.current.currentIdx = currentIdx;
     latestRef.current.remainingSec = remainingSec;
-  }, [answers, reviewFlags, currentIdx, remainingSec]);
+    latestRef.current.currentQKey = questions[currentIdx]?.key || '';
+  }, [answers, reviewFlags, questionTimes, currentIdx, remainingSec, questions]);
 
-  // Timer + periodic auto-save when in_progress
+  // Countdown + per-question timer + periodic auto-save
   useEffect(() => {
     if (!attempt || attempt.status !== 'in_progress') return;
 
@@ -85,6 +109,10 @@ export default function ExamRunnerPage() {
         }
         return prev - 1;
       });
+      const qKey = latestRef.current.currentQKey;
+      if (qKey) {
+        setQuestionTimes(prev => ({ ...prev, [qKey]: (prev[qKey] || 0) + 1 }));
+      }
     }, 1000);
 
     const autoSave = setInterval(() => {
@@ -92,6 +120,7 @@ export default function ExamRunnerPage() {
       api.savePracticeProgress(attemptId, {
         answers: snap.answers,
         reviewFlags: snap.reviewFlags,
+        questionTimes: snap.questionTimes,
         currentIndex: snap.currentIdx,
         remainingSeconds: snap.remainingSec,
         timeTakenSeconds: Math.max(0, snap.durationSec - snap.remainingSec)
@@ -109,6 +138,7 @@ export default function ExamRunnerPage() {
     api.savePracticeProgress(attemptId, {
       answers: nextAnswers,
       reviewFlags: nextFlags,
+      questionTimes: snap.questionTimes,
       currentIndex: nextIdx,
       remainingSeconds: snap.remainingSec,
       timeTakenSeconds: Math.max(0, snap.durationSec - snap.remainingSec)
@@ -134,27 +164,81 @@ export default function ExamRunnerPage() {
     persistNow(answers, next, currentIdx);
   };
 
+  // In-Exam keyboard shortcuts (A-D select, ArrowLeft/Right nav, M mark review, C clear)
+  useEffect(() => {
+    if (!attempt || attempt.status !== 'in_progress' || confirmOpen) return;
+    const onKey = (e) => {
+      const tag = (e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const curQ = questions[latestRef.current.currentIdx];
+      if (!curQ) return;
+      const key = e.key.toLowerCase();
+      if (['a', 'b', 'c', 'd'].includes(key)) {
+        selectOption(curQ.key, key.toUpperCase());
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCurrentIdx(i => Math.min(questions.length - 1, i + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setCurrentIdx(i => Math.max(0, i - 1));
+      } else if (key === 'm') {
+        toggleMarkReview(curQ.key);
+      } else if (key === 'c') {
+        clearResponse(curQ.key);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [attempt?.status, confirmOpen, questions, answers, reviewFlags, currentIdx]);
+
   const handleSubmit = async (auto = false) => {
     if (submitting) return;
     if (!auto) {
-      const answeredCnt = Object.keys(latestRef.current.answers).length;
-      const ok = window.confirm(
-        `Submit test now?\nAnswered: ${answeredCnt} of ${questions.length} questions.`
-      );
-      if (!ok) return;
+      setConfirmOpen(true);
+      return;
     }
+    setConfirmOpen(false);
     setSubmitting(true);
     try {
       const snap = latestRef.current;
       const res = await api.submitPracticeExam(attemptId, {
         answers: snap.answers,
         reviewFlags: snap.reviewFlags,
+        questionTimes: snap.questionTimes,
         remainingSeconds: snap.remainingSec,
         timeTakenSeconds: Math.max(0, snap.durationSec - snap.remainingSec)
       });
       setAttempt(res.attempt);
       setQuestions(res.questions || []);
       setSubmitError('');
+
+      // Sync ALL wrong answers (YCT, PYQ, Generated) into unified Mistake Notebook!
+      const finalAnswers = res.attempt?.answers || snap.answers || {};
+      let syncedMistakes = 0;
+      for (const item of res.questions || []) {
+        const chosen = finalAnswers[item.key];
+        if (!chosen || chosen === 'E') continue;
+        if (item.correctOption && chosen !== item.correctOption) {
+          const primaryMap = item.mappings?.[0];
+          recordMistake({
+            id: String(item.id),
+            source: item.kind === 'yct' ? 'yct' : item.kind === 'practice' ? 'practice' : 'pyq',
+            unitNumber: primaryMap?.unit_number || null,
+            topicTitle: primaryMap?.topic_title || '',
+            questionText: item.questionText || '',
+            options: item.options || {},
+            correctOption: item.correctOption,
+            selectedOption: chosen,
+            explanation: item.explanation || '',
+            bookPart: item.bookPart || item.sourceLabel || '',
+            page: item.yctPage || item.sources?.[0]?.pdf_page || null
+          });
+          syncedMistakes += 1;
+        }
+      }
+      if (syncedMistakes > 0) {
+        setCalcOpen(false);
+      }
     } catch (e) {
       setSubmitError(e.message || 'Failed to submit exam.');
     } finally {
@@ -168,6 +252,11 @@ export default function ExamRunnerPage() {
 
   // SUBMITTED REPORT VIEW
   if (attempt.status === 'submitted') {
+    const qTimes = attempt.questionTimes || questionTimes || {};
+    const avgOverallSec = attempt.totalQuestions > 0
+      ? Math.round((attempt.timeTakenSeconds || 0) / attempt.totalQuestions)
+      : 0;
+
     const filteredReview = questions.filter(q => {
       const sel = answers[q.key];
       const isUnanswered = !sel || sel === 'E';
@@ -185,19 +274,29 @@ export default function ExamRunnerPage() {
             <div className="unit-eyebrow">EXAMINATION PERFORMANCE REPORT</div>
             <h1>{attempt.title}</h1>
             <p className="muted-text">
-              Time Taken: {formatTimer(attempt.timeTakenSeconds)} • Total Questions: {attempt.totalQuestions}
+              Time Taken: {formatTimer(attempt.timeTakenSeconds)} • Avg: <strong>{avgOverallSec}s/Q</strong> (TNPSC target: 54s/Q) • Total: {attempt.totalQuestions} Qs
             </p>
           </div>
-          <Link to="/practice" className="btn btn-primary">Back to Practice Hub</Link>
+          <div className="result-banner-btns">
+            {attempt.incorrectCount > 0 && (
+              <Link to="/revision?tab=mistakes" className="btn btn-secondary">
+                Open Mistake Notebook ({attempt.incorrectCount} Added)
+              </Link>
+            )}
+            <Link to="/practice" className="btn btn-primary">Back to Practice Hub</Link>
+          </div>
         </div>
 
         <div className="kpi-grid">
           <div className="kpi-card">
             <div className="kpi-icon bg-blue"><BarChart3 size={20} /></div>
             <div>
-              <div className="kpi-label">Total Score</div>
+              <div className="kpi-label">Net Score</div>
               <div className="kpi-value">{attempt.score} / {attempt.totalQuestions}</div>
-              <div className="kpi-sub">Accuracy: {attempt.accuracyPct}%</div>
+              <div className="kpi-sub">
+                Accuracy: {attempt.accuracyPct}%
+                {attempt.negativePenalty > 0 ? ` • −${attempt.negativePenalty} penalty` : ''}
+              </div>
             </div>
           </div>
           <div className="kpi-card">
@@ -212,20 +311,22 @@ export default function ExamRunnerPage() {
             <div>
               <div className="kpi-label">Incorrect Answers</div>
               <div className="kpi-value">{attempt.incorrectCount}</div>
+              <div className="kpi-sub">Synced to Mistake Notebook</div>
             </div>
           </div>
           <div className="kpi-card">
             <div className="kpi-icon bg-amber"><MinusCircle size={20} /></div>
             <div>
-              <div className="kpi-label">Unanswered</div>
-              <div className="kpi-value">{attempt.unansweredCount}</div>
+              <div className="kpi-label">Avg Pace / Unanswered</div>
+              <div className="kpi-value">{avgOverallSec}s / Q</div>
+              <div className="kpi-sub">{attempt.unansweredCount} skipped</div>
             </div>
           </div>
         </div>
 
         <div className="insights-grid two-col-cards mt-24">
           <div className="panel-card">
-            <h3>Unit-Wise Performance</h3>
+            <h3>Unit-Wise Speed &amp; Accuracy</h3>
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
@@ -234,19 +335,37 @@ export default function ExamRunnerPage() {
                     <th>Total</th>
                     <th>Correct</th>
                     <th>Wrong</th>
-                    <th>Skipped</th>
+                    <th>Avg s/Q</th>
+                    <th>Pace</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(attempt.unitBreakdown || []).map(u => (
-                    <tr key={u.unitNumber}>
-                      <td>Unit {u.romanNumeral}</td>
-                      <td>{u.total}</td>
-                      <td className="text-success">{u.correct}</td>
-                      <td className="text-danger">{u.incorrect}</td>
-                      <td>{u.unanswered}</td>
-                    </tr>
-                  ))}
+                  {(attempt.unitBreakdown || []).map(u => {
+                    const statusCls =
+                      u.speedStatus === 'Fast & Accurate'
+                        ? 'badge-green'
+                        : u.speedStatus === 'Slow & Wrong'
+                          ? 'badge-red'
+                          : u.speedStatus === 'Slow Pace' || u.speedStatus === 'Needs Accuracy'
+                            ? 'badge-amber'
+                            : 'badge-gray';
+                    return (
+                      <tr key={u.unitNumber}>
+                        <td>Unit {u.romanNumeral}</td>
+                        <td>{u.total}</td>
+                        <td className="text-success">{u.correct}</td>
+                        <td className="text-danger">{u.incorrect}</td>
+                        <td>{u.avgTimeSec || 0}s</td>
+                        <td><span className={`badge ${statusCls}`}>{u.speedStatus || 'Balanced'}</span></td>
+                        <td>
+                          <Link to={`/unit/${u.unitNumber}`} className="btn-link">
+                            Revise →
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -258,8 +377,8 @@ export default function ExamRunnerPage() {
               <div className="empty-mini">Great work! No weak topics flagged in this test.</div>
             ) : (
               <ul className="weak-topics-list">
-                {attempt.weakTopics.map(wt => (
-                  <li key={wt.topicId}>
+                {attempt.weakTopics.map((wt, i) => (
+                  <li key={`${wt.topicId}-${i}`}>
                     <span>Unit {wt.unitNumber}: {wt.topicTitle}</span>
                     <span className="badge badge-red">{wt.incorrect} wrong / {wt.total}</span>
                   </li>
@@ -287,17 +406,25 @@ export default function ExamRunnerPage() {
           </div>
 
           <div className="pyq-list">
-            {filteredReview.map((q, idx) => {
+            {filteredReview.map((q) => {
               const sel = answers[q.key];
               const isCorrect = sel && q.correctOption === sel;
+              const spentSec = qTimes[q.key] || 0;
+              const unitNum = q.mappings?.[0]?.unit_number || 1;
+              const noteLink = getNoteDeepLink({ unitNumber: unitNum });
               return (
                 <div key={q.key} className="pyq-card">
                   <div className="pyq-card-header">
                     <div className="pyq-meta-left">
                       <span className="q-index-pill">Q{questions.indexOf(q) + 1}</span>
-                      <span className={`badge ${q.kind === 'pyq' ? 'badge-blue' : 'badge-purple'}`}>
+                      <span className={`badge ${q.kind === 'pyq' ? 'badge-blue' : q.kind === 'yct' ? 'badge-amber' : 'badge-purple'}`}>
                         {q.sourceLabel}
                       </span>
+                      {spentSec > 0 && (
+                        <span className={`badge ${spentSec > 54 ? 'badge-red' : 'badge-gray'}`}>
+                          <Clock size={11} /> {spentSec}s
+                        </span>
+                      )}
                       {q.sources?.map((s, si) => (
                         <span key={si} className="badge badge-gray">
                           {s.exam_year} • Q.{s.question_number} (p.{s.pdf_page})
@@ -319,7 +446,7 @@ export default function ExamRunnerPage() {
                   </div>
 
                   <div className="pyq-options-grid">
-                    {['A', 'B', 'C', 'D'].map(ok => {
+                    {['A', 'B', 'C', 'D'].filter(ok => q.options?.[ok] !== undefined).map(ok => {
                       let cls = 'option-btn';
                       if (q.correctOption === ok) cls += ' option-correct';
                       else if (sel === ok && q.correctOption !== ok) cls += ' option-wrong';
@@ -333,7 +460,12 @@ export default function ExamRunnerPage() {
                   </div>
 
                   <div className="pyq-solution-box">
-                    <div><strong>Correct Answer:</strong> Option ({q.correctOption || 'Unverified'})</div>
+                    <div className="solution-head-row">
+                      <strong>Correct Answer: Option ({q.correctOption || 'Unverified'})</strong>
+                      <Link to={noteLink} className="btn btn-sm btn-secondary">
+                        <FileText size={13} /> Read Concept (Unit {unitNum} Notes)
+                      </Link>
+                    </div>
                     <MathText text={q.explanation} />
                   </div>
                 </div>
@@ -352,6 +484,7 @@ export default function ExamRunnerPage() {
   const isFlagged = Boolean(reviewFlags[q.key]);
   const answeredCount = Object.keys(answers).length;
   const flaggedCount = Object.values(reviewFlags).filter(Boolean).length;
+  const qElapsed = questionTimes[q.key] || 0;
 
   return (
     <div className="cbt-exam-shell">
@@ -359,11 +492,35 @@ export default function ExamRunnerPage() {
         <div>
           <div className="cbt-title">{attempt.title}</div>
           <div className="cbt-sub">
-            Question {currentIdx + 1} of {questions.length} • Answers auto-saved
+            Q{currentIdx + 1}/{questions.length} • {qElapsed}s on this Q • Keys: A-D, ←/→, M review, C clear
           </div>
         </div>
 
         <div className="cbt-topbar-right">
+          <button
+            type="button"
+            className={`btn btn-sm ${strictMode ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => {
+              const next = !strictMode;
+              setStrictMode(next);
+              if (next) setCalcOpen(false);
+            }}
+            title="Toggle Strict TNPSC Simulation (hides calculator)"
+          >
+            <ShieldCheck size={14} />
+            <span className="hide-xs">{strictMode ? 'Strict' : 'Practice'}</span>
+          </button>
+          {!strictMode && (
+            <button
+              type="button"
+              className={`btn btn-sm ${calcOpen ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setCalcOpen(o => !o)}
+              title="Open safe scientific calculator & scratchpad"
+            >
+              <Calculator size={15} />
+              <span className="hide-xs">Calc</span>
+            </button>
+          )}
           <div className={`cbt-timer ${remainingSec < 300 ? 'timer-warning' : ''}`}>
             <Clock size={17} />
             <span>{formatTimer(remainingSec)}</span>
@@ -377,11 +534,30 @@ export default function ExamRunnerPage() {
             <LayoutGrid size={16} />
             <span>{answeredCount}/{questions.length}</span>
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => handleSubmit(false)} disabled={submitting}>
+          <button type="button" className="btn btn-primary" onClick={() => setConfirmOpen(true)} disabled={submitting}>
             <Send size={15} /> Submit
           </button>
         </div>
       </div>
+
+      {confirmOpen && (
+        <div className="cbt-confirm-backdrop" onClick={() => setConfirmOpen(false)}>
+          <div className="cbt-confirm-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <h3>Submit Test Now?</h3>
+            <p className="muted-text">
+              Answered: <strong>{answeredCount}</strong> of <strong>{questions.length}</strong> • Marked for review: <strong>{flaggedCount}</strong> • Unanswered: <strong>{questions.length - answeredCount}</strong>
+            </p>
+            <div className="cbt-confirm-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setConfirmOpen(false)}>
+                Keep Solving
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => handleSubmit(true)} disabled={submitting}>
+                {submitting ? 'Submitting...' : 'Confirm & Submit'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {submitError && (
         <div className="error-state mt-8" style={{ marginBottom: '12px', padding: '12px 16px' }}>
@@ -394,7 +570,7 @@ export default function ExamRunnerPage() {
         <div className="cbt-question-pane">
           <div className="cbt-q-header">
             <span className="q-index-pill">Question {currentIdx + 1}</span>
-            <span className={`badge ${q.kind === 'pyq' ? 'badge-blue' : 'badge-purple'}`}>
+            <span className={`badge ${q.kind === 'pyq' ? 'badge-blue' : q.kind === 'yct' ? 'badge-amber' : 'badge-purple'}`}>
               {q.sourceLabel}
             </span>
             {q.sources?.[0] && (
@@ -419,7 +595,7 @@ export default function ExamRunnerPage() {
           </div>
 
           <div className="pyq-options-grid">
-            {['A', 'B', 'C', 'D'].map(ok => (
+            {['A', 'B', 'C', 'D'].filter(ok => q.options?.[ok] !== undefined).map(ok => (
               <button
                 key={ok}
                 type="button"
@@ -525,6 +701,9 @@ export default function ExamRunnerPage() {
           </div>
         </aside>
       </div>
+
+      <ExamScratchpad open={calcOpen && !strictMode} onClose={() => setCalcOpen(false)} />
     </div>
   );
 }
+

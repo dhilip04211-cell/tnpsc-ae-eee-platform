@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Search, Shuffle, AlertCircle, Bookmark, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api } from '../utils/api';
+import { useToast } from '../context/ToastContext';
 import PyqCard from '../components/PyqCard';
 
 export default function PyqBankPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [year, setYear] = useState(searchParams.get('year') || 'all');
   const [unit, setUnit] = useState(searchParams.get('unit') || 'all');
@@ -49,7 +51,7 @@ export default function PyqBankPage() {
       const res = await api.createPracticeExam({ mode, ...extra });
       navigate(`/exam/${res.attemptId}`);
     } catch (e) {
-      alert(e.message);
+      showToast(e.message || 'Could not launch practice test.', 'error');
     }
   };
 

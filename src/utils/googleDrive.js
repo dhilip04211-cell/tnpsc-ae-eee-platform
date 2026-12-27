@@ -21,6 +21,27 @@ export function extractDriveFolderId(input) {
   return trimmed.replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
+export async function findBackupSpreadsheetByTitle(accessToken, title) {
+  const safeTitle = String(title || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  if (!safeTitle) return null;
+  const q = `mimeType = '${GSHEET_MIME}' and name = '${safeTitle}' and trashed = false`;
+  const qs = new URLSearchParams({
+    q,
+    fields: 'files(id,name,webViewLink,modifiedTime)',
+    pageSize: '5',
+    orderBy: 'modifiedTime desc'
+  });
+  const data = await fetchDriveJson(`${DRIVE_API}/files?${qs.toString()}`, accessToken);
+  const file = data?.files?.[0];
+  if (!file?.id) return null;
+  return {
+    spreadsheetId: file.id,
+    spreadsheetUrl: file.webViewLink || `https://docs.google.com/spreadsheets/d/${file.id}/edit`,
+    title: file.name || title,
+    modifiedTime: file.modifiedTime || ''
+  };
+}
+
 export function classifyStudyCategory(fileName = '', folderPath = '') {
   const combined = `${folderPath} ${fileName}`.toLowerCase();
   if (

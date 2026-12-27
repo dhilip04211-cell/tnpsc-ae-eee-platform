@@ -63,7 +63,11 @@ function getFileTypeLabel(mimeType = '', name = '') {
 export default function DriveLibraryPage() {
   const {
     user,
+    isSignedIn,
     isAuthenticated,
+    needsSheetRefresh,
+    serverBackedUpAt,
+    pendingSheetSync,
     isCheckingAuth,
     isLoggingIn,
     authNotice,
@@ -74,6 +78,7 @@ export default function DriveLibraryPage() {
     scanProgress,
     scanError,
     signIn,
+    refreshSheetAuth,
     signOut,
     scanFolder,
     createSheet,
@@ -199,7 +204,7 @@ export default function DriveLibraryPage() {
     });
   }, [store.notes, selectedSubject, searchQuery]);
 
-  if (isCheckingAuth || !isAuthenticated) {
+  if (isCheckingAuth || !isSignedIn) {
     return (
       <GoogleConnectScreen
         checking={isCheckingAuth}
@@ -343,16 +348,18 @@ export default function DriveLibraryPage() {
 
   const syncBadgeLabel =
     syncStatus === 'syncing'
-      ? 'Syncing...'
+      ? 'Syncing…'
       : syncStatus === 'synced'
-        ? 'Synced'
-        : syncStatus === 'error'
-          ? 'Sync Error'
-          : syncStatus === 'needs_auth'
-            ? 'Re-auth Needed'
-            : store.spreadsheetId
-              ? 'Ready'
-              : 'Not Linked';
+        ? 'Sheet Live Backed Up'
+        : syncStatus === 'server_saved'
+          ? 'Saved (Cloud + Local)'
+          : syncStatus === 'needs_refresh'
+            ? 'Refresh Sheet Token'
+            : syncStatus === 'error'
+              ? 'Sync Error'
+              : store.spreadsheetId
+                ? 'Ready'
+                : 'Auto-Setting Up';
 
   return (
     <div className="library-page">
@@ -400,11 +407,17 @@ export default function DriveLibraryPage() {
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={() => scanFolder()}
-            disabled={scanStatus === 'scanning'}
+            onClick={() => (isAuthenticated ? scanFolder() : refreshSheetAuth())}
+            disabled={scanStatus === 'scanning' || isLoggingIn}
           >
-            <RefreshCw size={15} className={scanStatus === 'scanning' ? 'spin-icon' : ''} />
-            <span>{scanStatus === 'scanning' ? 'Scanning...' : 'Refresh Folder'}</span>
+            <RefreshCw size={15} className={scanStatus === 'scanning' || isLoggingIn ? 'spin-icon' : ''} />
+            <span>
+              {scanStatus === 'scanning'
+                ? 'Scanning...'
+                : isAuthenticated
+                  ? 'Refresh Folder'
+                  : 'Refresh Drive Access'}
+            </span>
           </button>
           <button
             type="button"
@@ -479,15 +492,30 @@ export default function DriveLibraryPage() {
                   <a href={store.spreadsheetUrl} target="_blank" rel="noreferrer" className="inline-ext-link">
                     {store.spreadsheetTitle || 'Study Sync Sheet'} <ExternalLink size={12} />
                   </a>
-                  <span> · Last synced: {formatRelativeTime(store.lastSyncedAt)}</span>
+                  <span> · Sheet synced: {formatRelativeTime(store.lastSyncedAt)}</span>
+                  {serverBackedUpAt && (
+                    <span> · Auto-saved: {formatRelativeTime(serverBackedUpAt)}</span>
+                  )}
                 </div>
               ) : (
                 <p className="sheets-sub">
-                  Save all reading progress, notes, bookmarks, attempts, and local study state to your own Google Sheet.
+                  Each Google account automatically gets its own unique live backup sheet (AE EEE Study Hub Backup — {user?.email || 'account'}).
                 </p>
               )}
             </div>
           </div>
+
+          {needsSheetRefresh && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={refreshSheetAuth}
+              disabled={isLoggingIn}
+            >
+              <RefreshCw size={14} className={isLoggingIn ? 'spin-icon' : ''} />
+              <span>{pendingSheetSync ? 'Resume Live Sheet Sync' : 'Refresh Sheet Sync'}</span>
+            </button>
+          )}
 
           {store.spreadsheetId && (
             <label className="auto-sync-toggle">

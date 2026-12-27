@@ -14,6 +14,7 @@ import {
   ZoomIn,
   ZoomOut
 } from 'lucide-react';
+import { emitSyllabusStateChanged } from '../utils/studyStore';
 
 const NOTES_PROGRESS_KEY = 'ae_eee_yct_notes_v1';
 const ZOOM_LEVELS = [1, 1.25, 1.5, 2];
@@ -60,7 +61,7 @@ function getPageImageUrl(indexData, pageNum) {
   return tpl.replace('{page}', String(pageNum));
 }
 
-export default function YctNotesPanel({ fixedUnitNumber = null, onIndexLoaded }) {
+export default function YctNotesPanel({ fixedUnitNumber = null, initialPage = null, onIndexLoaded }) {
   const [indexData, setIndexData] = useState(null);
   const [indexError, setIndexError] = useState('');
   const [loadingIndex, setLoadingIndex] = useState(true);
@@ -93,9 +94,25 @@ export default function YctNotesPanel({ fixedUnitNumber = null, onIndexLoaded })
     }
   }, [fixedUnitNumber]);
 
+  const isSwitchingNotesRef = useRef(false);
+
   useEffect(() => {
+    if (isSwitchingNotesRef.current) {
+      isSwitchingNotesRef.current = false;
+      return;
+    }
     saveNotesProgress(progress);
+    emitSyllabusStateChanged('yct_notes');
   }, [progress]);
+
+  useEffect(() => {
+    const onAccountSwitch = () => {
+      isSwitchingNotesRef.current = true;
+      setProgress(loadNotesProgress());
+    };
+    window.addEventListener('ae-eee-account-switched', onAccountSwitch);
+    return () => window.removeEventListener('ae-eee-account-switched', onAccountSwitch);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -152,6 +169,20 @@ export default function YctNotesPanel({ fixedUnitNumber = null, onIndexLoaded })
       });
     return () => { cancelled = true; };
   }, [indexData, selectedUnitNum]);
+
+  useEffect(() => {
+    if (!initialPage || !unitData?.chapters?.length) return;
+    const target = Number(initialPage);
+    if (!Number.isFinite(target) || target <= 0) return;
+    for (let i = 0; i < unitData.chapters.length; i += 1) {
+      const ch = unitData.chapters[i];
+      if ((ch.pages || []).some((p) => Number(p.page) === target)) {
+        setActiveChapterIdx(i);
+        setActivePageNum(target);
+        return;
+      }
+    }
+  }, [initialPage, unitData]);
 
   const activeChapter = unitData?.chapters?.[activeChapterIdx] || unitData?.chapters?.[0] || null;
   const chapterPages = activeChapter?.pages || [];

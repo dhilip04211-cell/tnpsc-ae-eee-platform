@@ -202,6 +202,12 @@ export default function AnimatedVideosPage() {
   const navigate = useNavigate();
 
   const [progress, setProgress] = useState(loadVideoProgress);
+
+  useEffect(() => {
+    const onSwitch = () => setProgress(loadVideoProgress());
+    window.addEventListener('ae-eee-account-switched', onSwitch);
+    return () => window.removeEventListener('ae-eee-account-switched', onSwitch);
+  }, []);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [sceneIdx, setSceneIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);

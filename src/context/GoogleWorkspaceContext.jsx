@@ -9,16 +9,20 @@ import React, {
 import {
   initAuth,
   googleSignIn,
+  refreshWorkspaceToken,
+  getFirebaseIdToken,
   clearAccessToken,
   logout as firebaseLogout
 } from '../utils/googleAuth';
 import {
   DEFAULT_DRIVE_FOLDER_ID,
   extractDriveFolderId,
+  findBackupSpreadsheetByTitle,
   scanDriveFolderTree
 } from '../utils/googleDrive';
 import {
   extractSpreadsheetId,
+  getAccountBackupSheetTitle,
   getSpreadsheetMeta,
   ensureSheetTabs,
   createSyncSpreadsheet,
@@ -29,10 +33,52 @@ import {
 import {
   loadWorkspaceStore,
   saveWorkspaceStore,
+  createDefaultWorkspaceStore,
   loadSyllabusLocalState,
   saveSyllabusLocalState,
   emitSyllabusStateChanged
 } from '../utils/studyStore';
+import {
+  snapshotAllStudyData,
+  applyStudySnapshot,
+  saveAccountVault,
+  loadAccountVault,
+  clearActiveStudyKeys,
+  hasAnyStudyData,
+  getSnapshotTimestamp,
+  getActiveAccountUid,
+  setActiveAccountUid,
+  SHEET_QUEUE_KEY
+} from '../utils/accountStorage';
+
+function readSheetQueue() {
+  try {
+    const raw = localStorage.getItem(SHEET_QUEUE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    const tabs = Array.isArray(parsed?.tabs) ? parsed.tabs : [];
+    return {
+      tabs,
+      count: Number(parsed?.count || tabs.length || 0),
+      reason: String(parsed?.reason || ''),
+      lastQueuedAt: parsed?.lastQueuedAt || null,
+      retryCount: Number(parsed?.retryCount || 0)
+    };
+  } catch {
+    return { tabs: [], count: 0, reason: '', lastQueuedAt: null, retryCount: 0 };
+  }
+}
+
+function writeSheetQueue(queue) {
+  try {
+    if (!queue || (!queue.tabs?.length && !queue.count)) {
+      localStorage.removeItem(SHEET_QUEUE_KEY);
+    } else {
+      localStorage.setItem(SHEET_QUEUE_KEY, JSON.stringify(queue));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const GoogleWorkspaceContext = createContext(null);
 
@@ -42,7 +88,7 @@ function makeId(prefix = 'note') {
 
 function mergeAllBookmarks(workspaceStore, syllabusState) {
   const rows = [];
-  for (const b of workspaceStore.driveBookmarks || []) {
+  for (const b of workspaceStore?.driveBookmarks || []) {
     rows.push({
       itemType: b.itemType || 'drive_file',
       itemId: String(b.itemId || ''),
@@ -65,27 +111,110 @@ function mergeAllBookmarks(workspaceStore, syllabusState) {
   return rows;
 }
 
+function toAccountMeta(u) {
+  if (!u) return null;
+  return {
+    uid: u.uid,
+    email: u.email || '',
+    displayName: u.displayName || '',
+    photoURL: u.photoURL || ''
+  };
+}
+
+async function fetchServerAccountBackup() {
+  const idToken = await getFirebaseIdToken();
+  if (!idToken) return null;
+  const res = await fetch('/api/account-backup', {
+    headers: { Authorization: `Bearer ${idToken}` }
+  });
+  if (!res.ok) return null;
+  const json = await res.json().catch(() => null);
+  return json?.backup || null;
+}
+
+async function pushServerAccountBackup(snapshot) {
+  const idToken = await getFirebaseIdToken();
+  if (!idToken) return null;
+  const res = await fetch('/api/account-backup', {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ snapshot })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || `Server backup failed (${res.status})`);
+  }
+  return res.json();
+}
+
 export function GoogleWorkspaceProvider({ children }) {
   const [user, setUser] = useState(null);
   const [accessToken, setAccessToken] = useState(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
-  const [needsAuth, setNeedsAuth] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authNotice, setAuthNotice] = useState('');
 
   const [store, setStore] = useState(() => loadWorkspaceStore());
-  const [syncStatus, setSyncStatus] = useState('idle'); // idle | syncing | synced | error | needs_auth
+  const [syncStatus, setSyncStatus] = useState('idle'); // idle | syncing | synced | server_saved | needs_refresh | error
   const [syncError, setSyncError] = useState('');
-  const [scanStatus, setScanStatus] = useState('idle'); // idle | scanning | done | error
+  const [serverBackedUpAt, setServerBackedUpAt] = useState(null);
+  const [pendingSheetSync, setPendingSheetSync] = useState(() => readSheetQueue().count > 0);
+  const [pendingQueueMeta, setPendingQueueMeta] = useState(() => readSheetQueue());
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+
+  const [scanStatus, setScanStatus] = useState('idle');
   const [scanProgress, setScanProgress] = useState('');
   const [scanError, setScanError] = useState('');
 
+  const userRef = useRef(user);
   const storeRef = useRef(store);
   const tokenRef = useRef(accessToken);
-  const debounceTimerRef = useRef(null);
-  const pendingTabsRef = useRef(new Set());
-  const autoScannedRef = useRef(false);
+  const sheetTimerRef = useRef(null);
+  const serverTimerRef = useRef(null);
+  const retryTimerRef = useRef(null);
+  const pendingTabsRef = useRef(new Set(readSheetQueue().tabs));
   const suppressNextSyncRef = useRef(false);
+  const provisioningUidRef = useRef('');
+
+  const persistQueueState = useCallback((tabsIterable, reason = '', bumpRetry = false, incrementChange = false) => {
+    const merged = new Set(Array.from(pendingTabsRef.current));
+    if (tabsIterable) {
+      for (const t of tabsIterable) merged.add(t);
+    }
+    pendingTabsRef.current = merged;
+    const prev = readSheetQueue();
+    const nextArr = Array.from(merged);
+    if (nextArr.length === 0) {
+      writeSheetQueue(null);
+      setPendingQueueMeta({ tabs: [], count: 0, reason: '', lastQueuedAt: null, retryCount: 0 });
+      setPendingSheetSync(false);
+      return;
+    }
+    const nextMeta = {
+      tabs: nextArr,
+      count: incrementChange ? prev.count + 1 : Math.max(prev.count, nextArr.length),
+      reason: reason || prev.reason || 'pending',
+      lastQueuedAt: new Date().toISOString(),
+      retryCount: bumpRetry ? prev.retryCount + 1 : prev.retryCount
+    };
+    writeSheetQueue(nextMeta);
+    setPendingQueueMeta(nextMeta);
+    setPendingSheetSync(true);
+  }, []);
+
+  const clearQueueState = useCallback(() => {
+    pendingTabsRef.current.clear();
+    writeSheetQueue(null);
+    setPendingQueueMeta({ tabs: [], count: 0, reason: '', lastQueuedAt: null, retryCount: 0 });
+    setPendingSheetSync(false);
+  }, []);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   useEffect(() => {
     storeRef.current = store;
@@ -96,16 +225,29 @@ export function GoogleWorkspaceProvider({ children }) {
     tokenRef.current = accessToken;
   }, [accessToken]);
 
+  const updateStore = useCallback((updater) => {
+    setStore((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      storeRef.current = next;
+      saveWorkspaceStore(next);
+      return next;
+    });
+  }, []);
+
   const handleApiError = useCallback((err, target = 'sync') => {
     const status = err?.status || 0;
     const message = err?.message || 'Google Workspace request failed.';
     if (status === 401) {
+      // Keep the user signed in (Firebase session persists until explicit logout).
+      // Only clear the expired in-memory Sheets/Drive token and prompt 1-tap refresh.
       clearAccessToken();
       setAccessToken(null);
-      setNeedsAuth(true);
-      setAuthNotice('Your Google session expired. Please sign in again to continue syncing and reading Drive files.');
-      setSyncStatus('needs_auth');
-      setSyncError('Session expired — sign in again to sync.');
+      tokenRef.current = null;
+      setPendingSheetSync(true);
+      setSyncStatus('needs_refresh');
+      setSyncError('');
+      setAuthNotice('Still signed in — tap "Reconnect & Sync" to flush queued Google Sheet updates.');
+      persistQueueState(pendingTabsRef.current.size ? pendingTabsRef.current : ['localSyllabusState'], 'needs_auth', false, false);
       return true;
     }
     if (target === 'scan') {
@@ -117,96 +259,402 @@ export function GoogleWorkspaceProvider({ children }) {
       );
     } else {
       setSyncStatus('error');
+      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+      persistQueueState(
+        pendingTabsRef.current.size ? pendingTabsRef.current : ['localSyllabusState'],
+        isOffline ? 'offline' : 'network_error',
+        true,
+        false
+      );
       setSyncError(
-        status === 403
-          ? 'Permission denied on this Google Sheet. Make sure your account has edit access.'
-          : message
+        isOffline
+          ? 'You are offline. Changes are saved safely and queued for auto-sync when back online.'
+          : status === 403
+            ? 'Permission denied on this Google Sheet. Make sure your account has edit access.'
+            : message
       );
     }
     return false;
+  }, [persistQueueState]);
+
+  const runServerBackup = useCallback(async () => {
+    const currentUser = userRef.current;
+    if (!currentUser?.uid) return null;
+    const snapshot = snapshotAllStudyData(storeRef.current);
+    saveAccountVault(currentUser.uid, snapshot);
+    try {
+      const res = await pushServerAccountBackup(snapshot);
+      if (res?.updatedAt) {
+        setServerBackedUpAt(res.updatedAt);
+        if (!tokenRef.current) {
+          setSyncStatus('server_saved');
+        }
+      }
+      return res;
+    } catch {
+      return null;
+    }
   }, []);
 
-  const updateStore = useCallback((updater) => {
-    setStore((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      storeRef.current = next;
-      saveWorkspaceStore(next);
-      return next;
-    });
-  }, []);
-
-  const runIncrementalSync = useCallback(async () => {
+  const runIncrementalSheetSync = useCallback(async () => {
     const token = tokenRef.current;
     const current = storeRef.current;
-    if (!token || !current.spreadsheetId || !current.autoSyncEnabled) return;
+    const currentUser = userRef.current;
+    if (!currentUser?.uid || !current.spreadsheetId || !current.autoSyncEnabled) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      persistQueueState(pendingTabsRef.current.size ? pendingTabsRef.current : ['localSyllabusState'], 'offline', false, false);
+      return;
+    }
+    if (!token) {
+      persistQueueState(pendingTabsRef.current.size ? pendingTabsRef.current : ['localSyllabusState'], 'needs_auth', false, false);
+      return;
+    }
 
     const tabs = Array.from(pendingTabsRef.current);
-    pendingTabsRef.current.clear();
-    if (tabs.length === 0) return;
 
     setSyncStatus('syncing');
     setSyncError('');
     try {
-      const syllabusState = loadSyllabusLocalState();
-      const payload = { catalog: current.catalog };
-      if (tabs.includes('readingProgress')) payload.readingProgress = current.readingProgress;
-      if (tabs.includes('notes')) payload.notes = current.notes;
-      if (tabs.includes('bookmarks')) payload.bookmarks = mergeAllBookmarks(current, syllabusState);
-      if (tabs.includes('attempts')) payload.attempts = syllabusState?.attempts || [];
-      if (tabs.includes('localSyllabusState')) payload.localSyllabusState = syllabusState;
+      const snapshot = snapshotAllStudyData(current);
+      saveAccountVault(currentUser.uid, snapshot);
+      const syllabusState = snapshot.syllabusLocalState;
+      const payload = {
+        account: toAccountMeta(currentUser),
+        spreadsheetTitle: current.spreadsheetTitle,
+        catalog: current.catalog,
+        readingProgress: current.readingProgress,
+        notes: current.notes,
+        bookmarks: mergeAllBookmarks(current, syllabusState),
+        attempts: syllabusState?.attempts || [],
+        localSyllabusState: syllabusState,
+        yctProgress: snapshot.yctProgress,
+        yctNotesProgress: snapshot.yctNotesProgress,
+        videoProgress: snapshot.videoProgress,
+        extraVideoProgress: snapshot.extraVideoProgress,
+        mistakes: snapshot.mistakes,
+        goals: snapshot.goals,
+        theme: snapshot.theme
+      };
 
       const result = await pushIncrementalTabsToSheet(token, current.spreadsheetId, payload);
+      clearQueueState();
       updateStore((prev) => ({ ...prev, lastSyncedAt: result.syncedAt }));
       setSyncStatus('synced');
     } catch (err) {
-      tabs.forEach((t) => pendingTabsRef.current.add(t));
+      persistQueueState(tabs.length ? tabs : ['localSyllabusState'], typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'network_error', true, false);
       handleApiError(err, 'sync');
     }
-  }, [handleApiError, updateStore]);
+  }, [clearQueueState, handleApiError, persistQueueState, updateStore]);
 
   const scheduleSync = useCallback(
     (tabs = ['localSyllabusState']) => {
       tabs.forEach((t) => pendingTabsRef.current.add(t));
-      if (!tokenRef.current || !storeRef.current.spreadsheetId || !storeRef.current.autoSyncEnabled) {
+      const currentUser = userRef.current;
+      if (!currentUser?.uid) return;
+
+      // Immediately snapshot into this user's isolated local vault
+      const snap = snapshotAllStudyData(storeRef.current);
+      saveAccountVault(currentUser.uid, snap);
+
+      // Continuous verified server backup (always works while signed in, even past 1 hr)
+      if (serverTimerRef.current) clearTimeout(serverTimerRef.current);
+      serverTimerRef.current = setTimeout(() => {
+        runServerBackup();
+      }, 900);
+
+      // Live Google Sheets backup + persistent retry queue when offline or token expired
+      if (!storeRef.current.autoSyncEnabled) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        persistQueueState(tabs, 'offline', false, true);
         return;
       }
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = setTimeout(() => {
-        runIncrementalSync();
+      if (!tokenRef.current || !storeRef.current.spreadsheetId) {
+        persistQueueState(tabs, !tokenRef.current ? 'needs_auth' : 'no_sheet', false, true);
+        return;
+      }
+      persistQueueState(tabs, 'sync_pending', false, true);
+      if (sheetTimerRef.current) clearTimeout(sheetTimerRef.current);
+      sheetTimerRef.current = setTimeout(() => {
+        runIncrementalSheetSync();
       }, 1500);
     },
-    [runIncrementalSync]
+    [persistQueueState, runIncrementalSheetSync, runServerBackup]
   );
 
-  // Clean up debounce timer on unmount
+  // Track online/offline transitions and auto-drain queued backups on reconnect
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (!userRef.current?.uid) return;
+      // Flush server backup immediately
+      runServerBackup();
+      const q = readSheetQueue();
+      if (q.count > 0 && storeRef.current.spreadsheetId && storeRef.current.autoSyncEnabled) {
+        if (tokenRef.current) {
+          if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+          retryTimerRef.current = setTimeout(() => {
+            runIncrementalSheetSync();
+          }, 800);
+        } else {
+          setSyncStatus('needs_refresh');
+        }
+      }
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [runIncrementalSheetSync, runServerBackup]);
+
   useEffect(() => {
     return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      if (sheetTimerRef.current) clearTimeout(sheetTimerRef.current);
+      if (serverTimerRef.current) clearTimeout(serverTimerRef.current);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     };
   }, []);
 
-  // Listen to syllabus local writes (from localBackend or api.js) and queue Sheets sync
+  // Listen to ALL local study writes (Syllabus, Attempts, YCT Qs, YCT Notes, Animated Videos)
   useEffect(() => {
     const onStateChanged = (event) => {
-      if (suppressNextSyncRef.current || event?.detail?.fromRestore) {
+      if (event?.detail?.fromRestore) return;
+      if (suppressNextSyncRef.current && event?.detail?.kind === 'restore') {
         suppressNextSyncRef.current = false;
         return;
       }
+      suppressNextSyncRef.current = false;
       const kind = event?.detail?.kind || 'update';
       const tabs = ['localSyllabusState'];
       if (kind.includes('attempt') || kind.includes('exam')) tabs.push('attempts');
       if (kind.includes('bookmark') || kind.includes('progress')) tabs.push('bookmarks');
+      if (kind.includes('yct_progress')) tabs.push('yctProgress');
+      if (kind.includes('yct_notes')) tabs.push('yctNotes');
+      if (kind.includes('video')) tabs.push('videoProgress');
       scheduleSync(tabs);
     };
     window.addEventListener('ae-eee-state-changed', onStateChanged);
     return () => window.removeEventListener('ae-eee-state-changed', onStateChanged);
   }, [scheduleSync]);
 
+  const applySnapshotAndState = useCallback((snapshot, uid) => {
+    suppressNextSyncRef.current = true;
+    applyStudySnapshot(snapshot, uid);
+    const nextWs = {
+      ...createDefaultWorkspaceStore(),
+      ...(snapshot?.workspaceStore || {})
+    };
+    storeRef.current = nextWs;
+    setStore(nextWs);
+    saveWorkspaceStore(nextWs);
+    saveAccountVault(uid, snapshot);
+  }, []);
+
+  /**
+   * Provisions or reconnects THIS Google account's unique backup Google Sheet + restores newest snapshot.
+   */
+  const syncAccountBackupSheet = useCallback(
+    async (authedUser, token, { isFreshLogin = false } = {}) => {
+      if (!authedUser?.uid || !token) return;
+      if (provisioningUidRef.current === authedUser.uid) return;
+      provisioningUidRef.current = authedUser.uid;
+
+      try {
+        setSyncStatus('syncing');
+        setSyncError('');
+
+        const prevUid = getActiveAccountUid();
+        if (prevUid && prevUid !== authedUser.uid && isFreshLogin) {
+          // Persist previous user's vault cleanly before switching
+          saveAccountVault(prevUid, snapshotAllStudyData(storeRef.current));
+        }
+
+        const localVault = loadAccountVault(authedUser.uid);
+        const serverBackup = await fetchServerAccountBackup().catch(() => null);
+        const preLoginSnap =
+          !prevUid && isFreshLogin && !localVault && !serverBackup
+            ? snapshotAllStudyData(storeRef.current)
+            : null;
+
+        // Pick newest baseline snapshot strictly for THIS account
+        let bestSnap = localVault;
+        if (serverBackup?.snapshot) {
+          if (
+            !bestSnap ||
+            getSnapshotTimestamp(serverBackup.snapshot) > getSnapshotTimestamp(bestSnap)
+          ) {
+            bestSnap = serverBackup.snapshot;
+          }
+          if (serverBackup.updatedAt) setServerBackedUpAt(serverBackup.updatedAt);
+        }
+
+        if (bestSnap) {
+          applySnapshotAndState(bestSnap, authedUser.uid);
+        } else if (prevUid && prevUid !== authedUser.uid) {
+          // Clean slate for the new Google account
+          clearActiveStudyKeys();
+          const blankWs = createDefaultWorkspaceStore();
+          storeRef.current = blankWs;
+          setStore(blankWs);
+        } else if (preLoginSnap && hasAnyStudyData(preLoginSnap)) {
+          saveAccountVault(authedUser.uid, preLoginSnap);
+        }
+        setActiveAccountUid(authedUser.uid);
+
+        // Locate or auto-create THIS account's own unique Google Sheet
+        const uniqueTitle = getAccountBackupSheetTitle(authedUser.email || authedUser.uid);
+        let sheetId = storeRef.current.spreadsheetId;
+        let sheetUrl = storeRef.current.spreadsheetUrl;
+        let sheetTitle = storeRef.current.spreadsheetTitle;
+
+        // Verify stored sheet still exists and belongs to this account
+        if (sheetId && sheetTitle && !sheetTitle.includes(authedUser.email || '___never___') && prevUid && prevUid !== authedUser.uid) {
+          sheetId = '';
+          sheetUrl = '';
+          sheetTitle = '';
+        }
+
+        if (sheetId) {
+          try {
+            const meta = await getSpreadsheetMeta(token, sheetId);
+            sheetTitle = meta.properties?.title || sheetTitle || uniqueTitle;
+            sheetUrl = meta.spreadsheetUrl || sheetUrl;
+          } catch (err) {
+            if (err?.status === 404 || err?.status === 403) {
+              sheetId = '';
+            } else {
+              throw err;
+            }
+          }
+        }
+
+        if (!sheetId) {
+          const existing = await findBackupSpreadsheetByTitle(token, uniqueTitle).catch(() => null);
+          if (existing) {
+            sheetId = existing.spreadsheetId;
+            sheetUrl = existing.spreadsheetUrl;
+            sheetTitle = existing.title;
+          }
+        }
+
+        if (sheetId) {
+          // Existing unique backup sheet found — pull if cloud is newer or local is empty
+          const pulled = await pullStateFromSheet(token, sheetId).catch(() => null);
+          const currentSnap = snapshotAllStudyData(storeRef.current);
+          const cloudTs = pulled?.updatedAt ? new Date(pulled.updatedAt).getTime() : 0;
+          const localTs = getSnapshotTimestamp(currentSnap);
+
+          if (pulled && (!hasAnyStudyData(currentSnap) || cloudTs > localTs + 2000)) {
+            const driveBookmarks = (pulled.bookmarks || []).filter((b) => b.itemType === 'drive_file');
+            const restoredWs = {
+              ...storeRef.current,
+              spreadsheetId: sheetId,
+              spreadsheetUrl: sheetUrl,
+              spreadsheetTitle: pulled.spreadsheetTitle || sheetTitle,
+              autoSyncEnabled: true,
+              readingProgress: pulled.readingProgress || {},
+              notes: pulled.notes || [],
+              driveBookmarks,
+              lastSyncedAt: pulled.updatedAt || new Date().toISOString()
+            };
+            applySnapshotAndState(
+              {
+                version: 3,
+                updatedAt: pulled.updatedAt || new Date().toISOString(),
+                workspaceStore: restoredWs,
+                syllabusLocalState: pulled.localSyllabusState || currentSnap.syllabusLocalState,
+                yctProgress: pulled.yctProgress || { answers: {}, bookmarks: {} },
+                yctNotesProgress: pulled.yctNotesProgress || { readPages: {}, bookmarks: {} },
+                videoProgress: pulled.videoProgress || currentSnap.videoProgress,
+                extraVideoProgress: pulled.extraVideoProgress || currentSnap.extraVideoProgress,
+                mistakes: pulled.mistakes || currentSnap.mistakes,
+                goals: pulled.goals || currentSnap.goals,
+                theme: pulled.theme || currentSnap.theme
+              },
+              authedUser.uid
+            );
+          } else {
+            updateStore((prev) => ({
+              ...prev,
+              spreadsheetId: sheetId,
+              spreadsheetUrl: sheetUrl,
+              spreadsheetTitle: sheetTitle,
+              autoSyncEnabled: true
+            }));
+            const snapNow = snapshotAllStudyData(storeRef.current);
+            const pushRes = await pushFullStateToSheet(token, sheetId, {
+              account: toAccountMeta(authedUser),
+              spreadsheetTitle: sheetTitle,
+              catalog: storeRef.current.catalog,
+              readingProgress: storeRef.current.readingProgress,
+              notes: storeRef.current.notes,
+              bookmarks: mergeAllBookmarks(storeRef.current, snapNow.syllabusLocalState),
+              attempts: snapNow.syllabusLocalState?.attempts || [],
+              localSyllabusState: snapNow.syllabusLocalState,
+              yctProgress: snapNow.yctProgress,
+              yctNotesProgress: snapNow.yctNotesProgress,
+              videoProgress: snapNow.videoProgress,
+              extraVideoProgress: snapNow.extraVideoProgress,
+              mistakes: snapNow.mistakes,
+              goals: snapNow.goals,
+              theme: snapNow.theme
+            });
+            updateStore((prev) => ({ ...prev, lastSyncedAt: pushRes.syncedAt }));
+          }
+        } else {
+          // Brand-new account: auto-create its own UNIQUE Google Sheet backup!
+          const created = await createSyncSpreadsheet(token, uniqueTitle);
+          updateStore((prev) => ({
+            ...prev,
+            spreadsheetId: created.spreadsheetId,
+            spreadsheetUrl: created.spreadsheetUrl,
+            spreadsheetTitle: created.title,
+            autoSyncEnabled: true
+          }));
+          const snapNow = snapshotAllStudyData(storeRef.current);
+          const pushRes = await pushFullStateToSheet(token, created.spreadsheetId, {
+            account: toAccountMeta(authedUser),
+            spreadsheetTitle: created.title,
+            catalog: storeRef.current.catalog,
+            readingProgress: storeRef.current.readingProgress,
+            notes: storeRef.current.notes,
+            bookmarks: mergeAllBookmarks(storeRef.current, snapNow.syllabusLocalState),
+            attempts: snapNow.syllabusLocalState?.attempts || [],
+            localSyllabusState: snapNow.syllabusLocalState,
+            yctProgress: snapNow.yctProgress,
+            yctNotesProgress: snapNow.yctNotesProgress,
+            videoProgress: snapNow.videoProgress,
+            extraVideoProgress: snapNow.extraVideoProgress,
+            mistakes: snapNow.mistakes,
+            goals: snapNow.goals,
+            theme: snapNow.theme
+          });
+          updateStore((prev) => ({ ...prev, lastSyncedAt: pushRes.syncedAt }));
+        }
+
+        // Mirror latest state to verified server backup
+        await runServerBackup();
+        clearQueueState();
+        setSyncStatus('synced');
+        setAuthNotice('');
+      } catch (err) {
+        handleApiError(err, 'sync');
+      } finally {
+        provisioningUidRef.current = '';
+      }
+    },
+    [applySnapshotAndState, clearQueueState, handleApiError, runServerBackup, updateStore]
+  );
+
   const scanFolder = useCallback(
     async (folderUrlOrId, tokenOverride = null) => {
       const token = tokenOverride || tokenRef.current;
       if (!token) {
-        setNeedsAuth(true);
+        setAuthNotice('Tap "Refresh Sheet Sync" to browse Google Drive files.');
         return null;
       }
       const targetFolderId = extractDriveFolderId(
@@ -226,60 +674,63 @@ export function GoogleWorkspaceProvider({ children }) {
         }));
         setScanStatus('done');
         setScanProgress('');
-
-        // Keep Sheet Catalog tab updated if already connected
-        if (storeRef.current.spreadsheetId && storeRef.current.autoSyncEnabled) {
-          const syllabusState = loadSyllabusLocalState();
-          pushFullStateToSheet(token, storeRef.current.spreadsheetId, {
-            catalog,
-            readingProgress: storeRef.current.readingProgress,
-            notes: storeRef.current.notes,
-            bookmarks: mergeAllBookmarks(storeRef.current, syllabusState),
-            attempts: syllabusState?.attempts || [],
-            localSyllabusState: syllabusState
-          })
-            .then((res) => {
-              updateStore((prev) => ({ ...prev, lastSyncedAt: res.syncedAt }));
-              setSyncStatus('synced');
-            })
-            .catch((err) => handleApiError(err, 'sync'));
-        }
+        scheduleSync(['localSyllabusState']);
         return catalog;
       } catch (err) {
         handleApiError(err, 'scan');
         return null;
       }
     },
-    [handleApiError, updateStore]
+    [handleApiError, scheduleSync, updateStore]
   );
 
-  // Firebase Auth listener
+  // Persistent Firebase Auth session listener (NEVER logs out until explicit signOut)
   useEffect(() => {
-    const unsubscribe = initAuth(
-      (authedUser, token) => {
+    const unsubscribe = initAuth(async (authedUser, token) => {
+      if (authedUser) {
         setUser(authedUser);
-        setAccessToken(token);
-        setNeedsAuth(false);
-        setIsCheckingAuth(false);
-        setAuthNotice('');
-      },
-      (authedUserOrNull) => {
-        setUser(authedUserOrNull);
-        setAccessToken(null);
-        setNeedsAuth(true);
-        setIsCheckingAuth(false);
-      }
-    );
-    return () => unsubscribe?.();
-  }, []);
+        userRef.current = authedUser;
+        setActiveAccountUid(authedUser.uid);
 
-  // Auto-scan the configured Drive folder once after sign-in when catalog is empty
-  useEffect(() => {
-    if (accessToken && !storeRef.current.catalog && !autoScannedRef.current) {
-      autoScannedRef.current = true;
-      scanFolder(storeRef.current.folderId || DEFAULT_DRIVE_FOLDER_ID, accessToken);
-    }
-  }, [accessToken, scanFolder]);
+        // Immediately hydrate this user's isolated local vault on refresh
+        const vault = loadAccountVault(authedUser.uid);
+        if (vault) {
+          applySnapshotAndState(vault, authedUser.uid);
+        }
+
+        if (token) {
+          setAccessToken(token);
+          tokenRef.current = token;
+          syncAccountBackupSheet(authedUser, token, { isFreshLogin: false });
+        } else {
+          // User stayed signed in permanently across reload; keep server backup live!
+          setAccessToken(null);
+          tokenRef.current = null;
+          setSyncStatus('server_saved');
+          const serverBackup = await fetchServerAccountBackup().catch(() => null);
+          if (serverBackup?.snapshot) {
+            if (serverBackup.updatedAt) setServerBackedUpAt(serverBackup.updatedAt);
+            const localTs = getSnapshotTimestamp(vault);
+            const srvTs = getSnapshotTimestamp(serverBackup.snapshot);
+            if (!vault || srvTs > localTs + 2000) {
+              applySnapshotAndState(serverBackup.snapshot, authedUser.uid);
+            }
+          }
+          if (storeRef.current.spreadsheetId) {
+            setPendingSheetSync(true);
+          }
+        }
+      } else {
+        setUser(null);
+        userRef.current = null;
+        setAccessToken(null);
+        tokenRef.current = null;
+        setSyncStatus('idle');
+      }
+      setIsCheckingAuth(false);
+    });
+    return () => unsubscribe?.();
+  }, [applySnapshotAndState, syncAccountBackupSheet]);
 
   const signIn = useCallback(async () => {
     setIsLoggingIn(true);
@@ -289,13 +740,14 @@ export function GoogleWorkspaceProvider({ children }) {
     try {
       const { user: authedUser, accessToken: token } = await googleSignIn();
       setUser(authedUser);
+      userRef.current = authedUser;
       setAccessToken(token);
       tokenRef.current = token;
-      setNeedsAuth(false);
-      setSyncStatus(storeRef.current.spreadsheetId ? 'idle' : 'idle');
+
+      await syncAccountBackupSheet(authedUser, token, { isFreshLogin: true });
+
       if (!storeRef.current.catalog) {
-        autoScannedRef.current = true;
-        await scanFolder(storeRef.current.folderId || DEFAULT_DRIVE_FOLDER_ID, token);
+        scanFolder(storeRef.current.folderId || DEFAULT_DRIVE_FOLDER_ID, token).catch(() => {});
       }
       return true;
     } catch (err) {
@@ -311,28 +763,76 @@ export function GoogleWorkspaceProvider({ children }) {
     } finally {
       setIsLoggingIn(false);
     }
-  }, [scanFolder]);
+  }, [scanFolder, syncAccountBackupSheet]);
+
+  const refreshSheetAuth = useCallback(async () => {
+    const email = userRef.current?.email || '';
+    setIsLoggingIn(true);
+    setAuthNotice('');
+    setSyncError('');
+    try {
+      const { user: authedUser, accessToken: token } = await refreshWorkspaceToken(email);
+      const prevUid = userRef.current?.uid || '';
+      setUser(authedUser);
+      userRef.current = authedUser;
+      setAccessToken(token);
+      tokenRef.current = token;
+
+      await syncAccountBackupSheet(authedUser, token, { isFreshLogin: Boolean(prevUid && authedUser.uid !== prevUid) });
+      return true;
+    } catch (err) {
+      const code = err?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthNotice('Refresh cancelled. Your progress is still safely backed up locally and on the server.');
+      } else {
+        setAuthNotice(err?.message || 'Could not refresh Google Sheets access.');
+      }
+      return false;
+    } finally {
+      setIsLoggingIn(false);
+    }
+  }, [syncAccountBackupSheet]);
 
   const signOut = useCallback(async () => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    pendingTabsRef.current.clear();
-    autoScannedRef.current = false;
+    if (sheetTimerRef.current) clearTimeout(sheetTimerRef.current);
+    if (serverTimerRef.current) clearTimeout(serverTimerRef.current);
+
+    // Flush current account's vault & server backup safely before signing out
+    const curUser = userRef.current;
+    if (curUser?.uid) {
+      const snap = snapshotAllStudyData(storeRef.current);
+      saveAccountVault(curUser.uid, snap);
+      await pushServerAccountBackup(snap).catch(() => {});
+    }
+
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    clearQueueState();
     await firebaseLogout();
+
+    // Clear active working keys so next Google account on this device starts 100% isolated
+    clearActiveStudyKeys();
+    const blank = createDefaultWorkspaceStore();
+    storeRef.current = blank;
+    setStore(blank);
+
     setUser(null);
+    userRef.current = null;
     setAccessToken(null);
     tokenRef.current = null;
-    setNeedsAuth(true);
+    setServerBackedUpAt(null);
     setSyncStatus('idle');
     setSyncError('');
+    setAuthNotice('');
   }, []);
 
   const syncAllToSheet = useCallback(
     async (spreadsheetIdOverride = null, tokenOverride = null) => {
       const token = tokenOverride || tokenRef.current;
       const sheetId = spreadsheetIdOverride || storeRef.current.spreadsheetId;
+      const currentUser = userRef.current;
       if (!token) {
-        setNeedsAuth(true);
-        throw new Error('Please sign in with Google first.');
+        await refreshSheetAuth();
+        return null;
       }
       if (!sheetId) {
         throw new Error('No Google Sheet is linked yet.');
@@ -341,17 +841,29 @@ export function GoogleWorkspaceProvider({ children }) {
       setSyncError('');
       try {
         const current = storeRef.current;
-        const syllabusState = loadSyllabusLocalState();
+        const snapshot = snapshotAllStudyData(current);
+        if (currentUser?.uid) saveAccountVault(currentUser.uid, snapshot);
+
         const result = await pushFullStateToSheet(token, sheetId, {
+          account: toAccountMeta(currentUser),
+          spreadsheetTitle: current.spreadsheetTitle,
           catalog: current.catalog,
           readingProgress: current.readingProgress,
           notes: current.notes,
-          bookmarks: mergeAllBookmarks(current, syllabusState),
-          attempts: syllabusState?.attempts || [],
-          localSyllabusState: syllabusState
+          bookmarks: mergeAllBookmarks(current, snapshot.syllabusLocalState),
+          attempts: snapshot.syllabusLocalState?.attempts || [],
+          localSyllabusState: snapshot.syllabusLocalState,
+          yctProgress: snapshot.yctProgress,
+          yctNotesProgress: snapshot.yctNotesProgress,
+          videoProgress: snapshot.videoProgress,
+          extraVideoProgress: snapshot.extraVideoProgress,
+          mistakes: snapshot.mistakes,
+          goals: snapshot.goals,
+          theme: snapshot.theme
         });
-        pendingTabsRef.current.clear();
+        clearQueueState();
         updateStore((prev) => ({ ...prev, lastSyncedAt: result.syncedAt }));
+        await runServerBackup();
         setSyncStatus('synced');
         return result;
       } catch (err) {
@@ -359,20 +871,21 @@ export function GoogleWorkspaceProvider({ children }) {
         throw err;
       }
     },
-    [handleApiError, updateStore]
+    [handleApiError, refreshSheetAuth, runServerBackup, updateStore]
   );
 
   const createSheet = useCallback(
-    async (title = 'AE EEE Study Hub — Sync Sheet') => {
+    async (title = '') => {
       const token = tokenRef.current;
       if (!token) {
-        setNeedsAuth(true);
-        throw new Error('Please sign in with Google first.');
+        throw new Error('Please tap "Refresh Sheet Sync" first.');
       }
+      const finalTitle =
+        title.trim() || getAccountBackupSheetTitle(userRef.current?.email || userRef.current?.uid);
       setSyncStatus('syncing');
       setSyncError('');
       try {
-        const created = await createSyncSpreadsheet(token, title.trim() || 'AE EEE Study Hub — Sync Sheet');
+        const created = await createSyncSpreadsheet(token, finalTitle);
         updateStore((prev) => ({
           ...prev,
           spreadsheetId: created.spreadsheetId,
@@ -394,8 +907,7 @@ export function GoogleWorkspaceProvider({ children }) {
     async (sheetUrlOrId) => {
       const token = tokenRef.current;
       if (!token) {
-        setNeedsAuth(true);
-        throw new Error('Please sign in with Google first.');
+        throw new Error('Please tap "Refresh Sheet Sync" first.');
       }
       const spreadsheetId = extractSpreadsheetId(sheetUrlOrId);
       if (!spreadsheetId) {
@@ -415,7 +927,8 @@ export function GoogleWorkspaceProvider({ children }) {
           ...prev,
           spreadsheetId: linked.spreadsheetId,
           spreadsheetUrl: linked.spreadsheetUrl,
-          spreadsheetTitle: linked.title
+          spreadsheetTitle: linked.title,
+          autoSyncEnabled: true
         }));
         setSyncStatus('synced');
         return linked;
@@ -428,8 +941,9 @@ export function GoogleWorkspaceProvider({ children }) {
   );
 
   const disconnectSheet = useCallback(() => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    if (sheetTimerRef.current) clearTimeout(sheetTimerRef.current);
     pendingTabsRef.current.clear();
+    setPendingSheetSync(false);
     updateStore((prev) => ({
       ...prev,
       spreadsheetId: '',
@@ -437,7 +951,7 @@ export function GoogleWorkspaceProvider({ children }) {
       spreadsheetTitle: '',
       lastSyncedAt: null
     }));
-    setSyncStatus('idle');
+    setSyncStatus(userRef.current ? 'server_saved' : 'idle');
     setSyncError('');
   }, [updateStore]);
 
@@ -448,9 +962,9 @@ export function GoogleWorkspaceProvider({ children }) {
   const restoreFromSheet = useCallback(async () => {
     const token = tokenRef.current;
     const sheetId = storeRef.current.spreadsheetId;
+    const currentUser = userRef.current;
     if (!token) {
-      setNeedsAuth(true);
-      throw new Error('Please sign in with Google first.');
+      throw new Error('Please tap "Refresh Sheet Sync" first.');
     }
     if (!sheetId) throw new Error('No Google Sheet is linked yet.');
 
@@ -459,28 +973,39 @@ export function GoogleWorkspaceProvider({ children }) {
     try {
       const pulled = await pullStateFromSheet(token, sheetId);
       const driveBookmarks = (pulled.bookmarks || []).filter((b) => b.itemType === 'drive_file');
-      updateStore((prev) => ({
-        ...prev,
-        spreadsheetTitle: pulled.spreadsheetTitle || prev.spreadsheetTitle,
+      const nextWs = {
+        ...storeRef.current,
+        spreadsheetTitle: pulled.spreadsheetTitle || storeRef.current.spreadsheetTitle,
         readingProgress: pulled.readingProgress || {},
         notes: pulled.notes || [],
         driveBookmarks,
         lastSyncedAt: new Date().toISOString()
-      }));
-
-      if (pulled.localSyllabusState && typeof pulled.localSyllabusState === 'object') {
-        suppressNextSyncRef.current = true;
-        saveSyllabusLocalState(pulled.localSyllabusState);
-        emitSyllabusStateChanged('restore');
-      }
-
+      };
+      const curSnap = snapshotAllStudyData(nextWs);
+      applySnapshotAndState(
+        {
+          version: 3,
+          updatedAt: pulled.updatedAt || new Date().toISOString(),
+          workspaceStore: nextWs,
+          syllabusLocalState: pulled.localSyllabusState || curSnap.syllabusLocalState,
+          yctProgress: pulled.yctProgress || { answers: {}, bookmarks: {} },
+          yctNotesProgress: pulled.yctNotesProgress || { readPages: {}, bookmarks: {} },
+          videoProgress: pulled.videoProgress || curSnap.videoProgress,
+          extraVideoProgress: pulled.extraVideoProgress || curSnap.extraVideoProgress,
+          mistakes: pulled.mistakes || curSnap.mistakes,
+          goals: pulled.goals || curSnap.goals,
+          theme: pulled.theme || curSnap.theme
+        },
+        currentUser?.uid || ''
+      );
+      await runServerBackup();
       setSyncStatus('synced');
       return pulled;
     } catch (err) {
       handleApiError(err, 'sync');
       throw err;
     }
-  }, [handleApiError, updateStore]);
+  }, [applySnapshotAndState, handleApiError, runServerBackup]);
 
   const recordReadProgress = useCallback(
     (file, patch = {}) => {
@@ -626,9 +1151,27 @@ export function GoogleWorkspaceProvider({ children }) {
   const value = {
     user,
     accessToken,
+    isSignedIn: Boolean(user),
     isAuthenticated: Boolean(accessToken),
+    needsSheetRefresh: Boolean(user && !accessToken),
+    isOnline,
+    pendingSheetSync,
+    pendingQueueCount: pendingQueueMeta.count || 0,
+    pendingQueueReason: pendingQueueMeta.reason || '',
+    pendingQueueRetryCount: pendingQueueMeta.retryCount || 0,
+    retrySheetSyncNow: async () => {
+      if (!userRef.current?.uid) return false;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+      if (!tokenRef.current) {
+        return refreshSheetAuth();
+      }
+      await runServerBackup();
+      await runIncrementalSheetSync();
+      return true;
+    },
+    serverBackedUpAt,
     isCheckingAuth,
-    needsAuth,
+    needsAuth: !user,
     isLoggingIn,
     authNotice,
     store,
@@ -638,6 +1181,7 @@ export function GoogleWorkspaceProvider({ children }) {
     scanProgress,
     scanError,
     signIn,
+    refreshSheetAuth,
     signOut,
     scanFolder,
     createSheet,

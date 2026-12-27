@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bookmark, CheckCircle2, XCircle, AlertTriangle, HelpCircle, RotateCcw, BookOpen, FileText } from 'lucide-react';
 import MathText from './MathText';
 import { api } from '../utils/api';
+import { recordMistake } from '../utils/mistakeNotebook';
 
 export default function PyqCard({
   pyq,
@@ -32,14 +33,28 @@ export default function PyqCard({
     setSelected(optKey);
     setSubmitting(true);
     try {
+      const kind = pyq.kind === 'practice' ? 'practice' : 'pyq';
       const res = await api.submitAttempt({
-        questionKind: pyq.kind === 'practice' ? 'practice' : 'pyq',
+        questionKind: kind,
         questionId: pyq.id,
         selectedOption: optKey,
         practiceMode: 'inline'
       });
       setResult(res);
       setShowSolution(true);
+      if (res && res.isCorrect === false) {
+        recordMistake({
+          id: pyq.id,
+          source: kind,
+          unitNumber: pyq.unitNumber || pyq.topics?.[0]?.unit_number || null,
+          topicTitle: pyq.topicTitle || pyq.topics?.[0]?.title || '',
+          questionText: pyq.questionText || '',
+          options: pyq.options || {},
+          correctOption: res.correctOption || pyq.verifiedAnswer || '',
+          selectedOption: optKey,
+          explanation: res.explanation || pyq.explanation || ''
+        });
+      }
       onStatusChange?.();
     } catch (e) {
       console.error(e);

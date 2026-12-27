@@ -17,16 +17,19 @@ import {
   FileText
 } from 'lucide-react';
 import { api } from '../utils/api';
+import { useToast } from '../context/ToastContext';
 import YctPracticePanel from '../components/YctPracticePanel';
 import YctNotesPanel from '../components/YctNotesPanel';
 
 export default function UnitPage() {
   const { unitNumber } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const activeTab = tabParam === 'yct' ? 'yct' : tabParam === 'notes' ? 'notes' : 'syllabus';
   const initialTopicSlug = searchParams.get('topic') || '';
+  const initialNotePage = searchParams.get('page') ? Number(searchParams.get('page')) : null;
 
   const [data, setData] = useState(null);
   const [yctUnit, setYctUnit] = useState(null);
@@ -91,7 +94,7 @@ export default function UnitPage() {
       });
       navigate(`/exam/${res.attemptId}`);
     } catch (e) {
-      alert(e.message);
+      showToast(e.message || 'Could not start unit practice test.', 'error');
     }
   };
 
@@ -100,7 +103,7 @@ export default function UnitPage() {
   if (!data) return null;
 
   const { unit, topics } = data;
-  const isElectricMachines = Number(unit.unitNumber) === 5;
+  const hasAnimatedVideos = Number(unit.unitNumber) >= 1 && Number(unit.unitNumber) <= 10;
   const yctTopicCountMap = Object.fromEntries(
     (yctUnit?.topics || []).map(t => [t.slug, t.total])
   );
@@ -116,8 +119,8 @@ export default function UnitPage() {
           </div>
           <div className="unit-header-actions">
             <span className="weight-pill-lg">{unit.questionWeightage} Questions Weightage</span>
-            {isElectricMachines && (
-              <Link to="/unit/5/animated-videos" className="btn btn-video-cta">
+            {hasAnimatedVideos && (
+              <Link to={`/unit/${unit.unitNumber}/animated-videos`} className="btn btn-video-cta">
                 <Film size={17} /> Animated Videos
               </Link>
             )}
@@ -202,7 +205,7 @@ export default function UnitPage() {
           initialTopicSlug={initialTopicSlug}
         />
       ) : activeTab === 'notes' ? (
-        <YctNotesPanel fixedUnitNumber={Number(unitNumber)} />
+        <YctNotesPanel fixedUnitNumber={Number(unitNumber)} initialPage={initialNotePage} />
       ) : (
       <>
       {/* Search within unit */}
