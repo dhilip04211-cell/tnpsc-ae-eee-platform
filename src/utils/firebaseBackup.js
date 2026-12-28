@@ -299,7 +299,13 @@ export async function saveFirebaseBackup({
     },
     mistakes: snapshot.mistakes || { items: {} },
     goals: snapshot.goals || { dailyTarget: 25, examDate: '', log: {} },
-    smartPlan: snapshot.smartPlan || { durationMin: 20, completedByDate: {} },
+    smartPlan: {
+      durationMin: Number(snapshot.smartPlan?.durationMin || 20),
+      completedByDate: snapshot.smartPlan?.completedByDate || {},
+      ...(snapshot.smartPlan?.officeAttendance && typeof snapshot.smartPlan.officeAttendance === 'object'
+        ? { officeAttendance: snapshot.smartPlan.officeAttendance }
+        : {})
+    },
     theme: snapshot.theme === 'dark' ? 'dark' : 'light'
   });
 

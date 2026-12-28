@@ -121,7 +121,10 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
     },
     smartPlan: {
       durationMin: Number(smartPlan?.durationMin || 20),
-      completedByDate: smartPlan?.completedByDate && typeof smartPlan.completedByDate === 'object' ? smartPlan.completedByDate : {}
+      completedByDate: smartPlan?.completedByDate && typeof smartPlan.completedByDate === 'object' ? smartPlan.completedByDate : {},
+      ...(smartPlan?.officeAttendance && typeof smartPlan.officeAttendance === 'object'
+        ? { officeAttendance: smartPlan.officeAttendance }
+        : {})
     },
     theme: theme === 'dark' ? 'dark' : 'light'
   };
@@ -238,7 +241,10 @@ export function applyStudySnapshot(snapshot, uid = '') {
   if (safe.smartPlan && typeof safe.smartPlan === 'object') {
     writeJson(SMART_PLAN_KEY, {
       durationMin: Number(safe.smartPlan.durationMin || 20),
-      completedByDate: safe.smartPlan.completedByDate || {}
+      completedByDate: safe.smartPlan.completedByDate || {},
+      ...(safe.smartPlan.officeAttendance && typeof safe.smartPlan.officeAttendance === 'object'
+        ? { officeAttendance: safe.smartPlan.officeAttendance }
+        : {})
     });
   }
   if (safe.theme === 'dark' || safe.theme === 'light') {

@@ -21,6 +21,7 @@ import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { computeGoalStats, setDailyTarget, setExamDate, buildCountdownStudyPlan } from '../utils/studyGoals';
 import { getMistakeSummary } from '../utils/mistakeNotebook';
 import SmartDailyPlannerCard from '../components/SmartDailyPlannerCard';
+import OfficeAttendanceStudyCard from '../components/OfficeAttendanceStudyCard';
 
 export default function DashboardPage() {
   const [data, setData] = useState(null);
@@ -241,6 +242,13 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
+
+      {/* Office Attendance (Non interview Drive folder) & Shift-Smart Study Plan */}
+      <OfficeAttendanceStudyCard
+        units={units}
+        examDate={goalStats.examDate || ''}
+        onExamDateChange={handleExamDateChange}
+      />
 
       {/* Primary KPI Grid */}
       <section className="kpi-grid">
