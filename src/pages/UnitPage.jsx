@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -14,12 +14,19 @@ import {
   Film,
   PlayCircle,
   Cpu,
-  FileText
+  FileText,
+  Sparkles,
+  Activity,
+  GraduationCap
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import YctPracticePanel from '../components/YctPracticePanel';
 import YctNotesPanel from '../components/YctNotesPanel';
+
+const UnitCheatSheetPanel = lazy(() => import('../components/UnitCheatSheetPanel'));
+const PowerSystemLabPanel = lazy(() => import('../components/PowerSystemLabPanel'));
+const AnnaUniversityLinksPanel = lazy(() => import('../components/AnnaUniversityLinksPanel'));
 
 export default function UnitPage() {
   const { unitNumber } = useParams();
@@ -27,7 +34,19 @@ export default function UnitPage() {
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const activeTab = tabParam === 'yct' ? 'yct' : tabParam === 'notes' ? 'notes' : 'syllabus';
+  const isPowerSystems = Number(unitNumber) === 6;
+  const activeTab =
+    tabParam === 'yct'
+      ? 'yct'
+      : tabParam === 'notes'
+      ? 'notes'
+      : tabParam === 'cheatsheet'
+      ? 'cheatsheet'
+      : tabParam === 'powerlab' && isPowerSystems
+      ? 'powerlab'
+      : tabParam === 'aulinks' && isPowerSystems
+      ? 'aulinks'
+      : 'syllabus';
   const initialTopicSlug = searchParams.get('topic') || '';
   const initialNotePage = searchParams.get('page') ? Number(searchParams.get('page')) : null;
 
@@ -44,8 +63,8 @@ export default function UnitPage() {
       next.set('tab', 'yct');
       if (topicSlug) next.set('topic', topicSlug);
       else next.delete('topic');
-    } else if (tab === 'notes') {
-      next.set('tab', 'notes');
+    } else if (tab === 'notes' || tab === 'cheatsheet' || tab === 'powerlab' || tab === 'aulinks') {
+      next.set('tab', tab);
       next.delete('topic');
     } else {
       next.delete('tab');
@@ -191,6 +210,43 @@ export default function UnitPage() {
           <span>YCT Notes</span>
           <span className="unit-subnav-count">{yctNotesUnit ? `${yctNotesUnit.totalPages}p` : 'PDF'}</span>
         </button>
+        <button
+          type="button"
+          className={`unit-subnav-tab ${activeTab === 'cheatsheet' ? 'active' : ''}`}
+          role="tab"
+          aria-selected={activeTab === 'cheatsheet'}
+          onClick={() => switchTab('cheatsheet')}
+        >
+          <Sparkles size={16} />
+          <span>Cheat Sheet</span>
+          <span className="unit-subnav-count">1-Page</span>
+        </button>
+        {isPowerSystems && (
+          <>
+            <button
+              type="button"
+              className={`unit-subnav-tab ${activeTab === 'powerlab' ? 'active' : ''}`}
+              role="tab"
+              aria-selected={activeTab === 'powerlab'}
+              onClick={() => switchTab('powerlab')}
+            >
+              <Activity size={16} />
+              <span>Power Lab</span>
+              <span className="unit-subnav-count">30/30</span>
+            </button>
+            <button
+              type="button"
+              className={`unit-subnav-tab ${activeTab === 'aulinks' ? 'active' : ''}`}
+              role="tab"
+              aria-selected={activeTab === 'aulinks'}
+              onClick={() => switchTab('aulinks')}
+            >
+              <GraduationCap size={16} />
+              <span>AU Notes &amp; Links</span>
+              <span className="unit-subnav-count">TN AU</span>
+            </button>
+          </>
+        )}
         {hasAnimatedVideos && (
           <Link to={`/unit/${unit.unitNumber}/animated-videos`} className="unit-subnav-tab" role="tab" aria-selected="false">
             <Film size={16} />
@@ -206,7 +262,29 @@ export default function UnitPage() {
           initialTopicSlug={initialTopicSlug}
         />
       ) : activeTab === 'notes' ? (
-        <YctNotesPanel fixedUnitNumber={Number(unitNumber)} initialPage={initialNotePage} />
+        <YctNotesPanel
+          fixedUnitNumber={Number(unitNumber)}
+          initialPage={initialNotePage}
+          onOpenCheatSheet={() => switchTab('cheatsheet')}
+        />
+      ) : activeTab === 'cheatsheet' ? (
+        <Suspense fallback={<div className="loading-state">Loading 1-Page Cheat Sheet...</div>}>
+          <UnitCheatSheetPanel
+            unitNumber={Number(unitNumber)}
+            onOpenNotes={() => switchTab('notes')}
+          />
+        </Suspense>
+      ) : activeTab === 'powerlab' && isPowerSystems ? (
+        <Suspense fallback={<div className="loading-state">Loading Power Systems Lab...</div>}>
+          <PowerSystemLabPanel
+            onOpenYctTopic={(slug) => switchTab('yct', slug)}
+            onOpenAuLinks={() => switchTab('aulinks')}
+          />
+        </Suspense>
+      ) : activeTab === 'aulinks' && isPowerSystems ? (
+        <Suspense fallback={<div className="loading-state">Loading Anna University Links...</div>}>
+          <AnnaUniversityLinksPanel onOpenPowerLab={() => switchTab('powerlab')} />
+        </Suspense>
       ) : (
       <>
       {/* Search within unit */}

@@ -36,7 +36,18 @@ function loadNotesProgress() {
 
 function saveNotesProgress(val) {
   try {
-    localStorage.setItem(NOTES_PROGRESS_KEY, JSON.stringify(val));
+    let existingMastery = {};
+    const prevRaw = localStorage.getItem(NOTES_PROGRESS_KEY);
+    if (prevRaw) {
+      const prev = JSON.parse(prevRaw);
+      if (prev && typeof prev.cheatMastery === 'object') {
+        existingMastery = prev.cheatMastery;
+      }
+    }
+    localStorage.setItem(
+      NOTES_PROGRESS_KEY,
+      JSON.stringify({ ...val, cheatMastery: existingMastery })
+    );
   } catch {
     // ignore storage limits
   }
@@ -62,7 +73,12 @@ function getPageImageUrl(indexData, pageNum) {
   return tpl.replace('{page}', String(pageNum));
 }
 
-export default function YctNotesPanel({ fixedUnitNumber = null, initialPage = null, onIndexLoaded }) {
+export default function YctNotesPanel({
+  fixedUnitNumber = null,
+  initialPage = null,
+  onIndexLoaded,
+  onOpenCheatSheet = null
+}) {
   const [indexData, setIndexData] = useState(null);
   const [indexError, setIndexError] = useState('');
   const [loadingIndex, setLoadingIndex] = useState(true);
@@ -312,6 +328,27 @@ export default function YctNotesPanel({ fixedUnitNumber = null, initialPage = nu
             circuit diagram, phasor, flowchart, formula box, and comparison table preserved verbatim. Switch to
             Searchable Text anytime to search keywords across the unit.
           </p>
+          {onOpenCheatSheet && (
+            <div className="yctn-cheatsheet-cta-row">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onOpenCheatSheet}
+              >
+                <BookOpen size={14} /> Open 1-Page Unit Cheat Sheet
+              </button>
+              {[1, 2, 4, 10].includes(Number(selectedUnitNum)) && (
+                <span className="yctn-cta-hint">
+                  Includes expanded formulas, tables &amp; interactive diagram for this unit.
+                </span>
+              )}
+              {Number(selectedUnitNum) === 6 && (
+                <span className="yctn-cta-hint">
+                  Splits all 41 pages into 6 bite-size revision sub-sections.
+                </span>
+              )}
+            </div>
+          )}
         </div>
         <div className="yct-stat-grid">
           <div className="yct-stat">

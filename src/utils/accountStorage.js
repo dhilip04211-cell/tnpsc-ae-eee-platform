@@ -98,7 +98,8 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
     },
     yctNotesProgress: {
       readPages: yctNotesProgress?.readPages || {},
-      bookmarks: yctNotesProgress?.bookmarks || {}
+      bookmarks: yctNotesProgress?.bookmarks || {},
+      cheatMastery: yctNotesProgress?.cheatMastery || {}
     },
     videoProgress: {
       watchedScenes: videoProgress?.watchedScenes || {},
@@ -132,6 +133,7 @@ export function hasAnyStudyData(snapshot) {
   const yctBm = Object.keys(snapshot.yctProgress?.bookmarks || {}).length;
   const notesRead = Object.keys(snapshot.yctNotesProgress?.readPages || {}).length;
   const notesBm = Object.keys(snapshot.yctNotesProgress?.bookmarks || {}).length;
+  const cheatMarked = Object.keys(snapshot.yctNotesProgress?.cheatMastery || {}).length;
   const vids = Object.keys(snapshot.videoProgress?.watchedScenes || {}).length;
   const extraVids = Object.keys(snapshot.extraVideoProgress?.watchedScenes || {}).length;
   const mistakeCount = Object.keys(snapshot.mistakes?.items || {}).length;
@@ -145,6 +147,7 @@ export function hasAnyStudyData(snapshot) {
       yctBm +
       notesRead +
       notesBm +
+      cheatMarked +
       vids +
       extraVids +
       mistakeCount +
@@ -211,7 +214,8 @@ export function applyStudySnapshot(snapshot, uid = '') {
   });
   writeJson(YCT_NOTES_KEY, {
     readPages: safe.yctNotesProgress?.readPages || {},
-    bookmarks: safe.yctNotesProgress?.bookmarks || {}
+    bookmarks: safe.yctNotesProgress?.bookmarks || {},
+    cheatMastery: safe.yctNotesProgress?.cheatMastery || {}
   });
   writeJson(VIDEO_PROGRESS_KEY, {
     watchedScenes: safe.videoProgress?.watchedScenes || {},
