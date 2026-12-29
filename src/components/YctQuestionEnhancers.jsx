@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Lightbulb,
   Loader2,
+  LogIn,
   Maximize2,
   Minimize2,
   RefreshCw,
@@ -20,7 +21,10 @@ import {
 } from 'lucide-react';
 import { getApiBase, isApiAvailable } from '../utils/runtimeEnv';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
-import { renderClientYctCrop, renderClientYctPage } from '../utils/clientYctPdf';
+import { clearClientPdfCache, renderClientYctCrop, renderClientYctPage } from '../utils/clientYctPdf';
+
+// Remember volumes whose server-side crop/page endpoint failed in this session so subsequent cards jump straight to browser Drive crop
+const serverCropUnavailableVols = new Set();
 
 export const SOURCE_PDF_FALLBACK = {
   'Vol-I': {
@@ -284,7 +288,12 @@ export function QuestionTypeTags({ meta }) {
  */
 export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpenFullPage }) {
   const workspace = useGoogleWorkspace();
+  const drivePdf = resolveSourcePdf(q.volume);
+  const apiReady = isApiAvailable();
+  const initialMode = apiReady && !serverCropUnavailableVols.has(drivePdf.volumeKey) ? 'server' : 'browser';
+
   const [open, setOpen] = useState(Boolean(autoOpen));
+  const [cropMode, setCropMode] = useState(initialMode); // 'server' | 'browser'
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -293,13 +302,13 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
   const [clientCropUrl, setClientCropUrl] = useState('');
   const [clientLoading, setClientLoading] = useState(false);
 
-  const apiReady = isApiAvailable();
   const baseCropUrl = buildYctCropUrl(q, part);
-  const drivePdf = resolveSourcePdf(q.volume);
   const accessToken = workspace?.accessToken || null;
 
   useEffect(() => {
+    const nextMode = apiReady && !serverCropUnavailableVols.has(drivePdf.volumeKey) ? 'server' : 'browser';
     setOpen(Boolean(autoOpen));
+    setCropMode(nextMode);
     setLoaded(false);
     setFailed(false);
     setErrorMsg('');
@@ -307,18 +316,22 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
     setClientCropUrl('');
     setClientLoading(false);
     setRetryTick(0);
-  }, [q.id, part, autoOpen]);
+  }, [q.id, part, autoOpen, apiReady, drivePdf.volumeKey]);
 
-  // Browser-side live cropping on static hosts (Vercel) using Google Drive PDF Range requests
+  // Browser-side live cropping from Google Drive (used on static hosts OR whenever server crop is unavailable)
   useEffect(() => {
-    if (!open || apiReady || !baseCropUrl) return undefined;
+    if (!open || cropMode !== 'browser' || !baseCropUrl) return undefined;
     let active = true;
 
     if (!accessToken) {
       setClientLoading(false);
       setNeedsDriveAuth(true);
       setFailed(true);
-      setErrorMsg('Tap "Connect Drive" once to crop live from the original PDF.');
+      setErrorMsg(
+        workspace?.user
+          ? 'Google Drive access is needed (~1 hr session). Tap "Connect Google Drive" to crop in your browser.'
+          : 'Sign in with Google Drive to crop this exact question right in your browser.'
+      );
       return undefined;
     }
 
@@ -346,7 +359,7 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
         setFailed(true);
         if (err?.code === 'NEED_DRIVE_AUTH') {
           setNeedsDriveAuth(true);
-          setErrorMsg(err.message || 'Drive access expired. Tap "Reconnect Drive" to load live crops.');
+          setErrorMsg(err.message || 'Drive access expired. Tap "Connect Google Drive" to load live crops.');
         } else {
           setNeedsDriveAuth(false);
           setErrorMsg(err?.message || `Could not crop p.${q.page} Q${q.yctNumber}.`);
@@ -356,14 +369,15 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
     return () => {
       active = false;
     };
-  }, [open, apiReady, baseCropUrl, accessToken, q.volume, q.page, q.yctNumber, part, retryTick]);
+  }, [open, cropMode, baseCropUrl, accessToken, q.volume, q.page, q.yctNumber, part, retryTick, workspace?.user]);
 
   if (!baseCropUrl) return null;
-  const imgSrc = apiReady
-    ? retryTick > 0
-      ? `${baseCropUrl}&r=${retryTick}`
-      : baseCropUrl
-    : clientCropUrl;
+  const imgSrc =
+    cropMode === 'server'
+      ? retryTick > 0
+        ? `${baseCropUrl}&r=${retryTick}`
+        : baseCropUrl
+      : clientCropUrl;
 
   const isAnswer = part === 'answer';
   const label = isAnswer
@@ -371,14 +385,33 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
     : 'Original PDF Question & Diagram Crop';
 
   const handleConnectDrive = async () => {
-    if (!workspace?.refreshDriveAuth) return;
     setErrorMsg('');
-    const ok = await workspace.refreshDriveAuth();
+    const action = workspace?.user ? workspace?.refreshDriveAuth : workspace?.signIn;
+    if (!action) {
+      setErrorMsg('Google Drive login is unavailable in this session.');
+      return;
+    }
+    const ok = await action();
     if (ok) {
+      clearClientPdfCache();
+      setCropMode('browser');
       setNeedsDriveAuth(false);
       setFailed(false);
+      setClientCropUrl('');
       setRetryTick((t) => t + 1);
+    } else if (workspace?.authNotice) {
+      setErrorMsg(workspace.authNotice);
     }
+  };
+
+  const handleRetryCrop = () => {
+    if (cropMode === 'browser') {
+      clearClientPdfCache();
+    }
+    setFailed(false);
+    setLoaded(false);
+    setErrorMsg('');
+    setRetryTick((t) => t + 1);
   };
 
   return (
@@ -392,45 +425,57 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
           {open ? <EyeOff size={13} /> : <Eye size={13} />}
           <span>{open ? `Hide ${label}` : `Show ${label}`}</span>
         </button>
-        {onOpenFullPage && (
-          <button
-            type="button"
-            className="yct-crop-page-link"
-            onClick={() => onOpenFullPage(q)}
-          >
-            <FileImage size={12} /> Full Page {q.page}
-          </button>
-        )}
+        <div className="yct-crop-head-actions">
+          {open && cropMode === 'browser' && !accessToken && (
+            <button
+              type="button"
+              className="yct-crop-drive-link"
+              onClick={handleConnectDrive}
+              disabled={workspace?.isLoggingIn}
+            >
+              <LogIn size={12} /> {workspace?.isLoggingIn ? 'Connecting…' : 'Connect Drive'}
+            </button>
+          )}
+          {onOpenFullPage && (
+            <button
+              type="button"
+              className="yct-crop-page-link"
+              onClick={() => onOpenFullPage(q)}
+            >
+              <FileImage size={12} /> Full Page {q.page}
+            </button>
+          )}
+        </div>
       </div>
 
       {open && (
         <div className="yct-crop-stage">
-          {((apiReady && !loaded && !failed) || (!apiReady && clientLoading && !failed)) && (
+          {((cropMode === 'server' && !loaded && !failed) || (cropMode === 'browser' && clientLoading && !failed)) && (
             <div className="yct-crop-loading">
-              <Loader2 size={15} className="yct-spin" /> Cropping exact {isAnswer ? 'answer' : 'question'} from {q.volume || 'PDF'} p.{q.page}…
+              <Loader2 size={15} className="yct-spin" /> Cropping exact {isAnswer ? 'answer' : 'question'} from {q.volume || 'PDF'} p.{q.page}{cropMode === 'browser' ? ' (via Google Drive)' : ''}…
             </div>
           )}
           {failed ? (
             <div className="yct-crop-error">
               <span>{errorMsg || `Could not load crop for p.${q.page} Q${q.yctNumber}.`}</span>
-              {needsDriveAuth ? (
-                <button type="button" onClick={handleConnectDrive} disabled={workspace?.isLoggingIn}>
-                  <RefreshCw size={12} className={workspace?.isLoggingIn ? 'yct-spin' : ''} />
-                  {workspace?.isLoggingIn ? 'Connecting…' : 'Connect Drive'}
-                </button>
-              ) : (
+              {(needsDriveAuth || !accessToken) && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setFailed(false);
-                    setLoaded(false);
-                    setErrorMsg('');
-                    setRetryTick((t) => t + 1);
-                  }}
+                  className="yct-drive-login-btn"
+                  onClick={handleConnectDrive}
+                  disabled={workspace?.isLoggingIn}
                 >
-                  <RefreshCw size={12} /> Retry
+                  {workspace?.isLoggingIn ? <Loader2 size={12} className="yct-spin" /> : <LogIn size={12} />}
+                  {workspace?.isLoggingIn
+                    ? 'Connecting Drive…'
+                    : workspace?.user
+                    ? 'Connect Google Drive'
+                    : 'Login with Google Drive'}
                 </button>
               )}
+              <button type="button" onClick={handleRetryCrop}>
+                <RefreshCw size={12} /> Retry
+              </button>
               {onOpenFullPage && (
                 <button type="button" onClick={() => onOpenFullPage(q)}>
                   Preview Page {q.page}
@@ -453,8 +498,23 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
                 className="yct-crop-img"
                 onLoad={() => setLoaded(true)}
                 onError={() => {
-                  setFailed(true);
-                  setErrorMsg(`Could not load crop for p.${q.page} Q${q.yctNumber}.`);
+                  if (cropMode === 'server') {
+                    // Auto-fallback to browser-side Google Drive cropping right here!
+                    serverCropUnavailableVols.add(drivePdf.volumeKey);
+                    setLoaded(false);
+                    setFailed(false);
+                    setErrorMsg('');
+                    setCropMode('browser');
+                    setRetryTick((t) => t + 1);
+                  } else {
+                    setFailed(true);
+                    setNeedsDriveAuth(!accessToken);
+                    setErrorMsg(
+                      accessToken
+                        ? `Could not display browser crop for p.${q.page} Q${q.yctNumber}.`
+                        : 'Connect Google Drive to crop this question directly in your browser.'
+                    );
+                  }
                 }}
                 loading="lazy"
               />
@@ -670,57 +730,76 @@ const ZOOM_LEVELS = [1, 1.25, 1.5, 2];
  */
 export function PdfPagePreviewModal({ modal, onClose }) {
   const workspace = useGoogleWorkspace();
-  const [pageNum, setPageNum] = useState(Number(modal?.page || 1));
-  const [pageInput, setPageInput] = useState(String(modal?.page || 1));
-  const [fullscreen, setFullscreen] = useState(false);
-  const [zoom, setZoom] = useState(1);
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
-  const [clientPageUrl, setClientPageUrl] = useState('');
-
   const apiReady = isApiAvailable();
   const accessToken = workspace?.accessToken || null;
   const totalPages = Number(modal?.totalPages || 1328);
   const volKey = modal?.volumeKey || 'Vol-I';
 
+  const [pageNum, setPageNum] = useState(Number(modal?.page || 1));
+  const [pageInput, setPageInput] = useState(String(modal?.page || 1));
+  const [pageMode, setPageMode] = useState(
+    apiReady && !serverCropUnavailableVols.has(volKey) ? 'server' : 'browser'
+  );
+  const [fullscreen, setFullscreen] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+  const [useIframeFallback, setUseIframeFallback] = useState(false);
+  const [browserErr, setBrowserErr] = useState('');
+  const [clientPageUrl, setClientPageUrl] = useState('');
+  const [retryTick, setRetryTick] = useState(0);
+
   useEffect(() => {
     if (!modal) return;
     const p = Math.max(1, Math.min(totalPages, Number(modal.page || 1)));
+    const startMode = apiReady && !serverCropUnavailableVols.has(volKey) ? 'server' : 'browser';
     setPageNum(p);
     setPageInput(String(p));
+    setPageMode(startMode);
     setZoom(1);
     setFullscreen(false);
     setImgLoaded(false);
     setClientPageUrl('');
-    setImgFailed(!apiReady && !accessToken);
-  }, [modal, totalPages, apiReady, accessToken]);
+    setBrowserErr('');
+    setUseIframeFallback(false);
+    setImgFailed(startMode === 'browser' && !accessToken);
+  }, [modal, totalPages, apiReady, accessToken, volKey]);
 
   useEffect(() => {
     setImgLoaded(false);
     setClientPageUrl('');
-    setImgFailed(!apiReady && !accessToken);
+    setBrowserErr('');
+    setUseIframeFallback(false);
+    setImgFailed(pageMode === 'browser' && !accessToken);
     setPageInput(String(pageNum));
-  }, [pageNum, volKey, apiReady, accessToken]);
+  }, [pageNum, volKey, pageMode, accessToken, retryTick]);
 
-  // Browser-side exact page rendering on static hosts (Vercel) when Drive is connected
+  // Browser-side exact page rendering via Google Drive (works on Vercel & when server PDF is unavailable)
   useEffect(() => {
-    if (!modal || apiReady || !accessToken) return undefined;
+    if (!modal || pageMode !== 'browser' || useIframeFallback) return undefined;
+    if (!accessToken) {
+      setImgFailed(true);
+      setBrowserErr('Connect Google Drive to view this exact page directly in your browser.');
+      return undefined;
+    }
     let active = true;
     setImgFailed(false);
     setImgLoaded(false);
+    setBrowserErr('');
     renderClientYctPage({ vol: volKey, page: pageNum, accessToken })
       .then((blobUrl) => {
         if (!active) return;
         setClientPageUrl(blobUrl);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return;
         setImgFailed(true);
+        setBrowserErr(err?.message || `Could not render ${volKey} page ${pageNum} from Google Drive.`);
       });
     return () => {
       active = false;
     };
-  }, [modal, apiReady, accessToken, volKey, pageNum]);
+  }, [modal, pageMode, useIframeFallback, accessToken, volKey, pageNum, retryTick]);
 
   useEffect(() => {
     if (!modal) return undefined;
@@ -740,7 +819,21 @@ export function PdfPagePreviewModal({ modal, onClose }) {
 
   if (!modal) return null;
 
-  const pageUrl = apiReady ? buildYctPageUrl(volKey, pageNum) : clientPageUrl;
+  const pageUrl = pageMode === 'server' ? buildYctPageUrl(volKey, pageNum) : clientPageUrl;
+
+  const handleModalConnectDrive = async () => {
+    const action = workspace?.user ? workspace?.refreshDriveAuth : workspace?.signIn;
+    if (!action) return;
+    const ok = await action();
+    if (ok) {
+      clearClientPdfCache();
+      setPageMode('browser');
+      setUseIframeFallback(false);
+      setImgFailed(false);
+      setBrowserErr('');
+      setRetryTick((t) => t + 1);
+    }
+  };
   const stepZoom = (delta) => {
     setZoom(prev => {
       const idx = ZOOM_LEVELS.indexOf(prev);
@@ -846,13 +939,52 @@ export function PdfPagePreviewModal({ modal, onClose }) {
             </div>
           )}
 
-          {imgFailed ? (
+          {useIframeFallback ? (
             <iframe
               src={modal.previewUrl}
               title={`${modal.title} — Page ${pageNum}`}
               className="yct-pdf-modal-iframe"
               allow="autoplay; fullscreen"
             />
+          ) : imgFailed ? (
+            <div className="yct-pdf-auth-card">
+              <FileImage size={34} />
+              <h3>Open Exact {volKey} Page {pageNum}</h3>
+              <p>
+                {browserErr ||
+                  'Connect your Google Drive account to render this exact page directly inside your browser.'}
+              </p>
+              <div className="yct-pdf-auth-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleModalConnectDrive}
+                  disabled={workspace?.isLoggingIn}
+                >
+                  {workspace?.isLoggingIn ? <Loader2 size={15} className="yct-spin" /> : <LogIn size={15} />}
+                  {workspace?.isLoggingIn
+                    ? 'Connecting Drive…'
+                    : workspace?.user
+                    ? 'Connect Google Drive'
+                    : 'Login with Google Drive'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setUseIframeFallback(true)}
+                >
+                  Drive Embed Preview
+                </button>
+                <a
+                  href={modal.viewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-secondary"
+                >
+                  <ExternalLink size={14} /> Open in Drive
+                </a>
+              </div>
+            </div>
           ) : pageUrl ? (
             <div
               className={`yctn-img-sheet ${fullscreen ? 'pure-full' : ''}`}
@@ -864,7 +996,15 @@ export function PdfPagePreviewModal({ modal, onClose }) {
                 alt={`${modal.title} — Exact PDF Page ${pageNum}`}
                 className={`yctn-page-img ${fullscreen && zoom === 1 ? 'contain-full' : ''}`}
                 onLoad={() => setImgLoaded(true)}
-                onError={() => setImgFailed(true)}
+                onError={() => {
+                  if (pageMode === 'server') {
+                    serverCropUnavailableVols.add(volKey);
+                    setImgLoaded(false);
+                    setPageMode('browser');
+                  } else {
+                    setImgFailed(true);
+                  }
+                }}
               />
             </div>
           ) : null}

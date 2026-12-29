@@ -33,6 +33,11 @@ const pageUrlCache = new Map(); // `${vol}:${page}` -> blobUrl (LRU max 24)
 const cropUrlCache = new Map(); // `${vol}:${page}:${yct}:${part}` -> blobUrl (LRU max 80)
 const inFlight = new Map();
 
+export function clearClientPdfCache() {
+  docCache.clear();
+  layoutCache.clear();
+}
+
 function normalizeVol(vol) {
   const s = String(vol || '').trim().toLowerCase();
   if (s === 'vol-ii' || s === 'vol2' || s === 'ii' || s === '2') return 'Vol-II';
@@ -58,7 +63,7 @@ async function withLock(key, fn) {
 }
 
 function makeAuthError(message) {
-  const err = new Error(message || 'Connect Google Drive to load live PDF crops.');
+  const err = new Error(message || 'Connect Google Drive to load live browser PDF crops.');
   err.code = 'NEED_DRIVE_AUTH';
   return err;
 }
@@ -70,36 +75,173 @@ function isDriveAuthErr(err) {
     err?.code === 'NEED_DRIVE_AUTH' ||
     status === 401 ||
     status === 403 ||
-    /\b401\b|\b403\b|Invalid Credentials|unauthorized/i.test(msg)
+    /\b401\b|\b403\b|Invalid Credentials|UNAUTHENTICATED|unauthorized|insufficient.*scope/i.test(msg)
   );
+}
+
+function isNetworkFetchErr(err) {
+  const msg = String(err?.message || '');
+  return err?.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(msg);
+}
+
+async function fetchDriveRangeBytes(url, accessToken, begin, end) {
+  const rangeEnd = Math.max(begin, end - 1);
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Range: `bytes=${begin}-${rangeEnd}`
+        },
+        cache: 'no-store'
+      });
+      if (res.status === 401 || res.status === 403) {
+        throw makeAuthError('Google Drive login expired (~1 hr). Tap "Connect Google Drive" to continue browser cropping.');
+      }
+      if (!res.ok) {
+        const err = new Error(`Google Drive returned HTTP ${res.status}.`);
+        err.status = res.status;
+        throw err;
+      }
+      const buf = await res.arrayBuffer();
+      return { status: res.status, data: new Uint8Array(buf) };
+    } catch (err) {
+      lastErr = err;
+      if (isDriveAuthErr(err)) throw err;
+    }
+  }
+  throw lastErr || new Error('Failed to fetch PDF chunk from Google Drive.');
+}
+
+class DrivePdfRangeTransport extends pdfjsLib.PDFDataRangeTransport {
+  constructor(length, initialData, url, accessToken) {
+    super(length, initialData, true);
+    this._url = url;
+    this._token = accessToken;
+    this._aborted = false;
+  }
+
+  requestDataRange(begin, end) {
+    if (this._aborted) return;
+    fetchDriveRangeBytes(this._url, this._token, begin, end)
+      .then((res) => {
+        if (this._aborted) return;
+        this.onDataRange(begin, res.data);
+      })
+      .catch(() => {
+        // Errors surface cleanly when the page/doc promise settles or on next retry
+      });
+  }
+
+  abort() {
+    this._aborted = true;
+  }
+}
+
+async function openDrivePdfDocument(vol, accessToken) {
+  const meta = YCT_VOL_DRIVE_FILES[vol];
+  const fileId = encodeURIComponent(meta.driveFileId);
+  const metaUrl = `${DRIVE_API}/files/${fileId}?fields=id,size,name,mimeType&supportsAllDrives=true`;
+  const mediaUrl = `${DRIVE_API}/files/${fileId}?alt=media&supportsAllDrives=true`;
+
+  // 1) Probe metadata first so expired tokens / missing access produce clear auth prompts instead of "Failed to fetch"
+  let totalSize = 0;
+  try {
+    const metaRes = await fetch(metaUrl, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store'
+    });
+    if (metaRes.status === 401 || metaRes.status === 403) {
+      throw makeAuthError('Google Drive session expired or lacks access. Tap "Connect Google Drive" to sign in again.');
+    }
+    if (!metaRes.ok) {
+      const err = new Error(`Could not access ${vol} in Google Drive (HTTP ${metaRes.status}).`);
+      err.status = metaRes.status;
+      throw err;
+    }
+    const info = await metaRes.json().catch(() => ({}));
+    totalSize = Number(info?.size || 0);
+  } catch (err) {
+    if (isDriveAuthErr(err)) throw err;
+    if (isNetworkFetchErr(err)) {
+      throw makeAuthError(
+        'Could not connect to Google Drive from this browser. Tap "Connect Google Drive" to refresh access, or open the PDF in Drive.'
+      );
+    }
+    throw err;
+  }
+
+  // 2) Try fast Range streaming via custom transport (downloads only the exact page needed)
+  if (totalSize > 0 && typeof pdfjsLib.PDFDataRangeTransport === 'function') {
+    try {
+      const initialChunkSize = Math.min(65536, totalSize);
+      const first = await fetchDriveRangeBytes(mediaUrl, accessToken, 0, initialChunkSize);
+      if (first.status === 206) {
+        const transport = new DrivePdfRangeTransport(totalSize, first.data, mediaUrl, accessToken);
+        return await pdfjsLib.getDocument({
+          range: transport,
+          length: totalSize,
+          rangeChunkSize: 131072,
+          disableAutoFetch: true,
+          disableStream: true,
+          verbosity: 0
+        }).promise;
+      }
+      // Server returned full 200 instead of 206 — reuse already-downloaded bytes!
+      if (first.status === 200 && first.data.byteLength > 0) {
+        return await pdfjsLib.getDocument({
+          data: first.data,
+          verbosity: 0
+        }).promise;
+      }
+    } catch (err) {
+      if (isDriveAuthErr(err)) throw err;
+      // Fall through to full fetch fallback if Range requests were blocked by browser/proxy
+    }
+  }
+
+  // 3) Fallback: standard authenticated full GET -> ArrayBuffer
+  try {
+    const fullRes = await fetch(mediaUrl, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store'
+    });
+    if (fullRes.status === 401 || fullRes.status === 403) {
+      throw makeAuthError('Google Drive session expired. Tap "Connect Google Drive" to load live crops.');
+    }
+    if (!fullRes.ok) {
+      throw new Error(`Google Drive PDF download failed (HTTP ${fullRes.status}).`);
+    }
+    const data = new Uint8Array(await fullRes.arrayBuffer());
+    return await pdfjsLib.getDocument({ data, verbosity: 0 }).promise;
+  } catch (err) {
+    if (isDriveAuthErr(err)) throw err;
+    if (isNetworkFetchErr(err)) {
+      throw makeAuthError(
+        'Browser blocked direct Google Drive PDF fetch. Tap "Connect Google Drive" to retry or open the PDF in Drive.'
+      );
+    }
+    throw err;
+  }
 }
 
 async function getPdfDoc(vol, accessToken) {
   if (!accessToken) {
-    throw makeAuthError('Tap "Connect Drive" once to crop directly from your Google Drive PDF.');
+    throw makeAuthError('Sign in with Google Drive to crop this exact question right in your browser.');
   }
-  const meta = YCT_VOL_DRIVE_FILES[vol];
   const cached = docCache.get(vol);
   if (cached && cached.token === accessToken) {
     return cached.promise;
   }
 
-  const url = `${DRIVE_API}/files/${encodeURIComponent(meta.driveFileId)}?alt=media&supportsAllDrives=true`;
-  const loadingTask = pdfjsLib.getDocument({
-    url,
-    httpHeaders: {
-      Authorization: `Bearer ${accessToken}`
-    },
-    rangeChunkSize: 65536,
-    disableAutoFetch: true,
-    disableStream: true,
-    verbosity: 0
-  });
-
-  const promise = loadingTask.promise.catch((err) => {
+  const promise = openDrivePdfDocument(vol, accessToken).catch((err) => {
     docCache.delete(vol);
     if (isDriveAuthErr(err)) {
-      throw makeAuthError('Google Drive session expired (~1 hr). Tap "Reconnect Drive" to load live crops.');
+      throw makeAuthError(err.message || 'Google Drive session expired (~1 hr). Tap "Connect Google Drive" to load live crops.');
     }
     throw err;
   });
