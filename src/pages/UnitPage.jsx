@@ -17,12 +17,16 @@ import {
   FileText,
   Sparkles,
   Activity,
-  GraduationCap
+  GraduationCap,
+  Play
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import YctPracticePanel from '../components/YctPracticePanel';
 import YctNotesPanel from '../components/YctNotesPanel';
+import UnitSprintBanner from '../components/UnitSprintBanner';
+import { startCountdownSession } from '../utils/studyMonitor';
+import { recordStudyHeartbeat } from '../utils/studyNotifications';
 
 const UnitCheatSheetPanel = lazy(() => import('../components/UnitCheatSheetPanel'));
 const PowerSystemLabPanel = lazy(() => import('../components/PowerSystemLabPanel'));
@@ -174,6 +178,14 @@ export default function UnitPage() {
           </div>
         </div>
       </div>
+
+      {/* Fixed-Deadline Unit Sprint (auto-compresses daily minutes, never extends days!) */}
+      <UnitSprintBanner
+        unitNumber={unit.unitNumber}
+        unitRoman={unit.romanNumeral}
+        unitTitle={unit.title}
+        onSwitchTab={(tab) => switchTab(tab)}
+      />
 
       {/* Unit Subnav Switcher (Syllabus Topics | YCT Questions | Animated Videos on Unit V) */}
       <div className="unit-subnav-bar" role="tablist" aria-label={`Unit ${unit.romanNumeral} menus`}>
@@ -379,8 +391,27 @@ export default function UnitPage() {
                     <PlayCircle size={14} /> Watch Video
                   </Link>
                 )}
-                <Link to={`/topic/${t.slug}`} className="btn btn-primary btn-sm">
-                  Study Topic <ArrowRight size={14} />
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    recordStudyHeartbeat();
+                    startCountdownSession({
+                      id: `topic_${t.slug}`,
+                      title: `Topic ${unit.romanNumeral}.${idx + 1}: ${t.title}`,
+                      subtitle: `Unit ${unit.romanNumeral} focused topic study`,
+                      targetMinutes: 25,
+                      route: `/topic/${t.slug}`,
+                      unitNumber: unit.unitNumber,
+                      topicSlug: t.slug
+                    });
+                    navigate(`/topic/${t.slug}`);
+                  }}
+                >
+                  <Play size={13} /> Start 25m
+                </button>
+                <Link to={`/topic/${t.slug}`} className="btn btn-secondary btn-sm">
+                  Study <ArrowRight size={14} />
                 </Link>
               </div>
             </div>

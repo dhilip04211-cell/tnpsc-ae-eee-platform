@@ -18,6 +18,8 @@ import {
   setSmartPlanDuration,
   toggleSmartPlanBlock
 } from '../utils/smartDailyPlan';
+import { startCountdownSession } from '../utils/studyMonitor';
+import { recordStudyHeartbeat } from '../utils/studyNotifications';
 
 function blockIcon(type) {
   if (type === 'mistakes') return <RotateCcw size={16} />;
@@ -144,16 +146,42 @@ export default function SmartDailyPlannerCard({ units = [], recentMocks = [] }) 
                 type="button"
                 className="btn btn-sm btn-primary smart-launch-btn"
                 disabled={launchingDrill}
-                onClick={() => handleQuickDrill(block)}
+                onClick={() => {
+                  recordStudyHeartbeat();
+                  startCountdownSession({
+                    id: `sp_${block.id}`,
+                    title: block.title,
+                    subtitle: block.subtitle,
+                    targetMinutes: Math.max(5, Number(block.minutes || 10)),
+                    route: block.to,
+                    unitNumber: block.unitNumber || null
+                  });
+                  handleQuickDrill(block);
+                }}
               >
                 <Play size={13} />
-                <span>{launchingDrill ? 'Loading…' : block.ctaLabel}</span>
+                <span>{launchingDrill ? 'Loading…' : 'Start'}</span>
               </button>
             ) : (
-              <Link to={block.to} className="btn btn-sm btn-secondary smart-launch-btn">
+              <button
+                type="button"
+                className="btn btn-sm btn-primary smart-launch-btn"
+                onClick={() => {
+                  recordStudyHeartbeat();
+                  startCountdownSession({
+                    id: `sp_${block.id}`,
+                    title: block.title,
+                    subtitle: block.subtitle,
+                    targetMinutes: Math.max(5, Number(block.minutes || 10)),
+                    route: block.to,
+                    unitNumber: block.unitNumber || null
+                  });
+                  navigate(block.to);
+                }}
+              >
                 <Play size={13} />
-                <span>{block.ctaLabel}</span>
-              </Link>
+                <span>Start</span>
+              </button>
             )}
           </div>
         ))}

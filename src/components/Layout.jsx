@@ -16,7 +16,8 @@ import {
   Home,
   FolderOpen,
   Cloud,
-  Search
+  Search,
+  Activity
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { usePWAInstall } from '../hooks/usePWAInstall';
@@ -26,6 +27,8 @@ import OfflineIndicator from './OfflineIndicator';
 import GlobalSearchModal from './GlobalSearchModal';
 import AccountProfilePopover from './AccountProfilePopover';
 import StudyNotificationDaemon from './StudyNotificationDaemon';
+import NotificationBellPopover from './NotificationBellPopover';
+import ActiveSessionBar from './ActiveSessionBar';
 
 function getMobileTitle(pathname) {
   if (pathname === '/') return 'AE EEE Prep';
@@ -41,6 +44,7 @@ function getMobileTitle(pathname) {
   if (pathname.startsWith('/revision')) return 'Revision';
   if (pathname.startsWith('/library')) return 'Drive Library';
   if (pathname.startsWith('/reader/')) return 'Reader';
+  if (pathname.startsWith('/monitor')) return 'Study Monitor';
   return 'AE EEE Prep';
 }
 
@@ -96,9 +100,14 @@ export default function Layout({ children }) {
     setInstallModalOpen(true);
   };
 
+  const overallPct = units.length
+    ? Math.round(units.reduce((sum, u) => sum + Number(u.completionPct || 0), 0) / units.length)
+    : 0;
+
   return (
     <div className={`app-shell ${isFullFocusRoute ? 'exam-route-shell' : ''} ${isReaderRoute ? 'reader-route-shell' : ''}`}>
       <StudyNotificationDaemon />
+      <ActiveSessionBar />
       {mobileOpen && (
         <div
           className="sidebar-backdrop"
@@ -147,6 +156,10 @@ export default function Layout({ children }) {
           <NavLink to="/library" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <FolderOpen size={17} />
             <span>Drive Library &amp; Sync</span>
+          </NavLink>
+          <NavLink to="/monitor" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+            <Activity size={17} />
+            <span>Monitor &amp; Progress</span>
           </NavLink>
 
           <div className="nav-section-label">Official Syllabus (10 Units)</div>
@@ -216,6 +229,21 @@ export default function Layout({ children }) {
           </div>
 
           <div className="topbar-right">
+            <Link
+              to="/monitor?tab=progress"
+              className="topbar-prog-btn"
+              title="Open Whole-App Diagrammatic Progress"
+              aria-label={`Overall progress ${overallPct}%. Open Progress Diagrams.`}
+            >
+              <div className="topbar-prog-meta">
+                <span>Progress</span>
+                <strong>{overallPct}%</strong>
+              </div>
+              <div className="topbar-prog-track">
+                <div className="topbar-prog-fill" style={{ width: `${overallPct}%` }} />
+              </div>
+            </Link>
+            <NotificationBellPopover />
             <button
               type="button"
               className="gsearch-trigger-btn"
@@ -303,6 +331,13 @@ export default function Layout({ children }) {
               <FileQuestion size={20} />
             </span>
             <span className="bottom-nav-label">PYQs</span>
+          </NavLink>
+
+          <NavLink to="/monitor" className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
+            <span className="bottom-nav-icon-pill">
+              <Activity size={20} />
+            </span>
+            <span className="bottom-nav-label">Monitor</span>
           </NavLink>
 
           <NavLink to="/practice" className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>

@@ -1,0 +1,952 @@
+/**
+ * Study Monitor, Live Countdowns, Fixed-Deadline Unit Sprints (NO extending days!),
+ * Wellbeing Tracker & Whole-App Diagrammatic Analytics Engine.
+ * Stored locally under ae_eee_study_monitor_v1 and automatically included in daily Firebase backups.
+ */
+
+import { getLocalDateKey, loadStudyGoals } from './studyGoals';
+import { getPyqBatchProgress, loadNotifState, fireLocalNotification } from './studyNotifications';
+import { loadMistakesStore, isMistakeMastered } from './mistakeNotebook';
+
+export const MONITOR_STORAGE_KEY = 'ae_eee_study_monitor_v1';
+
+export const DEFAULT_UNIT_SPRINT_DAYS = {
+  1: 3, // Circuit Analysis
+  2: 2, // Electromagnetic Fields
+  3: 2, // Signals & Systems
+  4: 4, // Electrical Machines
+  5: 2, // Measurements & Instrumentation
+  6: 4, // Power Systems (user's 4-day example!)
+  7: 3, // Control Systems
+  8: 3, // Digital & Analog Electronics
+  9: 3, // Power Electronics & Drives
+  10: 2 // Engineering Mathematics / Utilization
+};
+
+export function getUnitSubTabDefinitions(unitNumber) {
+  const n = Number(unitNumber);
+  const tabs = [
+    { id: 'syllabus', label: 'Syllabus Topics & Notes', estMinutes: 90, route: `/unit/${n}` },
+    { id: 'yct', label: 'YCT Questions Practice', estMinutes: 120, route: `/unit/${n}?tab=yct` },
+    { id: 'notes', label: 'YCT Capsule Notes', estMinutes: 60, route: `/unit/${n}?tab=notes` },
+    { id: 'cheatsheet', label: '1-Page Cheat Sheet', estMinutes: 35, route: `/unit/${n}?tab=cheatsheet` }
+  ];
+  if (n === 6) {
+    tabs.push(
+      { id: 'powerlab', label: 'Power Lab (11 Labs + Mock)', estMinutes: 150, route: '/unit/6?tab=powerlab' },
+      { id: 'aulinks', label: 'AU Notes & Links', estMinutes: 45, route: '/unit/6?tab=aulinks' }
+    );
+  }
+  return tabs;
+}
+
+export const DEFAULT_MONITOR_STATE = {
+  activeSession: null, // { id, title, subtitle, route, unitNumber, subTab, topicSlug, targetMinutes, remainingSec, status: 'running'|'paused'|'done', startedAt, lastTickAt, lastReminderAt, completedAt }
+  completedSessions: [], // recent 40 completed sessions
+  unitSprints: {}, // { [unitNumber]: { unitNumber, totalDays, startedAt, deadlineAt, baseMinutesPerDay, subTabs: {}, topics: {}, lastReminderAt } }
+  wellbeingByDate: {}, // { 'YYYY-MM-DD': { activeMinutes, focusMinutes, breakCount, lateNightMinutes, continuousFocusMin, hourlyMinutes: {}, lastBreakAt, lastEyeReminderAt, lastLateReminderAt, lastFatigueReminderAt, sessionsCompleted } }
+  dailyGoalMinutes: 180
+};
+
+function pruneDateMap(m = {}, keepDays = 21) {
+  const keys = Object.keys(m).sort();
+  if (keys.length <= keepDays) return m;
+  const out = {};
+  keys.slice(-keepDays).forEach((k) => { out[k] = m[k]; });
+  return out;
+}
+
+export function emitMonitorUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('ae-eee-monitor-updated', { detail: { at: Date.now() } }));
+  }
+}
+
+export function loadStudyMonitor() {
+  try {
+    const raw = localStorage.getItem(MONITOR_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_MONITOR_STATE };
+    return {
+      ...DEFAULT_MONITOR_STATE,
+      ...parsed,
+      activeSession: parsed.activeSession && typeof parsed.activeSession === 'object' ? parsed.activeSession : null,
+      completedSessions: Array.isArray(parsed.completedSessions) ? parsed.completedSessions.slice(0, 40) : [],
+      unitSprints: parsed.unitSprints && typeof parsed.unitSprints === 'object' ? parsed.unitSprints : {},
+      wellbeingByDate: parsed.wellbeingByDate && typeof parsed.wellbeingByDate === 'object' ? parsed.wellbeingByDate : {},
+      dailyGoalMinutes: Math.max(30, Number(parsed.dailyGoalMinutes || 180))
+    };
+  } catch {
+    return { ...DEFAULT_MONITOR_STATE };
+  }
+}
+
+export function saveStudyMonitor(next) {
+  const clean = {
+    ...DEFAULT_MONITOR_STATE,
+    ...next,
+    completedSessions: Array.isArray(next?.completedSessions) ? next.completedSessions.slice(0, 40) : [],
+    wellbeingByDate: pruneDateMap(next?.wellbeingByDate || {}, 21)
+  };
+  try {
+    localStorage.setItem(MONITOR_STORAGE_KEY, JSON.stringify(clean));
+  } catch {
+    // ignore storage quota errors
+  }
+  emitMonitorUpdated();
+  return clean;
+}
+
+export function formatCountdownMMSS(totalSec) {
+  const s = Math.max(0, Math.floor(Number(totalSec || 0)));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+export function formatMinutesReadable(mins) {
+  const m = Math.max(0, Math.round(Number(mins || 0)));
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r > 0 ? `${h}h ${r}m` : `${h}h`;
+}
+
+// ---------------------------------------------------------------------------
+// 1. Live Study Countdown Session (Dashboard blocks, Unit sub-tabs, Topics)
+// ---------------------------------------------------------------------------
+
+export function getLiveRemainingSec(session, nowMs = Date.now()) {
+  if (!session) return 0;
+  if (session.status !== 'running') return Math.max(0, Math.floor(Number(session.remainingSec || 0)));
+  const lastMs = session.lastTickAt ? new Date(session.lastTickAt).getTime() : nowMs;
+  const elapsed = Math.max(0, Math.floor((nowMs - lastMs) / 1000));
+  return Math.max(0, Math.floor(Number(session.remainingSec || 0)) - elapsed);
+}
+
+export function startCountdownSession({
+  id,
+  title,
+  subtitle = '',
+  targetMinutes = 25,
+  route = '/',
+  unitNumber = null,
+  subTab = '',
+  topicSlug = ''
+}) {
+  const cur = loadStudyMonitor();
+  const mins = Math.max(1, Math.min(240, Number(targetMinutes || 25)));
+  const nowIso = new Date().toISOString();
+
+  // Also stamp startedAt inside the unit sprint if tied to a unit sub-tab or topic
+  const unitSprints = { ...(cur.unitSprints || {}) };
+  if (unitNumber && unitSprints[unitNumber]) {
+    const sp = { ...unitSprints[unitNumber] };
+    if (subTab) {
+      const prevSub = sp.subTabs?.[subTab] || {};
+      sp.subTabs = {
+        ...(sp.subTabs || {}),
+        [subTab]: { ...prevSub, startedAt: prevSub.startedAt || nowIso }
+      };
+    }
+    if (topicSlug) {
+      const prevTop = sp.topics?.[topicSlug] || {};
+      sp.topics = {
+        ...(sp.topics || {}),
+        [topicSlug]: { ...prevTop, startedAt: prevTop.startedAt || nowIso }
+      };
+    }
+    unitSprints[unitNumber] = sp;
+  }
+
+  return saveStudyMonitor({
+    ...cur,
+    unitSprints,
+    activeSession: {
+      id: String(id || `ses_${Date.now()}`),
+      title: String(title || 'Study Session'),
+      subtitle: String(subtitle || ''),
+      targetMinutes: mins,
+      remainingSec: mins * 60,
+      route: route && String(route).startsWith('/') ? route : '/',
+      unitNumber: unitNumber ? Number(unitNumber) : null,
+      subTab: String(subTab || ''),
+      topicSlug: String(topicSlug || ''),
+      status: 'running',
+      startedAt: nowIso,
+      lastTickAt: nowIso,
+      lastReminderAt: nowIso
+    }
+  });
+}
+
+export function pauseCountdownSession() {
+  const cur = loadStudyMonitor();
+  if (!cur.activeSession) return cur;
+  const rem = getLiveRemainingSec(cur.activeSession);
+  return saveStudyMonitor({
+    ...cur,
+    activeSession: {
+      ...cur.activeSession,
+      remainingSec: rem,
+      status: 'paused',
+      lastTickAt: new Date().toISOString(),
+      lastReminderAt: new Date().toISOString()
+    }
+  });
+}
+
+export function resumeCountdownSession() {
+  const cur = loadStudyMonitor();
+  if (!cur.activeSession) return cur;
+  const nowIso = new Date().toISOString();
+  return saveStudyMonitor({
+    ...cur,
+    activeSession: {
+      ...cur.activeSession,
+      status: 'running',
+      lastTickAt: nowIso,
+      lastReminderAt: nowIso
+    }
+  });
+}
+
+export function cancelCountdownSession() {
+  const cur = loadStudyMonitor();
+  return saveStudyMonitor({ ...cur, activeSession: null });
+}
+
+export function completeCountdownSession() {
+  const cur = loadStudyMonitor();
+  const ses = cur.activeSession;
+  if (!ses) return cur;
+
+  const rem = getLiveRemainingSec(ses);
+  const spentMin = Math.max(1, Math.round((ses.targetMinutes * 60 - rem) / 60));
+  const nowIso = new Date().toISOString();
+  const todayKey = getLocalDateKey();
+
+  // Credit minutes into today's wellbeing log
+  const day = { ...(cur.wellbeingByDate?.[todayKey] || {}) };
+  day.sessionsCompleted = Number(day.sessionsCompleted || 0) + 1;
+
+  // Also credit into unit sprint if applicable
+  const unitSprints = { ...(cur.unitSprints || {}) };
+  if (ses.unitNumber && unitSprints[ses.unitNumber]) {
+    const sp = { ...unitSprints[ses.unitNumber] };
+    if (ses.subTab) {
+      const prevSub = sp.subTabs?.[ses.subTab] || {};
+      sp.subTabs = {
+        ...(sp.subTabs || {}),
+        [ses.subTab]: {
+          ...prevSub,
+          done: true,
+          completedAt: nowIso,
+          minutesSpent: Number(prevSub.minutesSpent || 0) + spentMin
+        }
+      };
+    }
+    if (ses.topicSlug) {
+      const prevTop = sp.topics?.[ses.topicSlug] || {};
+      sp.topics = {
+        ...(sp.topics || {}),
+        [ses.topicSlug]: {
+          ...prevTop,
+          done: true,
+          completedAt: nowIso,
+          minutesSpent: Number(prevTop.minutesSpent || 0) + spentMin
+        }
+      };
+    }
+    unitSprints[ses.unitNumber] = sp;
+  }
+
+  const finishedRecord = {
+    id: ses.id,
+    title: ses.title,
+    route: ses.route,
+    unitNumber: ses.unitNumber,
+    subTab: ses.subTab,
+    spentMinutes: spentMin,
+    targetMinutes: ses.targetMinutes,
+    completedAt: nowIso
+  };
+
+  return saveStudyMonitor({
+    ...cur,
+    activeSession: null,
+    completedSessions: [finishedRecord, ...(cur.completedSessions || [])].slice(0, 40),
+    unitSprints,
+    wellbeingByDate: { ...(cur.wellbeingByDate || {}), [todayKey]: day }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 2. Fixed-Deadline Unit Sprints (NEVER increases days — compresses daily time!)
+// ---------------------------------------------------------------------------
+
+export function startUnitSprint(unitNumber, totalDaysOverride = null) {
+  const n = Number(unitNumber);
+  if (!n || n < 1 || n > 10) return loadStudyMonitor();
+  const cur = loadStudyMonitor();
+  const totalDays = Math.max(
+    1,
+    Math.min(14, Math.floor(Number(totalDaysOverride || DEFAULT_UNIT_SPRINT_DAYS[n] || 3)))
+  );
+  const defs = getUnitSubTabDefinitions(n);
+  const totalEstMinutes = defs.reduce((sum, t) => sum + t.estMinutes, 0);
+  const baseMinutesPerDay = Math.ceil(totalEstMinutes / totalDays);
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const deadlineIso = new Date(nowMs + totalDays * 86400000).toISOString();
+
+  const existing = cur.unitSprints?.[n] || {};
+  const subTabs = {};
+  defs.forEach((d) => {
+    subTabs[d.id] = existing.subTabs?.[d.id] || { done: false, minutesSpent: 0, startedAt: '' };
+  });
+
+  return saveStudyMonitor({
+    ...cur,
+    unitSprints: {
+      ...(cur.unitSprints || {}),
+      [n]: {
+        unitNumber: n,
+        totalDays,
+        startedAt: nowIso,
+        deadlineAt: deadlineIso,
+        baseMinutesPerDay,
+        subTabs,
+        topics: existing.topics || {},
+        lastReminderAt: ''
+      }
+    }
+  });
+}
+
+export function toggleUnitSprintSubTab(unitNumber, subTabId) {
+  const n = Number(unitNumber);
+  const cur = loadStudyMonitor();
+  const existing = cur.unitSprints?.[n];
+  if (!existing) {
+    // Auto-start sprint with default fixed days if user checks a sub-tab directly
+    startUnitSprint(n);
+    return toggleUnitSprintSubTab(n, subTabId);
+  }
+  const prevSub = existing.subTabs?.[subTabId] || {};
+  const nextDone = !prevSub.done;
+  const nextSub = {
+    ...prevSub,
+    done: nextDone,
+    completedAt: nextDone ? new Date().toISOString() : ''
+  };
+  return saveStudyMonitor({
+    ...cur,
+    unitSprints: {
+      ...(cur.unitSprints || {}),
+      [n]: {
+        ...existing,
+        subTabs: { ...(existing.subTabs || {}), [subTabId]: nextSub }
+      }
+    }
+  });
+}
+
+export function resetUnitSprint(unitNumber) {
+  const n = Number(unitNumber);
+  const cur = loadStudyMonitor();
+  const nextSprints = { ...(cur.unitSprints || {}) };
+  delete nextSprints[n];
+  return saveStudyMonitor({ ...cur, unitSprints: nextSprints });
+}
+
+export function computeUnitSprintStatus(sprint, nowMs = Date.now()) {
+  if (!sprint || !sprint.unitNumber) return null;
+  const defs = getUnitSubTabDefinitions(sprint.unitNumber);
+  const totalDays = Math.max(1, Number(sprint.totalDays || 3));
+  const startedMs = new Date(sprint.startedAt).getTime();
+  const deadlineMs = new Date(sprint.deadlineAt).getTime();
+
+  const elapsedMs = Math.max(0, nowMs - startedMs);
+  const remainingMs = Math.max(0, deadlineMs - nowMs);
+  const elapsedDays = Math.min(totalDays, elapsedMs / 86400000);
+  const remainingDaysExact = remainingMs / 86400000;
+  const remainingHours = Math.ceil(remainingMs / 3600000);
+  const currentDayNum = Math.min(totalDays, Math.floor(elapsedDays) + 1);
+
+  const tabs = defs.map((d) => {
+    const st = sprint.subTabs?.[d.id] || {};
+    return {
+      ...d,
+      done: Boolean(st.done),
+      startedAt: st.startedAt || '',
+      minutesSpent: Number(st.minutesSpent || 0),
+      completedAt: st.completedAt || ''
+    };
+  });
+
+  const subTabsDone = tabs.filter((t) => t.done).length;
+  const subTabsTotal = tabs.length;
+  const remainingTabs = tabs.filter((t) => !t.done);
+  const remainingEstMinutes = remainingTabs.reduce(
+    (sum, t) => sum + Math.max(15, t.estMinutes - Math.min(t.estMinutes - 15, t.minutesSpent)),
+    0
+  );
+  const completionPct = subTabsTotal ? Math.round((subTabsDone / subTabsTotal) * 100) : 0;
+
+  // FIXED-DEADLINE RULE: Never extend days — compress required daily minutes instead!
+  const effectiveDaysLeft = remainingMs > 0 ? Math.max(0.5, remainingDaysExact) : 0.5;
+  const requiredMinutesPerDay = remainingTabs.length === 0
+    ? 0
+    : Math.ceil(remainingEstMinutes / effectiveDaysLeft);
+  const baseMinutesPerDay = Math.max(
+    30,
+    Number(sprint.baseMinutesPerDay || Math.ceil(defs.reduce((s, d) => s + d.estMinutes, 0) / totalDays))
+  );
+  const extraMinutesPerDay = Math.max(0, requiredMinutesPerDay - baseMinutesPerDay);
+  const isOverdue = remainingTabs.length > 0 && remainingMs <= 0;
+
+  let urgency = 'on_track';
+  let statusLabel = 'On Track';
+  let compressionMessage = `Keep steady at ${formatMinutesReadable(requiredMinutesPerDay)}/day to finish all ${subTabsTotal} sub-tabs within ${totalDays} days.`;
+
+  if (remainingTabs.length === 0) {
+    urgency = 'completed';
+    statusLabel = 'Completed Inside Deadline!';
+    compressionMessage = `All ${subTabsTotal} sub-tabs completed within your fixed ${totalDays}-day sprint!`;
+  } else if (isOverdue) {
+    urgency = 'critical';
+    statusLabel = 'Deadline Hit — Catch Up Today';
+    compressionMessage = `Days are NOT extended. Complete the remaining ${remainingTabs.length} sub-tab(s) (${formatMinutesReadable(remainingEstMinutes)}) today in compressed blocks!`;
+  } else if (extraMinutesPerDay >= 60 || (remainingDaysExact <= 1 && remainingTabs.length >= 2)) {
+    urgency = 'critical';
+    statusLabel = `Schedule Compressed (+${formatMinutesReadable(extraMinutesPerDay)}/day)`;
+    compressionMessage = `Day ${currentDayNum}/${totalDays}: ${remainingTabs.length} sub-tab(s) left. Schedule increased from ${formatMinutesReadable(baseMinutesPerDay)} → ${formatMinutesReadable(requiredMinutesPerDay)}/day to finish INSIDE ${totalDays} days (no extra days added).`;
+  } else if (extraMinutesPerDay >= 20) {
+    urgency = 'tight';
+    statusLabel = `Tight Pace (+${formatMinutesReadable(extraMinutesPerDay)}/day)`;
+    compressionMessage = `Slightly behind plan. Add ${formatMinutesReadable(extraMinutesPerDay)}/day (${formatMinutesReadable(requiredMinutesPerDay)}/day total) to complete all notes & questions on time.`;
+  }
+
+  return {
+    unitNumber: sprint.unitNumber,
+    totalDays,
+    currentDayNum,
+    remainingHours,
+    remainingDaysExact,
+    remainingDaysLabel: isOverdue ? '0d left (Today!)' : remainingDaysExact >= 1 ? `${remainingDaysExact.toFixed(1)}d left` : `${remainingHours}h left`,
+    baseMinutesPerDay,
+    requiredMinutesPerDay,
+    extraMinutesPerDay,
+    remainingEstMinutes,
+    completionPct,
+    subTabsDone,
+    subTabsTotal,
+    tabs,
+    nextTab: remainingTabs[0] || null,
+    isOverdue,
+    urgency,
+    statusLabel,
+    compressionMessage,
+    deadlineAt: sprint.deadlineAt,
+    startedAt: sprint.startedAt
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 3. Wellbeing & Usage Tracking + Automated Reminder Checks
+// ---------------------------------------------------------------------------
+
+export function recordActiveStudyMinute() {
+  const cur = loadStudyMonitor();
+  const todayKey = getLocalDateKey();
+  const now = new Date();
+  const hourKey = String(now.getHours());
+  const isLateNight = now.getHours() >= 23 || now.getHours() < 5;
+
+  const day = { ...(cur.wellbeingByDate?.[todayKey] || {}) };
+  const hourly = { ...(day.hourlyMinutes || {}) };
+
+  day.activeMinutes = Number(day.activeMinutes || 0) + 1;
+  day.focusMinutes = Number(day.focusMinutes || 0) + 1;
+  day.continuousFocusMin = Number(day.continuousFocusMin || 0) + 1;
+  if (isLateNight) day.lateNightMinutes = Number(day.lateNightMinutes || 0) + 1;
+  hourly[hourKey] = Number(hourly[hourKey] || 0) + 1;
+  day.hourlyMinutes = hourly;
+
+  // Keep running countdown remainingSec synced on disk
+  let activeSession = cur.activeSession;
+  if (activeSession && activeSession.status === 'running') {
+    const rem = getLiveRemainingSec(activeSession);
+    activeSession = {
+      ...activeSession,
+      remainingSec: rem,
+      lastTickAt: now.toISOString()
+    };
+  }
+
+  return saveStudyMonitor({
+    ...cur,
+    activeSession,
+    wellbeingByDate: { ...(cur.wellbeingByDate || {}), [todayKey]: day }
+  });
+}
+
+export function recordBreakTaken() {
+  const cur = loadStudyMonitor();
+  const todayKey = getLocalDateKey();
+  const day = { ...(cur.wellbeingByDate?.[todayKey] || {}) };
+  day.breakCount = Number(day.breakCount || 0) + 1;
+  day.continuousFocusMin = 0;
+  day.lastBreakAt = new Date().toISOString();
+  return saveStudyMonitor({
+    ...cur,
+    wellbeingByDate: { ...(cur.wellbeingByDate || {}), [todayKey]: day }
+  });
+}
+
+export function updateDailyGoalMinutes(mins) {
+  const cur = loadStudyMonitor();
+  return saveStudyMonitor({ ...cur, dailyGoalMinutes: Math.max(30, Math.min(720, Number(mins || 180))) });
+}
+
+/**
+ * Called by StudyNotificationDaemon every 30s to fire:
+ *  - Countdown finished / paused reminders
+ *  - Fixed-deadline Unit Sprint compression reminders
+ *  - Wellbeing eye-break, late-night & fatigue reminders
+ */
+export async function checkMonitorAndWellbeingAlerts() {
+  const notifSt = loadNotifState();
+  if (!notifSt.enabled) return null;
+
+  const cur = loadStudyMonitor();
+  const nowMs = Date.now();
+  const now = new Date(nowMs);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const todayKey = getLocalDateKey();
+  const day = { ...(cur.wellbeingByDate?.[todayKey] || {}) };
+
+  // 1) Active Countdown Alerts
+  if (notifSt.countdownAlerts !== false && cur.activeSession) {
+    const ses = cur.activeSession;
+    const rem = getLiveRemainingSec(ses, nowMs);
+    const lastRemMs = ses.lastReminderAt ? new Date(ses.lastReminderAt).getTime() : 0;
+
+    if (ses.status === 'running' && rem === 0 && nowMs - lastRemMs >= 5 * 60 * 1000) {
+      saveStudyMonitor({
+        ...cur,
+        activeSession: { ...ses, remainingSec: 0, status: 'paused', lastReminderAt: now.toISOString() }
+      });
+      await fireLocalNotification({
+        id: `cd_done_${ses.id}`,
+        kind: 'countdown',
+        priority: 'high',
+        title: `⏱ Timer Complete: ${ses.title}`,
+        body: `Your ${ses.targetMinutes}-min countdown finished! Mark it complete or extend to keep momentum.`,
+        route: ses.route || '/monitor',
+        actionLabel: 'Review Session',
+        tag: `ae-cd-done-${ses.id}`
+      });
+      return 'countdown_done';
+    }
+
+    if (ses.status === 'paused' && nowMs - lastRemMs >= 20 * 60 * 1000) {
+      saveStudyMonitor({
+        ...cur,
+        activeSession: { ...ses, lastReminderAt: now.toISOString() }
+      });
+      await fireLocalNotification({
+        id: `cd_pause_${ses.id}`,
+        kind: 'countdown',
+        priority: 'high',
+        title: `⏸ Session Paused: ${ses.title}`,
+        body: `${formatCountdownMMSS(rem)} remaining! Resume now so your study block finishes on schedule.`,
+        route: ses.route || '/monitor',
+        actionLabel: 'Resume Now',
+        tag: `ae-cd-pause-${ses.id}`
+      });
+      return 'countdown_paused';
+    }
+  }
+
+  // 2) Fixed-Deadline Unit Sprint Compression Alerts (every 4 hours while waking)
+  if (nowMin >= 9 * 60 && nowMin <= 22 * 60) {
+    for (const key of Object.keys(cur.unitSprints || {})) {
+      const sp = cur.unitSprints[key];
+      const status = computeUnitSprintStatus(sp, nowMs);
+      if (!status || status.urgency === 'completed' || status.urgency === 'on_track') continue;
+      const lastMs = sp.lastReminderAt ? new Date(sp.lastReminderAt).getTime() : 0;
+      if (nowMs - lastMs >= 4 * 60 * 60 * 1000) {
+        saveStudyMonitor({
+          ...cur,
+          unitSprints: {
+            ...cur.unitSprints,
+            [key]: { ...sp, lastReminderAt: now.toISOString() }
+          }
+        });
+        await fireLocalNotification({
+          id: `sprint_${sp.unitNumber}`,
+          kind: 'sprint',
+          priority: 'high',
+          title: `🚨 Unit ${sp.unitNumber} Sprint Behind (${status.remainingDaysLabel})`,
+          body: `${status.compressionMessage}`,
+          route: status.nextTab?.route || `/unit/${sp.unitNumber}`,
+          actionLabel: `Open ${status.nextTab?.label || `Unit ${sp.unitNumber}`}`,
+          tag: `ae-sprint-${todayKey}-u${sp.unitNumber}`
+        });
+        return 'sprint';
+      }
+    }
+  }
+
+  // 3) Wellbeing Alerts (eye-break, late-night, daily overload)
+  if (notifSt.wellbeingAlerts !== false) {
+    const contMin = Number(day.continuousFocusMin || 0);
+    const lastEyeMs = day.lastEyeReminderAt ? new Date(day.lastEyeReminderAt).getTime() : 0;
+    if (contMin >= 50 && nowMs - lastEyeMs >= 50 * 60 * 1000) {
+      day.lastEyeReminderAt = now.toISOString();
+      saveStudyMonitor({ ...cur, wellbeingByDate: { ...(cur.wellbeingByDate || {}), [todayKey]: day } });
+      await fireLocalNotification({
+        id: 'wb_eye',
+        kind: 'wellbeing',
+        title: '🌿 50-Min Focus — Take a 2-Min Break',
+        body: 'Rest your eyes (20-20-20 rule), stretch your shoulders & drink water. Short breaks boost formula memory!',
+        route: '/monitor?tab=wellbeing',
+        actionLabel: 'Log Break',
+        tag: `ae-wb-eye-${todayKey}`
+      });
+      return 'wellbeing_eye';
+    }
+
+    const lastLateMs = day.lastLateReminderAt ? new Date(day.lastLateReminderAt).getTime() : 0;
+    if (nowMin >= 22 * 60 + 45 && nowMs - lastLateMs >= 3 * 60 * 60 * 1000) {
+      day.lastLateReminderAt = now.toISOString();
+      saveStudyMonitor({ ...cur, wellbeingByDate: { ...(cur.wellbeingByDate || {}), [todayKey]: day } });
+      await fireLocalNotification({
+        id: 'wb_sleep',
+        kind: 'wellbeing',
+        title: '🌙 Wind Down for Quality Sleep',
+        body: 'Sleep consolidates formulas better than late cramming. Wrap up in 15 mins and review mistakes fresh tomorrow!',
+        route: '/monitor?tab=wellbeing',
+        actionLabel: 'View Wellbeing',
+        tag: `ae-wb-sleep-${todayKey}`
+      });
+      return 'wellbeing_sleep';
+    }
+  }
+
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Whole-App Diagrammatic Analytics & Personal Improvement Logic Engine
+// ---------------------------------------------------------------------------
+
+function readSafeJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function buildMonitorAnalytics({ units = [], recentMocks = [], attendance = null } = {}) {
+  const monitor = loadStudyMonitor();
+  const goals = loadStudyGoals();
+  const notif = loadNotifState();
+  const pyqProg = getPyqBatchProgress();
+  const mistakeState = loadMistakesStore();
+  const yctProg = readSafeJson('ae_eee_yct1_progress_v1', { answers: {}, bookmarks: {} });
+  const yctNotes = readSafeJson('ae_eee_yct_notes_v1', { readPages: {}, bookmarks: {}, cheatMastery: {} });
+  const v5 = readSafeJson('ae_eee_unit5_videos_v1', { watchedScenes: {}, completedLessons: {} });
+  const vExtra = readSafeJson('ae_eee_extra_videos_v1', { watchedScenes: {}, completedLessons: {} });
+
+  const todayKey = getLocalDateKey();
+  const todayWb = monitor.wellbeingByDate?.[todayKey] || {};
+  const todayMinutes = Number(todayWb.activeMinutes || 0);
+  const goalMinutes = Number(monitor.dailyGoalMinutes || 180);
+
+  // YCT stats
+  const yctAnswers = Object.values(yctProg?.answers || {});
+  const yctAttempted = yctAnswers.length;
+  const yctCorrect = yctAnswers.filter((a) => a && a.isCorrect).length;
+  const yctWrong = Math.max(0, yctAttempted - yctCorrect);
+
+  // Mistakes notebook stats
+  const mistakeItems = Object.values(mistakeState?.items || {});
+  const unresolvedMistakes = mistakeItems.filter((m) => m && !isMistakeMastered(m)).length;
+  const clearedMistakes = Math.max(0, mistakeItems.length - unresolvedMistakes);
+
+  // Mock stats
+  const mockAttempted = recentMocks.reduce((s, m) => s + Number(m.total_questions || m.totalQuestions || 0), 0);
+  const mockCorrect = recentMocks.reduce((s, m) => s + Number(m.correct_count || m.correctCount || 0), 0);
+  const mockWrong = recentMocks.reduce((s, m) => s + Number(m.wrong_count || m.wrongCount || 0), 0);
+
+  const totalPracticed = yctAttempted + mockAttempted;
+  const totalCorrect = yctCorrect + mockCorrect;
+  const totalWrong = yctWrong + mockWrong;
+  const accuracyPct = totalPracticed > 0 ? Math.round((totalCorrect / totalPracticed) * 100) : 0;
+
+  // Mistake counts per unit
+  const mistakesByUnit = {};
+  mistakeItems.forEach((m) => {
+    const u = Number(m?.unitNumber || 0);
+    if (!u) return;
+    if (!mistakesByUnit[u]) mistakesByUnit[u] = { total: 0, unresolved: 0 };
+    mistakesByUnit[u].total++;
+    if (!isMistakeMastered(m)) mistakesByUnit[u].unresolved++;
+  });
+
+  // Per-unit breakdown for all 10 units
+  const unitRows = (units.length ? units : Array.from({ length: 10 }, (_, i) => ({
+    unitNumber: i + 1,
+    romanNumeral: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][i],
+    title: `Unit ${i + 1}`,
+    completionPct: 0,
+    completedTopics: 0,
+    totalTopics: 0,
+    questionWeightage: 20
+  }))).map((u) => {
+    const num = Number(u.unitNumber);
+    const syllabusPct = Math.min(100, Math.round(Number(u.completionPct || 0)));
+    const sp = monitor.unitSprints?.[num] ? computeUnitSprintStatus(monitor.unitSprints[num]) : null;
+    const mInfo = mistakesByUnit[num] || { total: 0, unresolved: 0 };
+    const uYct = yctAnswers.filter((a) => Number(a?.unitNumber || 0) === num);
+    const uYctCorrect = uYct.filter((a) => a?.isCorrect).length;
+    const uAcc = uYct.length > 0 ? Math.round((uYctCorrect / uYct.length) * 100) : null;
+    return {
+      unitNumber: num,
+      romanNumeral: u.romanNumeral || String(num),
+      title: u.title || `Unit ${num}`,
+      weightage: Number(u.questionWeightage || 20),
+      syllabusPct,
+      completedTopics: Number(u.completedTopics || 0),
+      totalTopics: Number(u.totalTopics || 0),
+      yctDone: uYct.length,
+      accuracyPct: uAcc,
+      wrongCount: mInfo.total,
+      unresolvedMistakes: mInfo.unresolved,
+      sprint: sp
+    };
+  });
+
+  const avgSyllabusPct = unitRows.length
+    ? Math.round(unitRows.reduce((s, r) => s + r.syllabusPct, 0) / unitRows.length)
+    : 0;
+  const notesReadCount = Object.keys(yctNotes?.readPages || {}).length;
+  const cheatMasteredCount = Object.values(yctNotes?.cheatMastery || {}).filter(Boolean).length;
+  const videosWatchedCount =
+    Object.keys(v5?.watchedScenes || {}).length + Object.keys(vExtra?.watchedScenes || {}).length;
+
+  // Weighted whole-app mastery percentage
+  const yctScorePct = Math.min(100, Math.round((yctAttempted / 300) * 100));
+  const notesScorePct = Math.min(100, Math.round((notesReadCount / 60) * 100));
+  const videosScorePct = Math.min(100, Math.round((videosWatchedCount / 25) * 100));
+  const mistakesClearedPct = mistakeItems.length > 0
+    ? Math.round((clearedMistakes / mistakeItems.length) * 100)
+    : 100;
+
+  const overallAppPct = Math.min(
+    100,
+    Math.round(
+      avgSyllabusPct * 0.40 +
+      yctScorePct * 0.25 +
+      notesScorePct * 0.15 +
+      videosScorePct * 0.10 +
+      mistakesClearedPct * 0.10
+    )
+  );
+
+  // 7-day study time chart
+  const last7Days = [];
+  let streakDays = 0;
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dk = getLocalDateKey(d);
+    const wb = monitor.wellbeingByDate?.[dk] || {};
+    const mins = Number(wb.activeMinutes || 0);
+    const goalLogCount = Number(goals.log?.[dk] || 0);
+    last7Days.push({
+      dateKey: dk,
+      label: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+      minutes: mins,
+      breaks: Number(wb.breakCount || 0),
+      goalPct: Math.min(100, Math.round((mins / goalMinutes) * 100)),
+      active: mins >= 10 || goalLogCount > 0
+    });
+  }
+  for (let i = last7Days.length - 1; i >= 0; i--) {
+    if (last7Days[i].active) streakDays++;
+    else if (i < last7Days.length - 1) break;
+  }
+
+  // Peak study hour & 24-hour distribution (last 7 days aggregated)
+  const hourlyTotals = Array(24).fill(0);
+  last7Days.forEach((d) => {
+    const hm = monitor.wellbeingByDate?.[d.dateKey]?.hourlyMinutes || {};
+    for (let h = 0; h < 24; h++) hourlyTotals[h] += Number(hm[String(h)] || 0);
+  });
+  let peakHour = -1;
+  let peakHourMins = 0;
+  hourlyTotals.forEach((val, h) => {
+    if (val > peakHourMins) { peakHourMins = val; peakHour = h; }
+  });
+  const peakHourLabel =
+    peakHour >= 0
+      ? `${peakHour % 12 === 0 ? 12 : peakHour % 12}:00 ${peakHour >= 12 ? 'PM' : 'AM'}`
+      : 'Not enough data yet';
+
+  // Daily routine completion
+  const attDoneMap = attendance?.slotProgressByDate?.[todayKey] || {};
+  const attDoneCount = Object.values(attDoneMap).filter(Boolean).length;
+  const unreadNotifs = (notif.inbox || []).filter((n) => n && !n.read).length;
+
+  // Wellbeing Score (0–100)
+  let wellbeingScore = 82;
+  const contFocus = Number(todayWb.continuousFocusMin || 0);
+  const breaksToday = Number(todayWb.breakCount || 0);
+  const lateMin = Number(todayWb.lateNightMinutes || 0);
+  if (contFocus >= 60) wellbeingScore -= 18;
+  else if (contFocus >= 45) wellbeingScore -= 8;
+  if (todayMinutes >= 60 && breaksToday === 0) wellbeingScore -= 12;
+  if (lateMin >= 30) wellbeingScore -= 20;
+  else if (lateMin >= 10) wellbeingScore -= 10;
+  if (todayMinutes >= 480) wellbeingScore -= 15;
+  if (breaksToday >= 2 && todayMinutes >= 45) wellbeingScore += 8;
+  if (todayMinutes >= 30 && todayMinutes <= 360) wellbeingScore += 6;
+  wellbeingScore = Math.max(15, Math.min(100, Math.round(wellbeingScore)));
+
+  const wellbeingStatus =
+    wellbeingScore >= 80 ? 'Healthy & Balanced' : wellbeingScore >= 60 ? 'Needs a Short Break' : 'Fatigue Risk — Rest';
+
+  // Active unit sprints sorted by urgency
+  const activeSprints = Object.values(monitor.unitSprints || {})
+    .map((sp) => computeUnitSprintStatus(sp))
+    .filter(Boolean)
+    .sort((a, b) => {
+      const rank = { critical: 0, tight: 1, on_track: 2, completed: 3 };
+      return (rank[a.urgency] ?? 9) - (rank[b.urgency] ?? 9);
+    });
+
+  // Smart Personal Improvement Suggestions
+  const suggestions = [];
+  const criticalSprint = activeSprints.find((s) => s.urgency === 'critical' || s.urgency === 'tight');
+  if (criticalSprint) {
+    suggestions.push({
+      id: 'sug_sprint',
+      tone: 'danger',
+      title: `Unit ${criticalSprint.unitNumber} Sprint Needs ${formatMinutesReadable(criticalSprint.requiredMinutesPerDay)}/day`,
+      body: criticalSprint.compressionMessage,
+      ctaLabel: `Open ${criticalSprint.nextTab?.label || `Unit ${criticalSprint.unitNumber}`}`,
+      route: criticalSprint.nextTab?.route || `/unit/${criticalSprint.unitNumber}`
+    });
+  }
+  if (unresolvedMistakes > 0) {
+    suggestions.push({
+      id: 'sug_mistakes',
+      tone: 'amber',
+      title: `Clear ${unresolvedMistakes} Wrong Question${unresolvedMistakes === 1 ? '' : 's'} First`,
+      body: 'Fixing repeated mistakes lifts Code 400 score faster than reading new topics. Do 10 mistake cards now!',
+      ctaLabel: 'Fix Mistakes',
+      route: '/revision?tab=mistakes&focus=1'
+    });
+  }
+  if (pyqProg.pyqsDone < 25) {
+    suggestions.push({
+      id: 'sug_pyq',
+      tone: 'primary',
+      title: `Finish Today's Remaining ${25 - pyqProg.pyqsDone} PYQs`,
+      body: `You completed ${pyqProg.doneCount}/5 batches (${pyqProg.pyqsDone}/25 PYQs). Knock out the next 5-PYQ batch!`,
+      ctaLabel: 'Solve 5 PYQs',
+      route: '/pyq-bank'
+    });
+  }
+  const weakestUnit = [...unitRows]
+    .filter((r) => r.accuracyPct !== null && r.yctDone >= 3)
+    .sort((a, b) => a.accuracyPct - b.accuracyPct)[0];
+  if (weakestUnit && weakestUnit.accuracyPct < 70) {
+    suggestions.push({
+      id: 'sug_weak_unit',
+      tone: 'danger',
+      title: `Boost Unit ${weakestUnit.romanNumeral} (${weakestUnit.accuracyPct}% Accuracy)`,
+      body: `${weakestUnit.title} is currently your lowest-scoring practiced unit. Revise its 1-page cheat sheet + YCT drill.`,
+      ctaLabel: `Revise Unit ${weakestUnit.romanNumeral}`,
+      route: `/unit/${weakestUnit.unitNumber}?tab=cheatsheet`
+    });
+  }
+  if (contFocus >= 45 || (todayMinutes >= 60 && breaksToday === 0)) {
+    suggestions.push({
+      id: 'sug_break',
+      tone: 'success',
+      title: 'Take a 2-Min Eye & Hydration Break',
+      body: `You've studied ${contFocus || todayMinutes}m without logging a break. Rest briefly to improve retention & prevent eye strain.`,
+      ctaLabel: 'Open Wellbeing',
+      route: '/monitor?tab=wellbeing'
+    });
+  }
+  if (lateMin >= 15) {
+    suggestions.push({
+      id: 'sug_sleep',
+      tone: 'amber',
+      title: 'Shift Late-Night Revision Earlier',
+      body: `You logged ${lateMin}m late-night study today. Consistent sleep before 11 PM improves calculation accuracy.`,
+      ctaLabel: 'Adjust Schedule',
+      route: '/'
+    });
+  }
+  if (suggestions.length === 0) {
+    suggestions.push({
+      id: 'sug_great',
+      tone: 'success',
+      title: 'Great Study Rhythm!',
+      body: 'Start a fixed-day Unit Sprint (like Power Systems in 4 days) or take a timed 200-Q mock to test exam stamina.',
+      ctaLabel: 'Start Mock Exam',
+      route: '/practice'
+    });
+  }
+
+  return {
+    overallAppPct,
+    avgSyllabusPct,
+    yctScorePct,
+    notesScorePct,
+    videosScorePct,
+    mistakesClearedPct,
+    totalPracticed,
+    totalCorrect,
+    totalWrong,
+    accuracyPct,
+    unresolvedMistakes,
+    clearedMistakes,
+    notesReadCount,
+    cheatMasteredCount,
+    videosWatchedCount,
+    pyqProg,
+    attDoneCount,
+    unreadNotifs,
+    todayMinutes,
+    goalMinutes,
+    goalPct: Math.min(100, Math.round((todayMinutes / goalMinutes) * 100)),
+    continuousFocusMin: contFocus,
+    breaksToday,
+    lateNightMinutes: lateMin,
+    sessionsCompletedToday: Number(todayWb.sessionsCompleted || 0),
+    streakDays,
+    peakHourLabel,
+    hourlyTotals,
+    last7Days,
+    wellbeingScore,
+    wellbeingStatus,
+    unitRows,
+    activeSprints,
+    activeSession: monitor.activeSession,
+    completedSessions: monitor.completedSessions || [],
+    suggestions,
+    examDate: goals.examDate || ''
+  };
+}

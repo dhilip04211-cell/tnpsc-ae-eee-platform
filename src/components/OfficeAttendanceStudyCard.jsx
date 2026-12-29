@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Briefcase,
   CalendarDays,
@@ -21,12 +21,15 @@ import {
   ArrowRight,
   Circle,
   CalendarClock,
-  Trash2
+  Trash2,
+  Play
 } from 'lucide-react';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { getAccessToken } from '../utils/googleAuth';
 import { useToast } from '../context/ToastContext';
 import { getLocalDateKey } from '../utils/studyGoals';
+import { startCountdownSession } from '../utils/studyMonitor';
+import { recordStudyHeartbeat } from '../utils/studyNotifications';
 import {
   loadOfficeAttendance,
   saveOfficeAttendance,
@@ -70,6 +73,7 @@ const STATUS_META = {
 
 export default function OfficeAttendanceStudyCard({ units = [], examDate = '', onExamDateChange }) {
   const workspace = useGoogleWorkspace();
+  const navigate = useNavigate();
   const { showToast } = useToast();
 
   const [attendance, setAttendance] = useState(() => loadOfficeAttendance());
@@ -679,9 +683,23 @@ export default function OfficeAttendanceStudyCard({ units = [], examDate = '', o
                       <span>Missed on {item.fromDate} · {item.detail}</span>
                     </Link>
                     <div className="att-slot-actions">
-                      <Link to={item.route || '/'} className="att-go-pill">
-                        {item.ctaLabel || 'Open'} <ArrowRight size={12} />
-                      </Link>
+                      <button
+                        type="button"
+                        className="att-start-pill"
+                        onClick={() => {
+                          recordStudyHeartbeat();
+                          startCountdownSession({
+                            id: `carry_${item.id}`,
+                            title: item.title,
+                            subtitle: `Catch-up block missed on ${item.fromDate}`,
+                            targetMinutes: Math.max(15, Number(item.minutes || 30)),
+                            route: item.route || '/'
+                          });
+                          navigate(item.route || '/');
+                        }}
+                      >
+                        <Play size={11} /> Start
+                      </button>
                       <button
                         type="button"
                         className="att-icon-btn"
@@ -735,9 +753,23 @@ export default function OfficeAttendanceStudyCard({ units = [], examDate = '', o
                       {slot.minutes > 0 ? formatDurationHrs(slot.minutes) : 'Office'}
                     </span>
                     {!isOffice && slot.route && (
-                      <Link to={slot.route} className="att-go-pill">
-                        {slot.ctaLabel || 'Study'} <ArrowRight size={12} />
-                      </Link>
+                      <button
+                        type="button"
+                        className="att-start-pill"
+                        onClick={() => {
+                          recordStudyHeartbeat();
+                          startCountdownSession({
+                            id: `tt_${plan.todayKey}_${slot.id}`,
+                            title: slot.title,
+                            subtitle: slot.detail,
+                            targetMinutes: Math.max(15, Number(slot.minutes || 30)),
+                            route: slot.route
+                          });
+                          navigate(slot.route);
+                        }}
+                      >
+                        <Play size={11} /> Start
+                      </button>
                     )}
                   </div>
                 </div>

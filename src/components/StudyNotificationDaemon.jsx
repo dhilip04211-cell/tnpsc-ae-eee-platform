@@ -1,13 +1,35 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BellRing, AlertTriangle, X, ArrowRight } from 'lucide-react';
+import { BellRing, AlertTriangle, X, ArrowRight, HeartPulse, Clock } from 'lucide-react';
 import { loadOfficeAttendance, resolveDayStatus, buildDailyTimetable } from '../utils/officeAttendance';
 import { loadStudyGoals, getLocalDateKey } from '../utils/studyGoals';
-import { checkAndTriggerDueNotifications, getPyqBatchProgress } from '../utils/studyNotifications';
+import {
+  checkAndTriggerDueNotifications,
+  getPyqBatchProgress,
+  markNotificationRead
+} from '../utils/studyNotifications';
+import {
+  checkMonitorAndWellbeingAlerts,
+  loadStudyMonitor,
+  recordActiveStudyMinute
+} from '../utils/studyMonitor';
 
 export default function StudyNotificationDaemon() {
   const navigate = useNavigate();
   const [banner, setBanner] = useState(null);
+  const lastInteractRef = useRef(Date.now());
+
+  useEffect(() => {
+    const touch = () => { lastInteractRef.current = Date.now(); };
+    window.addEventListener('pointerdown', touch, { passive: true });
+    window.addEventListener('keydown', touch, { passive: true });
+    window.addEventListener('scroll', touch, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', touch);
+      window.removeEventListener('keydown', touch);
+      window.removeEventListener('scroll', touch);
+    };
+  }, []);
 
   useEffect(() => {
     const onAlert = (e) => {
@@ -19,12 +41,26 @@ export default function StudyNotificationDaemon() {
     return () => window.removeEventListener('ae-eee-study-alert', onAlert);
   }, []);
 
-  // Auto-hide non-avoidance banners after 18s (keep avoidance warning until dismissed/clicked!)
+  // Auto-hide informational banners after 16s; keep urgent warnings visible until acted upon
   useEffect(() => {
-    if (!banner || banner.kind === 'avoidance') return;
-    const t = setTimeout(() => setBanner(null), 18000);
+    if (!banner || ['avoidance', 'sprint'].includes(banner.kind)) return undefined;
+    const t = setTimeout(() => setBanner(null), 16000);
     return () => clearTimeout(t);
   }, [banner]);
+
+  // Active usage & wellbeing minute tracker (runs every 60s when visible + active or timer running)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const mon = loadStudyMonitor();
+      const recentlyActive = Date.now() - lastInteractRef.current < 3 * 60 * 1000;
+      const runningTimer = mon.activeSession?.status === 'running';
+      if (recentlyActive || runningTimer) {
+        recordActiveStudyMinute();
+      }
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Background check every 30s + when tab becomes visible
   useEffect(() => {
@@ -59,7 +95,12 @@ export default function StudyNotificationDaemon() {
           examDaysLeft,
           unfinishedSlotsToday,
           carriedOverCount
-        }).catch(() => {});
+        })
+          .then((fired) => {
+            if (!fired) return checkMonitorAndWellbeingAlerts();
+            return null;
+          })
+          .catch(() => {});
       } catch {
         // ignore transient errors
       }
@@ -80,30 +121,46 @@ export default function StudyNotificationDaemon() {
 
   if (!banner) return null;
 
-  const isWarn = banner.kind === 'avoidance';
+  const isWarn = banner.kind === 'avoidance' || banner.kind === 'sprint';
+  const isWell = banner.kind === 'wellbeing';
+  const isTimer = banner.kind === 'countdown';
+
+  const handleOpen = () => {
+    const target = banner.route || '/monitor';
+    if (banner.inboxId) markNotificationRead(banner.inboxId, true);
+    setBanner(null);
+    navigate(target);
+  };
 
   return (
-    <div className={`snc-floating-banner ${isWarn ? 'is-avoid' : ''}`} role="status" aria-live="polite">
+    <div
+      className={`snc-floating-banner ${isWarn ? 'is-avoid' : isWell ? 'is-well' : ''}`}
+      role="status"
+      aria-live="polite"
+    >
       <div className="snc-fb-icon">
-        {isWarn ? <AlertTriangle size={18} /> : <BellRing size={18} />}
+        {isWarn ? (
+          <AlertTriangle size={18} />
+        ) : isWell ? (
+          <HeartPulse size={18} />
+        ) : isTimer ? (
+          <Clock size={18} />
+        ) : (
+          <BellRing size={18} />
+        )}
       </div>
       <div className="snc-fb-content">
-        <strong>{banner.title}</strong>
+        <div className="snc-fb-top">
+          <strong>{banner.title}</strong>
+          {banner.timeLabel && <span className="snc-fb-time">{banner.timeLabel}</span>}
+        </div>
         <p>{banner.body}</p>
         {banner.answer && (
           <div className="snc-fb-ans"><strong>Answer:</strong> {banner.answer}</div>
         )}
         <div className="snc-fb-actions">
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => {
-              const target = banner.route || '/';
-              setBanner(null);
-              navigate(target);
-            }}
-          >
-            Study Now <ArrowRight size={13} />
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleOpen}>
+            {banner.actionLabel || 'Study Now'} <ArrowRight size={13} />
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setBanner(null)}>
             Dismiss

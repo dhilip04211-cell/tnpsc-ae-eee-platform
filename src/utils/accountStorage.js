@@ -12,6 +12,8 @@ export const EXTRA_VIDEO_PROGRESS_KEY = 'ae_eee_extra_videos_v1';
 export const MISTAKES_KEY = 'ae_eee_mistakes_v1';
 export const GOALS_KEY = 'ae_eee_goals_v1';
 export const SMART_PLAN_KEY = 'ae_eee_smart_plan_v1';
+export const NOTIF_BACKUP_KEY = 'ae_eee_study_notif_v1';
+export const MONITOR_BACKUP_KEY = 'ae_eee_study_monitor_v1';
 export const THEME_KEY = 'ae_theme';
 
 const ACTIVE_UID_KEY = 'ae_eee_active_uid_v1';
@@ -79,6 +81,8 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
   const mistakes = readJson(MISTAKES_KEY, { items: {} });
   const goals = readJson(GOALS_KEY, { dailyTarget: 25, examDate: '', log: {} });
   const smartPlan = readJson(SMART_PLAN_KEY, { durationMin: 20, completedByDate: {} });
+  const studyNotif = readJson(NOTIF_BACKUP_KEY, null);
+  const studyMonitor = readJson(MONITOR_BACKUP_KEY, null);
   let theme = 'light';
   try {
     theme = localStorage.getItem(THEME_KEY) || 'light';
@@ -124,7 +128,9 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
       completedByDate: smartPlan?.completedByDate && typeof smartPlan.completedByDate === 'object' ? smartPlan.completedByDate : {},
       ...(smartPlan?.officeAttendance && typeof smartPlan.officeAttendance === 'object'
         ? { officeAttendance: smartPlan.officeAttendance }
-        : {})
+        : {}),
+      ...(studyNotif && typeof studyNotif === 'object' ? { notifications: studyNotif } : {}),
+      ...(studyMonitor && typeof studyMonitor === 'object' ? { studyMonitor } : {})
     },
     theme: theme === 'dark' ? 'dark' : 'light'
   };
@@ -246,6 +252,12 @@ export function applyStudySnapshot(snapshot, uid = '') {
         ? { officeAttendance: safe.smartPlan.officeAttendance }
         : {})
     });
+    if (safe.smartPlan.notifications && typeof safe.smartPlan.notifications === 'object') {
+      writeJson(NOTIF_BACKUP_KEY, safe.smartPlan.notifications);
+    }
+    if (safe.smartPlan.studyMonitor && typeof safe.smartPlan.studyMonitor === 'object') {
+      writeJson(MONITOR_BACKUP_KEY, safe.smartPlan.studyMonitor);
+    }
   }
   if (safe.theme === 'dark' || safe.theme === 'light') {
     try {
@@ -272,6 +284,8 @@ export function clearActiveStudyKeys() {
   localStorage.removeItem(MISTAKES_KEY);
   localStorage.removeItem(GOALS_KEY);
   localStorage.removeItem(SMART_PLAN_KEY);
+  localStorage.removeItem(NOTIF_BACKUP_KEY);
+  localStorage.removeItem(MONITOR_BACKUP_KEY);
   setActiveAccountUid('');
   emitSyllabusStateChanged('restore');
   emitAccountSwitched('');

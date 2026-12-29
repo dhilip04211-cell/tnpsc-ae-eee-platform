@@ -15,6 +15,7 @@ import DriveLibraryPage from './pages/DriveLibraryPage';
 import ReaderPage from './pages/ReaderPage';
 import AnimatedVideosPage from './pages/AnimatedVideosPage';
 import ExtraAnimatedVideosPage from './pages/ExtraAnimatedVideosPage';
+import MonitorPage from './pages/MonitorPage';
 
 function UnitAnimatedVideoRouter() {
   const { unitNumber } = useParams();
@@ -43,6 +44,7 @@ export default function App() {
                 <Route path="/revision" element={<RevisionPage />} />
                 <Route path="/library" element={<DriveLibraryPage />} />
                 <Route path="/reader/:fileId" element={<ReaderPage />} />
+                <Route path="/monitor" element={<MonitorPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Layout>
