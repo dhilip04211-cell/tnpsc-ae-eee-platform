@@ -31,6 +31,8 @@ import { recordStudyHeartbeat } from '../utils/studyNotifications';
 const UnitCheatSheetPanel = lazy(() => import('../components/UnitCheatSheetPanel'));
 const PowerSystemLabPanel = lazy(() => import('../components/PowerSystemLabPanel'));
 const AnnaUniversityLinksPanel = lazy(() => import('../components/AnnaUniversityLinksPanel'));
+const UnitLabPanel = lazy(() => import('../components/UnitLabPanel'));
+const UnitAuLinksPanel = lazy(() => import('../components/UnitAuLinksPanel'));
 
 export default function UnitPage() {
   const { unitNumber } = useParams();
@@ -48,7 +50,9 @@ export default function UnitPage() {
       ? 'cheatsheet'
       : tabParam === 'powerlab' && isPowerSystems
       ? 'powerlab'
-      : tabParam === 'aulinks' && isPowerSystems
+      : tabParam === 'unitlab' && !isPowerSystems
+      ? 'unitlab'
+      : tabParam === 'aulinks'
       ? 'aulinks'
       : 'syllabus';
   const initialTopicSlug = searchParams.get('topic') || '';
@@ -67,7 +71,7 @@ export default function UnitPage() {
       next.set('tab', 'yct');
       if (topicSlug) next.set('topic', topicSlug);
       else next.delete('topic');
-    } else if (tab === 'notes' || tab === 'cheatsheet' || tab === 'powerlab' || tab === 'aulinks') {
+    } else if (tab === 'notes' || tab === 'cheatsheet' || tab === 'powerlab' || tab === 'unitlab' || tab === 'aulinks') {
       next.set('tab', tab);
       next.delete('topic');
     } else {
@@ -233,32 +237,42 @@ export default function UnitPage() {
           <span>Cheat Sheet</span>
           <span className="unit-subnav-count">1-Page</span>
         </button>
-        {isPowerSystems && (
-          <>
-            <button
-              type="button"
-              className={`unit-subnav-tab ${activeTab === 'powerlab' ? 'active' : ''}`}
-              role="tab"
-              aria-selected={activeTab === 'powerlab'}
-              onClick={() => switchTab('powerlab')}
-            >
-              <Activity size={16} />
-              <span>Power Lab</span>
-              <span className="unit-subnav-count">30/30</span>
-            </button>
-            <button
-              type="button"
-              className={`unit-subnav-tab ${activeTab === 'aulinks' ? 'active' : ''}`}
-              role="tab"
-              aria-selected={activeTab === 'aulinks'}
-              onClick={() => switchTab('aulinks')}
-            >
-              <GraduationCap size={16} />
-              <span>AU Notes &amp; Links</span>
-              <span className="unit-subnav-count">TN AU</span>
-            </button>
-          </>
+        {isPowerSystems ? (
+          <button
+            type="button"
+            className={`unit-subnav-tab ${activeTab === 'powerlab' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'powerlab'}
+            onClick={() => switchTab('powerlab')}
+          >
+            <Activity size={16} />
+            <span>Power Lab</span>
+            <span className="unit-subnav-count">30/30</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`unit-subnav-tab ${activeTab === 'unitlab' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'unitlab'}
+            onClick={() => switchTab('unitlab')}
+          >
+            <Activity size={16} />
+            <span>Unit Lab</span>
+            <span className="unit-subnav-count">Drill</span>
+          </button>
         )}
+        <button
+          type="button"
+          className={`unit-subnav-tab ${activeTab === 'aulinks' ? 'active' : ''}`}
+          role="tab"
+          aria-selected={activeTab === 'aulinks'}
+          onClick={() => switchTab('aulinks')}
+        >
+          <GraduationCap size={16} />
+          <span>AU Notes &amp; Links</span>
+          <span className="unit-subnav-count">TN AU</span>
+        </button>
         {hasAnimatedVideos && (
           <Link to={`/unit/${unit.unitNumber}/animated-videos`} className="unit-subnav-tab" role="tab" aria-selected="false">
             <Film size={16} />
@@ -293,9 +307,28 @@ export default function UnitPage() {
             onOpenAuLinks={() => switchTab('aulinks')}
           />
         </Suspense>
-      ) : activeTab === 'aulinks' && isPowerSystems ? (
+      ) : activeTab === 'unitlab' && !isPowerSystems ? (
+        <Suspense fallback={<div className="loading-state">Loading Unit {unit.romanNumeral} Lab...</div>}>
+          <UnitLabPanel
+            unitNumber={Number(unit.unitNumber)}
+            unitRoman={unit.romanNumeral}
+            unitTitle={unit.title}
+            onOpenYct={() => switchTab('yct')}
+            onOpenAuLinks={() => switchTab('aulinks')}
+          />
+        </Suspense>
+      ) : activeTab === 'aulinks' ? (
         <Suspense fallback={<div className="loading-state">Loading Anna University Links...</div>}>
-          <AnnaUniversityLinksPanel onOpenPowerLab={() => switchTab('powerlab')} />
+          {isPowerSystems ? (
+            <AnnaUniversityLinksPanel onOpenPowerLab={() => switchTab('powerlab')} />
+          ) : (
+            <UnitAuLinksPanel
+              unitNumber={Number(unit.unitNumber)}
+              unitRoman={unit.romanNumeral}
+              unitTitle={unit.title}
+              onOpenLab={() => switchTab('unitlab')}
+            />
+          )}
         </Suspense>
       ) : (
       <>

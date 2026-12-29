@@ -14,6 +14,7 @@ export const GOALS_KEY = 'ae_eee_goals_v1';
 export const SMART_PLAN_KEY = 'ae_eee_smart_plan_v1';
 export const NOTIF_BACKUP_KEY = 'ae_eee_study_notif_v1';
 export const MONITOR_BACKUP_KEY = 'ae_eee_study_monitor_v1';
+export const STUDY_EXTRAS_BACKUP_KEY = 'ae_eee_study_extras_v1';
 export const THEME_KEY = 'ae_theme';
 
 const ACTIVE_UID_KEY = 'ae_eee_active_uid_v1';
@@ -83,6 +84,7 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
   const smartPlan = readJson(SMART_PLAN_KEY, { durationMin: 20, completedByDate: {} });
   const studyNotif = readJson(NOTIF_BACKUP_KEY, null);
   const studyMonitor = readJson(MONITOR_BACKUP_KEY, null);
+  const studyExtras = readJson(STUDY_EXTRAS_BACKUP_KEY, null);
   let theme = 'light';
   try {
     theme = localStorage.getItem(THEME_KEY) || 'light';
@@ -130,7 +132,8 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
         ? { officeAttendance: smartPlan.officeAttendance }
         : {}),
       ...(studyNotif && typeof studyNotif === 'object' ? { notifications: studyNotif } : {}),
-      ...(studyMonitor && typeof studyMonitor === 'object' ? { studyMonitor } : {})
+      ...(studyMonitor && typeof studyMonitor === 'object' ? { studyMonitor } : {}),
+      ...(studyExtras && typeof studyExtras === 'object' ? { studyExtras } : {})
     },
     theme: theme === 'dark' ? 'dark' : 'light'
   };
@@ -258,6 +261,9 @@ export function applyStudySnapshot(snapshot, uid = '') {
     if (safe.smartPlan.studyMonitor && typeof safe.smartPlan.studyMonitor === 'object') {
       writeJson(MONITOR_BACKUP_KEY, safe.smartPlan.studyMonitor);
     }
+    if (safe.smartPlan.studyExtras && typeof safe.smartPlan.studyExtras === 'object') {
+      writeJson(STUDY_EXTRAS_BACKUP_KEY, safe.smartPlan.studyExtras);
+    }
   }
   if (safe.theme === 'dark' || safe.theme === 'light') {
     try {
@@ -286,6 +292,7 @@ export function clearActiveStudyKeys() {
   localStorage.removeItem(SMART_PLAN_KEY);
   localStorage.removeItem(NOTIF_BACKUP_KEY);
   localStorage.removeItem(MONITOR_BACKUP_KEY);
+  localStorage.removeItem(STUDY_EXTRAS_BACKUP_KEY);
   setActiveAccountUid('');
   emitSyllabusStateChanged('restore');
   emitAccountSwitched('');

@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Search, Shuffle, AlertCircle, Bookmark, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Shuffle, AlertCircle, Bookmark, Filter, ChevronLeft, ChevronRight, FolderOpen, Layers } from 'lucide-react';
 import { api } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import PyqCard from '../components/PyqCard';
+import ExtraDrivePyqsSection from '../components/ExtraDrivePyqsSection';
 
 export default function PyqBankPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
 
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') === 'drive' ? 'drive' : 'core');
   const [year, setYear] = useState(searchParams.get('year') || 'all');
   const [unit, setUnit] = useState(searchParams.get('unit') || 'all');
   const [topicId, setTopicId] = useState(searchParams.get('topicId') || 'all');
@@ -93,6 +95,37 @@ export default function PyqBankPage() {
         </div>
       </div>
 
+      <div className="pyq-bank-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'core'}
+          className={`pyq-bank-tab ${activeTab === 'core' ? 'active' : ''}`}
+          onClick={() => {
+            setActiveTab('core');
+            setSearchParams(unit === 'all' ? {} : { unit });
+          }}
+        >
+          <Layers size={15} /> Core 2024–2026 Bank (600 Qs)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'drive'}
+          className={`pyq-bank-tab ${activeTab === 'drive' ? 'active' : ''}`}
+          onClick={() => {
+            setActiveTab('drive');
+            setSearchParams({ tab: 'drive' });
+          }}
+        >
+          <FolderOpen size={15} /> 7 New Drive PYQs (Syllabus-Matched)
+        </button>
+      </div>
+
+      {activeTab === 'drive' ? (
+        <ExtraDrivePyqsSection units={units} />
+      ) : (
+      <>
       {/* Filters Bar */}
       <div className="filter-panel">
         <form onSubmit={handleSearchSubmit} className="search-row">
@@ -221,6 +254,8 @@ export default function PyqBankPage() {
             Next <ChevronRight size={15} />
           </button>
         </div>
+      )}
+      </>
       )}
     </div>
   );

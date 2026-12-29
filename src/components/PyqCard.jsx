@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, CheckCircle2, XCircle, AlertTriangle, HelpCircle, RotateCcw, BookOpen, FileText } from 'lucide-react';
+import { Bookmark, CheckCircle2, XCircle, AlertTriangle, HelpCircle, RotateCcw, BookOpen, FileText, Crop } from 'lucide-react';
 import MathText from './MathText';
 import { api } from '../utils/api';
 import { recordMistake } from '../utils/mistakeNotebook';
+import { PyqPdfCropBlock, PyqPdfPageModal } from './PyqPdfEnhancers';
+import { getPyqDrivePreviewUrl, getPyqDriveViewUrl, resolvePyqPaper } from '../data/pyqDrivePapers';
 
 export default function PyqCard({
   pyq,
@@ -27,6 +29,26 @@ export default function PyqCard({
   const [bookmarked, setBookmarked] = useState(Boolean(pyq.bookmarked));
   const [inRevision, setInRevision] = useState(Boolean(pyq.inRevision));
   const [submitting, setSubmitting] = useState(false);
+  const [pdfModal, setPdfModal] = useState(null);
+
+  const openFullPageViewer = (srcOrPayload) => {
+    if (srcOrPayload?.paperSlug && srcOrPayload?.viewUrl) {
+      setPdfModal(srcOrPayload);
+      return;
+    }
+    const paper = resolvePyqPaper(srcOrPayload);
+    setPdfModal({
+      paperSlug: paper.slug,
+      title: paper.title,
+      shortLabel: paper.shortLabel,
+      page: Math.max(1, Number(srcOrPayload?.pdf_page || srcOrPayload?.pdfPage || 1)),
+      totalPages: paper.defaultPages || 64,
+      questionNumber: srcOrPayload?.question_number ?? srcOrPayload?.questionNumber ?? '',
+      driveFileId: paper.driveFileId,
+      viewUrl: getPyqDriveViewUrl(paper.driveFileId),
+      previewUrl: getPyqDrivePreviewUrl(paper.driveFileId)
+    });
+  };
 
   const handleSelect = async (optKey) => {
     if (!interactive || submitting) return;
@@ -129,6 +151,16 @@ export default function PyqCard({
         </div>
 
         <div className="pyq-actions">
+          {pyq.sources?.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm pyq-crop-trigger"
+              onClick={() => openFullPageViewer(pyq.sources[0])}
+              title="Open original official PDF page viewer"
+            >
+              <Crop size={13} /> Original PDF
+            </button>
+          )}
           <button
             type="button"
             className={`icon-btn ${bookmarked ? 'active-amber' : ''}`}
@@ -161,6 +193,14 @@ export default function PyqCard({
           <div className="pyq-diagram-note">
             <strong>Diagram / Figure Note:</strong> <MathText text={pyq.diagramDescription} />
           </div>
+        )}
+        {pyq.sources?.length > 0 && (
+          <PyqPdfCropBlock
+            source={pyq.sources[0]}
+            autoOpen={Boolean(pyq.hasDiagram)}
+            label="Original PDF Question & Answer Crop"
+            onOpenFullPage={openFullPageViewer}
+          />
         )}
       </div>
 
@@ -252,6 +292,9 @@ export default function PyqCard({
             </div>
           )}
         </div>
+      )}
+      {pdfModal && (
+        <PyqPdfPageModal modal={pdfModal} onClose={() => setPdfModal(null)} />
       )}
     </article>
   );

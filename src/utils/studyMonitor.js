@@ -36,6 +36,11 @@ export function getUnitSubTabDefinitions(unitNumber) {
       { id: 'powerlab', label: 'Power Lab (11 Labs + Mock)', estMinutes: 150, route: '/unit/6?tab=powerlab' },
       { id: 'aulinks', label: 'AU Notes & Links', estMinutes: 45, route: '/unit/6?tab=aulinks' }
     );
+  } else {
+    tabs.push(
+      { id: 'unitlab', label: `Unit ${n} Lab (Drill & Calc)`, estMinutes: 75, route: `/unit/${n}?tab=unitlab` },
+      { id: 'aulinks', label: 'AU Notes & Links', estMinutes: 40, route: `/unit/${n}?tab=aulinks` }
+    );
   }
   return tabs;
 }
@@ -45,7 +50,8 @@ export const DEFAULT_MONITOR_STATE = {
   completedSessions: [], // recent 40 completed sessions
   unitSprints: {}, // { [unitNumber]: { unitNumber, totalDays, startedAt, deadlineAt, baseMinutesPerDay, subTabs: {}, topics: {}, lastReminderAt } }
   wellbeingByDate: {}, // { 'YYYY-MM-DD': { activeMinutes, focusMinutes, breakCount, lateNightMinutes, continuousFocusMin, hourlyMinutes: {}, lastBreakAt, lastEyeReminderAt, lastLateReminderAt, lastFatigueReminderAt, sessionsCompleted } }
-  dailyGoalMinutes: 180
+  dailyGoalMinutes: 180,
+  targetScore200: 155
 };
 
 function pruneDateMap(m = {}, keepDays = 21) {
@@ -74,7 +80,8 @@ export function loadStudyMonitor() {
       completedSessions: Array.isArray(parsed.completedSessions) ? parsed.completedSessions.slice(0, 40) : [],
       unitSprints: parsed.unitSprints && typeof parsed.unitSprints === 'object' ? parsed.unitSprints : {},
       wellbeingByDate: parsed.wellbeingByDate && typeof parsed.wellbeingByDate === 'object' ? parsed.wellbeingByDate : {},
-      dailyGoalMinutes: Math.max(30, Number(parsed.dailyGoalMinutes || 180))
+      dailyGoalMinutes: Math.max(30, Number(parsed.dailyGoalMinutes || 180)),
+      targetScore200: Math.max(120, Math.min(190, Math.round(Number(parsed.targetScore200 || 155))))
     };
   } catch {
     return { ...DEFAULT_MONITOR_STATE };
@@ -512,6 +519,11 @@ export function updateDailyGoalMinutes(mins) {
   return saveStudyMonitor({ ...cur, dailyGoalMinutes: Math.max(30, Math.min(720, Number(mins || 180))) });
 }
 
+export function updateTargetScore200(score) {
+  const cur = loadStudyMonitor();
+  return saveStudyMonitor({ ...cur, targetScore200: Math.max(120, Math.min(190, Math.round(Number(score || 155)))) });
+}
+
 /**
  * Called by StudyNotificationDaemon every 30s to fire:
  *  - Countdown finished / paused reminders
@@ -770,7 +782,7 @@ export function buildMonitorAnalytics({ units = [], recentMocks = [], attendance
     const dk = getLocalDateKey(d);
     const wb = monitor.wellbeingByDate?.[dk] || {};
     const mins = Number(wb.activeMinutes || 0);
-    const goalLogCount = Number(goals.log?.[dk] || 0);
+    const goalLogCount = Number(goals.log?.[dk]?.answered ?? goals.log?.[dk] ?? 0);
     last7Days.push({
       dateKey: dk,
       label: d.toLocaleDateString('en-IN', { weekday: 'short' }),
@@ -910,6 +922,131 @@ export function buildMonitorAnalytics({ units = [], recentMocks = [], attendance
     });
   }
 
+  // Advanced 150+/200 Score Blueprint & Live Projection Engine
+  const targetScore200 = Math.max(120, Math.min(190, Math.round(Number(monitor.targetScore200 || 155))));
+  const rawWeightSum = unitRows.reduce((s, r) => s + Math.max(1, r.weightage), 0) || 200;
+  const targetRatio = Math.min(0.95, targetScore200 / 200);
+
+  // Assign higher target efficiency to traditionally high-ROI Code 400 units (Circuits, Machines, Power Systems, Control, Measurements)
+  const UNIT_ROI_FACTOR = {
+    1: 1.08, // Circuits — high scoring formulas
+    2: 0.94, // EMF — tougher 3D concepts
+    3: 0.95, // Signals / Analog basics
+    4: 1.05, // Electrical Machines — huge weightage & predictable
+    5: 1.07, // Measurements — very high accuracy ROI
+    6: 1.06, // Power Systems — core AE weightage
+    7: 1.04, // Control Systems — quick scoring diagrams
+    8: 1.00, // Electronics — moderate
+    9: 0.99, // Power Electronics — formulas + converters
+    10: 0.96 // Misc / Utilization / Maths
+  };
+
+  const preTargets = unitRows.map((u) => {
+    const scaledWeight = (Math.max(1, u.weightage) / rawWeightSum) * 200;
+    const rawTarget = scaledWeight * Math.min(0.94, targetRatio * (UNIT_ROI_FACTOR[u.unitNumber] || 1));
+    return { u, scaledWeight, rawTarget };
+  });
+  const preSum = preTargets.reduce((s, x) => s + x.rawTarget, 0) || 1;
+  const normScale = targetScore200 / preSum;
+
+  const blueprintUnits = preTargets.map(({ u, scaledWeight, rawTarget }) => {
+    const weightQs = Math.max(1, Math.round(scaledWeight));
+    const targetQs = Math.max(1, Math.min(weightQs, Math.round(rawTarget * normScale)));
+    const targetAccPct = Math.round((targetQs / weightQs) * 100);
+
+    // Real projected readiness blends actual practice accuracy (if tried) with syllabus coverage and mistake drag
+    const syllabusFactor = (u.syllabusPct / 100) * 0.78; // reading alone caps around 78%
+    const practiceFactor = u.accuracyPct !== null
+      ? (u.accuracyPct / 100) * 0.92
+      : syllabusFactor * 0.75;
+    const practiceConfidence = Math.min(1, u.yctDone / 15);
+    const mistakePenalty = Math.min(0.18, u.unresolvedMistakes * 0.015);
+
+    const effectiveRate = Math.max(
+      0.08,
+      Math.min(
+        0.95,
+        (syllabusFactor * (1 - practiceConfidence) + practiceFactor * practiceConfidence) - mistakePenalty
+      )
+    );
+    const projectedQs = Math.max(0, Math.min(weightQs, Math.round(weightQs * effectiveRate)));
+    const gapQs = Math.max(0, targetQs - projectedQs);
+
+    let priorityTier = 'On Track';
+    if (gapQs >= 8 || (u.accuracyPct !== null && u.accuracyPct < 60)) priorityTier = 'Critical ROI';
+    else if (gapQs >= 4) priorityTier = 'Push Harder';
+
+    return {
+      ...u,
+      weightQs,
+      targetQs,
+      targetAccPct,
+      projectedQs,
+      projectedPct: Math.round((projectedQs / weightQs) * 100),
+      gapQs,
+      priorityTier
+    };
+  });
+
+  const projectedScore200 = Math.min(
+    200,
+    blueprintUnits.reduce((s, r) => s + r.projectedQs, 0)
+  );
+  const scoreGap200 = Math.max(0, targetScore200 - projectedScore200);
+  const projectedReadinessPct = Math.round((projectedScore200 / targetScore200) * 100);
+
+  const bestMockScore200 = recentMocks.reduce((best, m) => {
+    const tot = Number(m.total_questions || m.totalQuestions || 0);
+    const cor = Number(m.correct_count || m.correctCount || 0);
+    if (tot <= 0) return best;
+    const scaled = Math.round((cor / tot) * 200);
+    return Math.max(best, scaled);
+  }, 0);
+
+  const confidenceLabel =
+    totalPracticed >= 250 ? 'High Confidence' : totalPracticed >= 80 ? 'Building Data' : 'Early Estimate';
+
+  const quickGainUnits = [...blueprintUnits]
+    .filter((u) => u.gapQs > 0)
+    .sort((a, b) => (b.gapQs * Math.sqrt(b.weightQs)) - (a.gapQs * Math.sqrt(a.weightQs)))
+    .slice(0, 3);
+
+  const bestAnchor = Math.max(projectedScore200, bestMockScore200);
+  const mockLadder = [
+    { label: 'Foundation', target: 110, focus: 'Complete formula sheets + core concepts', done: bestAnchor >= 110 },
+    { label: 'Competitive', target: 130, focus: 'Eliminate silly unit & √3/√2 sign errors', done: bestAnchor >= 130 },
+    { label: 'Interview Zone', target: 145, focus: 'Timed 54s/Q pace across all 10 units', done: bestAnchor >= 145 },
+    { label: '150+ Breakthrough', target: 155, focus: 'Clear mistake notebook + high-ROI drills', done: bestAnchor >= 155 },
+    { label: 'Safe Top Rank', target: 165, focus: 'Full 200-Q mocks + zero unattempted Qs', done: bestAnchor >= 165 }
+  ];
+
+  // Add an elevated top suggestion when user is chasing 150+
+  if (scoreGap200 > 0 && quickGainUnits.length > 0) {
+    const topGain = quickGainUnits[0];
+    suggestions.unshift({
+      id: 'sug_150_push',
+      tone: 'primary',
+      title: `150+ Target: Gain +${topGain.gapQs} Qs in Unit ${topGain.romanNumeral} (${topGain.title})`,
+      body: `Projected ${projectedScore200}/200 vs target ${targetScore200}/200 (gap: ${scoreGap200} Qs). Unit ${topGain.romanNumeral} carries ${topGain.weightQs} Qs — push it from ${topGain.projectedQs} → ${topGain.targetQs} Qs (${topGain.targetAccPct}%).`,
+      ctaLabel: `Open 150+ Blueprint`,
+      route: '/monitor?tab=target150'
+    });
+  }
+
+  const scoreBlueprint = {
+    targetScore200,
+    projectedScore200,
+    scoreGap200,
+    projectedReadinessPct: Math.min(100, projectedReadinessPct),
+    bestMockScore200,
+    confidenceLabel,
+    totalWeightQs: blueprintUnits.reduce((s, r) => s + r.weightQs, 0),
+    blueprintUnits,
+    quickGainUnits,
+    mockLadder,
+    currentStage: mockLadder.find((st) => !st.done) || mockLadder[mockLadder.length - 1]
+  };
+
   return {
     overallAppPct,
     avgSyllabusPct,
@@ -947,6 +1084,7 @@ export function buildMonitorAnalytics({ units = [], recentMocks = [], attendance
     activeSession: monitor.activeSession,
     completedSessions: monitor.completedSessions || [],
     suggestions,
+    scoreBlueprint,
     examDate: goals.examDate || ''
   };
 }

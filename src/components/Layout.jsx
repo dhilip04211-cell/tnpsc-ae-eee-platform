@@ -12,7 +12,6 @@ import {
   Moon,
   ChevronRight,
   Download,
-  Layers,
   Home,
   FolderOpen,
   Cloud,
@@ -61,8 +60,6 @@ export default function Layout({ children }) {
   const isExamRoute = location.pathname.startsWith('/exam/');
   const isReaderRoute = location.pathname.startsWith('/reader/');
   const isFullFocusRoute = isExamRoute || isReaderRoute;
-  const isUnitsActive =
-    location.pathname.startsWith('/unit/') || location.pathname.startsWith('/topic/');
   const mobileTitle = getMobileTitle(location.pathname);
 
   useEffect(() => {
@@ -346,18 +343,6 @@ export default function Layout({ children }) {
             </span>
             <span className="bottom-nav-label">Mock</span>
           </NavLink>
-
-          <button
-            type="button"
-            className={`bottom-nav-item ${isUnitsActive ? 'active' : ''}`}
-            onClick={() => setMobileOpen(true)}
-            aria-label="Browse 10 syllabus units"
-          >
-            <span className="bottom-nav-icon-pill">
-              <Layers size={20} />
-            </span>
-            <span className="bottom-nav-label">Units</span>
-          </button>
         </nav>
       )}
 

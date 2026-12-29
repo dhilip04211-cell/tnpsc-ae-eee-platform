@@ -22,6 +22,16 @@ import MathText from '../components/MathText';
 import ExamScratchpad from '../components/ExamScratchpad';
 import { recordMistake } from '../utils/mistakeNotebook';
 import { getNoteDeepLink } from '../utils/yctNotesMap';
+import { addTrap, saveMockPostMortem } from '../utils/studyExtras';
+import { getLocalDateKey } from '../utils/studyGoals';
+
+function getExamPassBadge(elapsedSec, totalSec) {
+  const pct = totalSec > 0 ? (elapsedSec / totalSec) * 100 : 0;
+  if (pct < 42) return { label: 'Pass 1 · Direct Theory', cls: 'pass-1', hint: 'Bank easy 1-step marks (~45s/Q)' };
+  if (pct < 81) return { label: 'Pass 2 · Numericals', cls: 'pass-2', hint: 'Skip any Q stuck >90s' };
+  if (pct < 94) return { label: 'Pass 3 · Tough + Guess', cls: 'pass-3', hint: 'No negative marks — leave 0 blanks' };
+  return { label: 'Pass 4 · Sanity Check', cls: 'pass-4', hint: 'Check √3, √2, signs & units' };
+}
 
 function formatTimer(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -212,14 +222,30 @@ export default function ExamRunnerPage() {
       setQuestions(res.questions || []);
       setSubmitError('');
 
-      // Sync ALL wrong answers (YCT, PYQ, Generated) into unified Mistake Notebook!
+      // Sync ALL wrong answers (YCT, PYQ, Generated) into Mistake Notebook AND auto-build Post-Mortem!
       const finalAnswers = res.attempt?.answers || snap.answers || {};
+      const finalTimes = res.attempt?.questionTimes || snap.questionTimes || {};
       let syncedMistakes = 0;
+      let conceptGap = 0;
+      let sillySign = 0;
+      let unitConv = 0;
+      let timePressure = 0;
+      let unattempted = 0;
       for (const item of res.questions || []) {
         const chosen = finalAnswers[item.key];
-        if (!chosen || chosen === 'E') continue;
+        const spent = Number(finalTimes[item.key] || 0);
+        if (!chosen || chosen === 'E') {
+          unattempted += 1;
+          continue;
+        }
         if (item.correctOption && chosen !== item.correctOption) {
           const primaryMap = item.mappings?.[0];
+          const qLow = String(item.questionText || '').toLowerCase();
+          if (spent >= 90) timePressure += 1;
+          else if (/mw|kw|kva|kvar|mh|µf|uf|rpm|rad\/s|phase|line|star|delta/.test(qLow)) unitConv += 1;
+          else if (spent > 0 && spent <= 22) sillySign += 1;
+          else conceptGap += 1;
+
           recordMistake({
             id: String(item.id),
             source: item.kind === 'yct' ? 'yct' : item.kind === 'practice' ? 'practice' : 'pyq',
@@ -234,6 +260,30 @@ export default function ExamRunnerPage() {
             page: item.yctPage || item.sources?.[0]?.pdf_page || null
           });
           syncedMistakes += 1;
+        }
+      }
+      const totQs = Number(res.attempt?.totalQuestions || res.questions?.length || 0);
+      const corQs = Number(res.attempt?.correctCount || 0);
+      if (totQs > 0) {
+        const scaled200 = Math.round((corQs / totQs) * 200);
+        saveMockPostMortem({
+          attemptId: `auto_${res.attempt?.id || attemptId}`,
+          title: `${res.attempt?.title || 'Mock Exam'} (Auto)`,
+          dateKey: getLocalDateKey(),
+          score200: scaled200,
+          conceptGap,
+          sillySign,
+          unitConv,
+          timePressure,
+          unattempted,
+          notes: `Auto-classified: ${conceptGap} concept · ${sillySign} rushed · ${unitConv} unit/√3 · ${timePressure} >90s · ${unattempted} blank.`
+        });
+        if (unitConv >= 2) {
+          addTrap({
+            tag: 'Unit Conversion',
+            unitNumber: 1,
+            note: `Mock "${res.attempt?.title || 'Test'}": ${unitConv} wrong Qs involved kW/kVA/mH/µF/rpm/3φ — underline units before solving.`
+          });
         }
       }
       if (syncedMistakes > 0) {
@@ -485,14 +535,27 @@ export default function ExamRunnerPage() {
   const answeredCount = Object.keys(answers).length;
   const flaggedCount = Object.values(reviewFlags).filter(Boolean).length;
   const qElapsed = questionTimes[q.key] || 0;
+  const durationTotal = Number(attempt.durationSeconds || Math.max(1, remainingSec + 1));
+  const examElapsed = Math.max(0, durationTotal - remainingSec);
+  const passBadge = getExamPassBadge(examElapsed, durationTotal);
+  const isOver90 = qElapsed >= 90;
 
   return (
     <div className="cbt-exam-shell">
       <div className="cbt-topbar">
         <div>
-          <div className="cbt-title">{attempt.title}</div>
+          <div className="cbt-title">
+            {attempt.title}{' '}
+            <span className={`cbt-pass-pill ${passBadge.cls}`} title={passBadge.hint}>
+              {passBadge.label}
+            </span>
+          </div>
           <div className="cbt-sub">
-            Q{currentIdx + 1}/{questions.length} • {qElapsed}s on this Q • Keys: A-D, ←/→, M review, C clear
+            Q{currentIdx + 1}/{questions.length} •{' '}
+            <span className={isOver90 ? 'cbt-over90' : ''}>
+              {qElapsed}s on this Q{isOver90 ? ' (Over 90s — consider skipping & returning!)' : ''}
+            </span>{' '}
+            • Keys: A-D, ←/→, M review, C clear
           </div>
         </div>
 

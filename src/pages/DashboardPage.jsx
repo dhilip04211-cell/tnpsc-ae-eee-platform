@@ -22,6 +22,7 @@ import { computeGoalStats, setDailyTarget, setExamDate, buildCountdownStudyPlan 
 import { getMistakeSummary } from '../utils/mistakeNotebook';
 import SmartDailyPlannerCard from '../components/SmartDailyPlannerCard';
 import OfficeAttendanceStudyCard from '../components/OfficeAttendanceStudyCard';
+import MorningWakeupCard from '../components/MorningWakeupCard';
 
 export default function DashboardPage() {
   const [data, setData] = useState(null);
@@ -124,6 +125,9 @@ export default function DashboardPage() {
           </div>
         </div>
       </section>
+
+      {/* Morning 5-Min Wake-Up Drill */}
+      <MorningWakeupCard />
 
       {/* Daily Study Goal & Streak Card */}
       <section className="goal-streak-card" data-goal-tick={goalTick}>

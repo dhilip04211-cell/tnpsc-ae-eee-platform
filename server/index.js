@@ -6,6 +6,7 @@ import { getDb, initSchema, ROOT_DIR, safeJsonParse, getTodayDateStr } from './d
 import { synthesizeSpeechWav, isTtsConfigured } from './tts.js';
 import { explainQuestionDeeply, isTeacherConfigured } from './teacher.js';
 import { getYctPdfStatus, renderYctPage, renderYctCrop } from './yctPdf.js';
+import { listPyqPapersStatus, renderPyqPage, renderPyqCrop } from './pyqPdf.js';
 import { verifyFirebaseIdToken, getAccountBackup, saveAccountBackup } from './accountBackup.js';
 import { pickYctRefsForUnits, hydrateYctQuestion } from './yctPool.js';
 
@@ -1724,6 +1725,74 @@ const server = http.createServer(async (req, res) => {
           const status = Number(err?.statusCode || 500);
           return sendJson(res, status >= 400 && status < 600 ? status : 500, {
             error: err?.message || 'Failed to crop YCT question/answer.'
+          });
+        }
+      }
+      if (req.method === 'GET' && pathname === '/api/pyq/papers') {
+        return sendJson(res, 200, { papers: listPyqPapersStatus(ROOT_DIR) });
+      }
+      if (req.method === 'GET' && pathname === '/api/pyq/extra') {
+        const extraPath = path.join(PUBLIC_DIR, 'data', 'tnpsc-extra-pyqs.json');
+        if (!fs.existsSync(extraPath)) {
+          return sendJson(res, 200, { generatedAt: null, papers: [], questions: [] });
+        }
+        try {
+          const data = fs.readFileSync(extraPath, 'utf8');
+          res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-cache'
+          });
+          res.end(data);
+          return;
+        } catch (err) {
+          return sendJson(res, 500, { error: err?.message || 'Failed to read extra PYQ bank.' });
+        }
+      }
+      if (req.method === 'GET' && pathname === '/api/pyq/page') {
+        try {
+          const result = await renderPyqPage({
+            rootDir: ROOT_DIR,
+            paper: urlObj.searchParams.get('paper') || urlObj.searchParams.get('year') || 'sub-400-2024',
+            page: urlObj.searchParams.get('page')
+          });
+          res.writeHead(200, {
+            'Content-Type': result.contentType || 'image/jpeg',
+            'Content-Length': result.buffer.length,
+            'Cache-Control': 'public, max-age=604800',
+            'X-PYQ-Cached': result.cached ? '1' : '0',
+            'X-PYQ-Pages': String(result.numPages || '')
+          });
+          res.end(result.buffer);
+          return;
+        } catch (err) {
+          const status = Number(err?.statusCode || 500);
+          return sendJson(res, status >= 400 && status < 600 ? status : 500, {
+            error: err?.message || 'Failed to render original PYQ PDF page.'
+          });
+        }
+      }
+      if (req.method === 'GET' && pathname === '/api/pyq/crop') {
+        try {
+          const result = await renderPyqCrop({
+            rootDir: ROOT_DIR,
+            paper: urlObj.searchParams.get('paper') || urlObj.searchParams.get('year') || 'sub-400-2024',
+            page: urlObj.searchParams.get('page'),
+            y0: urlObj.searchParams.get('y0'),
+            y1: urlObj.searchParams.get('y1')
+          });
+          res.writeHead(200, {
+            'Content-Type': result.contentType || 'image/jpeg',
+            'Content-Length': result.buffer.length,
+            'Cache-Control': 'public, max-age=604800',
+            'X-PYQ-Cached': result.cached ? '1' : '0',
+            'X-PYQ-Pages': String(result.numPages || '')
+          });
+          res.end(result.buffer);
+          return;
+        } catch (err) {
+          const status = Number(err?.statusCode || 500);
+          return sendJson(res, status >= 400 && status < 600 ? status : 500, {
+            error: err?.message || 'Failed to crop original PYQ question.'
           });
         }
       }

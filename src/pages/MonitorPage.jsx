@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BarChart3,
   Bell,
+  Calendar,
   CheckCheck,
   CheckCircle2,
   Clock,
@@ -16,11 +17,14 @@ import {
   Moon,
   Pause,
   Play,
+  Printer,
   RotateCcw,
   Sparkles,
   Target,
   Trash2,
-  XCircle
+  Trophy,
+  XCircle,
+  Zap
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { loadOfficeAttendance } from '../utils/officeAttendance';
@@ -34,7 +38,8 @@ import {
   recordBreakTaken,
   resumeCountdownSession,
   startCountdownSession,
-  updateDailyGoalMinutes
+  updateDailyGoalMinutes,
+  updateTargetScore200
 } from '../utils/studyMonitor';
 import {
   clearReadNotifications,
@@ -47,6 +52,10 @@ import {
 } from '../utils/studyNotifications';
 import { notifKindMeta } from '../components/NotificationBellPopover';
 import StudyNotificationCenter from '../components/StudyNotificationCenter';
+import MockPostMortemPanel from '../components/MockPostMortemPanel';
+import TrapNotebookPanel from '../components/TrapNotebookPanel';
+import FormulaFlashcardSprint from '../components/FormulaFlashcardSprint';
+import Plan45DayPanel from '../components/Plan45DayPanel';
 
 function RadialGauge({ pct = 0, size = 148, stroke = 12, color = '#2563eb', label = '', sub = '' }) {
   const clamped = Math.max(0, Math.min(100, Math.round(pct)));
@@ -90,7 +99,7 @@ export default function MonitorPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') || 'overview';
-  const activeTab = ['overview', 'progress', 'wellbeing', 'notifications'].includes(rawTab)
+  const activeTab = ['overview', 'target150', 'extras', 'progress', 'wellbeing', 'notifications'].includes(rawTab)
     ? rawTab
     : 'overview';
 
@@ -132,12 +141,14 @@ export default function MonitorPage() {
     };
     window.addEventListener('ae-eee-monitor-updated', bump);
     window.addEventListener('ae-eee-notif-updated', bump);
+    window.addEventListener('ae-eee-extras-updated', bump);
     window.addEventListener('ae-eee-account-switched', loadData);
     window.addEventListener('ae-eee-syllabus-changed', loadData);
     return () => {
       alive = false;
       window.removeEventListener('ae-eee-monitor-updated', bump);
       window.removeEventListener('ae-eee-notif-updated', bump);
+      window.removeEventListener('ae-eee-extras-updated', bump);
       window.removeEventListener('ae-eee-account-switched', loadData);
       window.removeEventListener('ae-eee-syllabus-changed', loadData);
     };
@@ -183,6 +194,14 @@ export default function MonitorPage() {
           </p>
         </div>
         <div className="mon-hero-ring">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm mon-print-btn"
+            onClick={() => window.print()}
+            title="Print or save weekly study report as PDF"
+          >
+            <Printer size={14} /> Weekly Report
+          </button>
           <RadialGauge
             pct={analytics.overallAppPct}
             size={96}
@@ -203,6 +222,24 @@ export default function MonitorPage() {
           onClick={() => switchTab('overview')}
         >
           <Activity size={15} /> Monitor
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'target150'}
+          className={`mon-tab ${activeTab === 'target150' ? 'active' : ''}`}
+          onClick={() => switchTab('target150')}
+        >
+          <Trophy size={15} /> 150+ Target ({analytics.scoreBlueprint.projectedScore200}/{analytics.scoreBlueprint.targetScore200})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'extras'}
+          className={`mon-tab ${activeTab === 'extras' ? 'active' : ''}`}
+          onClick={() => switchTab('extras')}
+        >
+          <Calendar size={15} /> 45-Day, Traps &amp; Cards
         </button>
         <button
           type="button"
@@ -236,6 +273,26 @@ export default function MonitorPage() {
       {/* TAB 1: MONITOR OVERVIEW */}
       {activeTab === 'overview' && (
         <div className="mon-stack">
+          {/* 150+/200 Quick Target Strip */}
+          <section className="mon-target-strip">
+            <div className="mon-target-strip-info">
+              <div className="mon-eyebrow">
+                <Trophy size={13} /> CODE 400 SCORE PROJECTION
+              </div>
+              <strong>
+                Projected {analytics.scoreBlueprint.projectedScore200}/200 → Target {analytics.scoreBlueprint.targetScore200}/200
+              </strong>
+              <p>
+                {analytics.scoreBlueprint.scoreGap200 > 0
+                  ? `${analytics.scoreBlueprint.scoreGap200} more Qs needed for a safe 150+ score (${analytics.scoreBlueprint.confidenceLabel}).`
+                  : `You are tracking inside your ${analytics.scoreBlueprint.targetScore200}/200 safe rank zone! Keep doing full mocks.`}
+              </p>
+            </div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => switchTab('target150')}>
+              <Zap size={14} /> Open 150+ Blueprint <ArrowRight size={13} />
+            </button>
+          </section>
+
           {/* KPI Grid */}
           <div className="mon-kpi-grid">
             <div className="mon-kpi">
@@ -399,6 +456,208 @@ export default function MonitorPage() {
               ))}
             </div>
           </section>
+        </div>
+      )}
+
+      {/* TAB 1B: 150+/200 ADVANCED SCORE BLUEPRINT */}
+      {activeTab === 'target150' && (() => {
+        const bp = analytics.scoreBlueprint;
+        const ringColor = bp.projectedScore200 >= 150 ? '#16a34a' : bp.projectedScore200 >= 120 ? '#d97706' : '#2563eb';
+        return (
+          <div className="mon-stack">
+            <section className="mon-card mon-bp-hero">
+              <RadialGauge
+                pct={bp.projectedReadinessPct}
+                size={156}
+                stroke={13}
+                color={ringColor}
+                label={`${bp.projectedScore200} / 200`}
+                sub={`Goal ${bp.targetScore200}/200`}
+              />
+              <div className="mon-bp-hero-info">
+                <div className="mon-eyebrow">
+                  <Trophy size={13} /> ADVANCED 150+/200 STRATEGY ENGINE
+                </div>
+                <h2>
+                  {bp.scoreGap200 > 0
+                    ? `${bp.scoreGap200} Questions to Unlock ${bp.targetScore200}/200`
+                    : `Target Zone Reached (${bp.projectedScore200}/200)`}
+                </h2>
+                <p className="muted-text">
+                  Aim for <strong>155–160/200</strong> as a safety cushion above 150 so exam-day tough questions or silly sign errors cannot pull you below the cutoff. No negative marking in Code 400 means <strong>never leave any question blank</strong>.
+                </p>
+                <div className="mon-bp-controls">
+                  <label className="mon-goal-ctrl">
+                    <span>Target (/200)</span>
+                    <input
+                      type="number"
+                      min={140}
+                      max={185}
+                      step={5}
+                      value={bp.targetScore200}
+                      onChange={(e) => updateTargetScore200(e.target.value)}
+                    />
+                  </label>
+                  <span className="mon-peak-badge">{bp.confidenceLabel}</span>
+                  {bp.bestMockScore200 > 0 && (
+                    <span className="mon-peak-badge">Best Mock: {bp.bestMockScore200}/200</span>
+                  )}
+                  <Link to="/practice" className="btn btn-primary btn-sm">
+                    <Play size={14} /> Start 200-Q Timed Mock
+                  </Link>
+                </div>
+              </div>
+            </section>
+
+            {/* Top 3 Highest-ROI Actions */}
+            <section className="mon-card">
+              <div className="mon-card-head">
+                <h3><Zap size={16} /> Top 3 Fastest Mark-Gain Units (Start Now)</h3>
+                <span className="muted-text small">Sorted by (Gap × √Weightage) for maximum marks per hour</span>
+              </div>
+              {bp.quickGainUnits.length === 0 ? (
+                <div className="mon-empty-inline">
+                  All 10 units are tracking at or above your {bp.targetScore200}/200 target! Focus on full timed 200-Q mocks to lock in exam speed.
+                </div>
+              ) : (
+                <div className="mon-sug-grid">
+                  {bp.quickGainUnits.map((u, idx) => (
+                    <article key={u.unitNumber} className={`mon-sug-card tone-${idx === 0 ? 'danger' : 'amber'}`}>
+                      <div className="mon-bp-card-top">
+                        <span className="mon-bp-rank">#{idx + 1} ROI</span>
+                        <span className="mon-bp-gain">+{u.gapQs} Qs upside</span>
+                      </div>
+                      <strong>Unit {u.romanNumeral}: {u.title}</strong>
+                      <p>
+                        Projected <strong>{u.projectedQs}/{u.weightQs}</strong> → Target <strong>{u.targetQs}/{u.weightQs}</strong> ({u.targetAccPct}%).
+                        {u.unresolvedMistakes > 0 ? ` Fix ${u.unresolvedMistakes} pending mistake(s) first.` : ` Master its 1-page cheat sheet + YCT drill.`}
+                      </p>
+                      <div className="mon-row-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => {
+                            recordStudyHeartbeat();
+                            startCountdownSession({
+                              id: `roi_u${u.unitNumber}_${Date.now()}`,
+                              title: `150+ Push: Unit ${u.romanNumeral} ${u.title}`,
+                              subtitle: `Target ${u.targetQs}/${u.weightQs} Qs (+${u.gapQs} Qs gain)`,
+                              targetMinutes: 35,
+                              route: `/unit/${u.unitNumber}?tab=yct`,
+                              unitNumber: u.unitNumber,
+                              subTab: 'yct'
+                            });
+                            navigate(`/unit/${u.unitNumber}?tab=yct`);
+                          }}
+                        >
+                          <Play size={13} /> Start 35m Drill
+                        </button>
+                        <Link to={`/unit/${u.unitNumber}?tab=cheatsheet`} className="btn btn-secondary btn-sm">
+                          Cheat Sheet
+                        </Link>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Unit-by-Unit 150+/200 Blueprint Bars */}
+            <section className="mon-card">
+              <div className="mon-card-head">
+                <h3><Target size={16} /> Unit-by-Unit Target Blueprint (Total: {bp.targetScore200} / {bp.totalWeightQs} Qs)</h3>
+                <span className="muted-text small">Dark marker = target Qs needed in that unit</span>
+              </div>
+              <div className="mon-unit-bars">
+                {bp.blueprintUnits.map((u) => {
+                  const barCls = u.gapQs === 0 ? 'is-good' : u.gapQs <= 4 ? 'is-mid' : 'is-low';
+                  return (
+                    <Link key={u.unitNumber} to={`/unit/${u.unitNumber}?tab=yct`} className="mon-bp-row">
+                      <div className="mon-ub-label">
+                        <strong>Unit {u.romanNumeral} <span className={`mon-tier-tag tier-${barCls}`}>{u.priorityTier}</span></strong>
+                        <span>{u.title} ({u.weightQs} Qs)</span>
+                      </div>
+                      <div className="mon-bp-track">
+                        <div className={`mon-ub-fill ${barCls}`} style={{ width: `${Math.max(2, u.projectedPct)}%` }} />
+                        <div
+                          className="mon-bp-marker"
+                          style={{ left: `${Math.min(98, u.targetAccPct)}%` }}
+                          title={`Target: ${u.targetQs}/${u.weightQs} Qs (${u.targetAccPct}%)`}
+                        />
+                      </div>
+                      <div className="mon-bp-nums">
+                        <strong>{u.projectedQs} / {u.targetQs} Qs</strong>
+                        <small>{u.gapQs > 0 ? `Need +${u.gapQs} Qs` : 'Target met'}</small>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Mock Ladder to 150+ */}
+            <section className="mon-card">
+              <div className="mon-card-head">
+                <h3><Flame size={16} /> Score Climb Ladder (110 → 165/200)</h3>
+                <span className="muted-text small">Next milestone: <strong>{bp.currentStage.label} ({bp.currentStage.target}/200)</strong></span>
+              </div>
+              <div className="mon-ladder">
+                {bp.mockLadder.map((st) => (
+                  <div key={st.target} className={`mon-ladder-step ${st.done ? 'is-done' : bp.currentStage.target === st.target ? 'is-current' : ''}`}>
+                    <div className="mon-ladder-score">{st.target}</div>
+                    <strong>{st.label}</strong>
+                    <small>{st.focus}</small>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* 3-Hour 4-Pass Exam Strategy & Top 5 Traps */}
+            <div className="mon-two-col">
+              <section className="mon-card">
+                <h3><Clock size={16} /> 3-Hour Exam Strategy (54 sec / Q)</h3>
+                <div className="mon-pass-list">
+                  <div className="mon-pass-item">
+                    <strong>Pass 1 · 0–75 min (Direct Theory &amp; Formulas)</strong>
+                    <p>Solve ~100 one-step questions at 45s each. Bank 80+ guaranteed marks with zero stress.</p>
+                  </div>
+                  <div className="mon-pass-item">
+                    <strong>Pass 2 · 75–145 min (Standard Numericals)</strong>
+                    <p>Solve ~70 core numericals (Circuits, Machines, Power, Control). Skip any problem stuck past 90s.</p>
+                  </div>
+                  <div className="mon-pass-item">
+                    <strong>Pass 3 · 145–170 min (Hard Qs + Smart Guessing)</strong>
+                    <p>Attempt remaining ~30 tough Qs using dimensional analysis &amp; elimination. Never leave blanks (no negative marks!).</p>
+                  </div>
+                  <div className="mon-pass-item">
+                    <strong>Pass 4 · 170–180 min (Sign &amp; Unit Sanity Check)</strong>
+                    <p>Double-check 10 borderline Qs for kW/MW, line/phase √3, RMS/peak √2 &amp; bubble/click alignment.</p>
+                  </div>
+                </div>
+              </section>
+
+              <section className="mon-card">
+                <h3><AlertTriangle size={16} /> Top 5 Code 400 Traps That Cost 15–20 Marks</h3>
+                <ul className="mon-trap-list">
+                  <li><strong>Line vs Phase (√3):</strong> Always check if the 3-phase question asks for V<sub>L</sub> or V<sub>Ph</sub>, Star or Delta power.</li>
+                  <li><strong>RMS vs Peak (√2):</strong> Confirm waveform type (sine, half-wave, full-wave) before plugging into power/voltage formulas.</li>
+                  <li><strong>Per-Unit Base Change:</strong> Never forget the `(kV_old / kV_new)² × (MVA_new / MVA_old)` scaling step.</li>
+                  <li><strong>Control Sign Errors:</strong> Check negative vs positive feedback, Type 0/1/2 error constants &amp; Routh first-column sign changes.</li>
+                  <li><strong>Unit Conversions:</strong> Watch mH/µF, rpm vs rad/s (`2πN/60`), kVA vs kW (`cos φ`), and per-phase vs total 3-phase losses.</li>
+                </ul>
+              </section>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* TAB 1C: 45-DAY TIMETABLE, MOCK POST-MORTEM, TRAP NOTEBOOK & FORMULA FLASHCARDS */}
+      {activeTab === 'extras' && (
+        <div className="mon-stack">
+          <Plan45DayPanel unitRows={analytics.unitRows} examDate={analytics.examDate} />
+          <MockPostMortemPanel recentMocks={recentMocks} revision={tick} />
+          <TrapNotebookPanel revision={tick} />
+          <FormulaFlashcardSprint revision={tick} />
         </div>
       )}
 
