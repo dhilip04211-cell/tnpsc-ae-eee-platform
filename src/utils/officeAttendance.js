@@ -6,6 +6,7 @@ import {
   TN_COURT_CALENDAR_META,
   buildTnCourt2027DaysMap
 } from '../data/tnCourtCalendar2027';
+import { recordStudyHeartbeat } from './studyNotifications';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -74,6 +75,9 @@ export const DEFAULT_OFFICE_ATTENDANCE = {
   days: {}, // 'YYYY-MM-DD' -> { status, label, raw }
   overrides: {}, // 'YYYY-MM-DD' -> status
   availableFiles: [], // [{ id, name, mimeType, size, webViewLink, modifiedTime, folderPath }]
+  slotProgressByDate: {}, // { 'YYYY-MM-DD': { [slotId]: true } }
+  rescheduledQueue: [], // [{ id, fromDate, targetDate, slotId, title, detail, route, ctaLabel, minutes, done }]
+  lastAutoCarryDate: '',
   settings: { ...DEFAULT_ATTENDANCE_SETTINGS }
 };
 
@@ -106,6 +110,9 @@ export function loadOfficeAttendance() {
     days: raw.days && typeof raw.days === 'object' ? raw.days : {},
     overrides: raw.overrides && typeof raw.overrides === 'object' ? raw.overrides : {},
     availableFiles: Array.isArray(raw.availableFiles) ? raw.availableFiles : [],
+    slotProgressByDate: raw.slotProgressByDate && typeof raw.slotProgressByDate === 'object' ? raw.slotProgressByDate : {},
+    rescheduledQueue: Array.isArray(raw.rescheduledQueue) ? raw.rescheduledQueue : [],
+    lastAutoCarryDate: String(raw.lastAutoCarryDate || ''),
     settings: {
       ...DEFAULT_ATTENDANCE_SETTINGS,
       ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {})
@@ -165,8 +172,126 @@ export function applyTnCourtCalendar2027(keepOverrides = true) {
   return saveOfficeAttendance({
     ...built,
     overrides: keepOverrides ? { ...(cur.overrides || {}) } : {},
-    availableFiles: cur.availableFiles || []
+    availableFiles: cur.availableFiles || [],
+    slotProgressByDate: cur.slotProgressByDate || {},
+    rescheduledQueue: cur.rescheduledQueue || [],
+    lastAutoCarryDate: cur.lastAutoCarryDate || ''
   });
+}
+
+function pruneDateMap(m = {}, keepDays = 21) {
+  const keys = Object.keys(m).sort();
+  if (keys.length <= keepDays) return m;
+  const out = {};
+  keys.slice(-keepDays).forEach((k) => { out[k] = m[k]; });
+  return out;
+}
+
+export function getTomorrowDateKey(fromDateKey = getLocalDateKey()) {
+  const d = new Date(`${fromDateKey}T00:00:00`);
+  d.setDate(d.getDate() + 1);
+  return getLocalDateKey(d);
+}
+
+export function getYesterdayDateKey(fromDateKey = getLocalDateKey()) {
+  const d = new Date(`${fromDateKey}T00:00:00`);
+  d.setDate(d.getDate() - 1);
+  return getLocalDateKey(d);
+}
+
+export function toggleTimetableSlotDone(dateKey, slotId) {
+  const cur = loadOfficeAttendance();
+  const dayMap = { ...(cur.slotProgressByDate?.[dateKey] || {}) };
+  const nextVal = !dayMap[slotId];
+  if (nextVal) {
+    dayMap[slotId] = true;
+    recordStudyHeartbeat();
+  } else {
+    delete dayMap[slotId];
+  }
+  const nextProg = pruneDateMap({ ...(cur.slotProgressByDate || {}), [dateKey]: dayMap });
+  return saveOfficeAttendance({ ...cur, slotProgressByDate: nextProg });
+}
+
+export function rescheduleSlotsToDate(fromDateKey, targetDateKey, slots = []) {
+  const cur = loadOfficeAttendance();
+  const doneMap = cur.slotProgressByDate?.[fromDateKey] || {};
+  const existing = Array.isArray(cur.rescheduledQueue) ? [...cur.rescheduledQueue] : [];
+  let added = 0;
+
+  for (const sl of slots) {
+    if (!sl || sl.kind === 'office' || !sl.id) continue;
+    if (doneMap[sl.id]) continue;
+    const itemId = `${fromDateKey}__${sl.id}`;
+    if (existing.some((x) => x.id === itemId)) continue;
+    existing.push({
+      id: itemId,
+      fromDate: fromDateKey,
+      targetDate: targetDateKey,
+      slotId: sl.id,
+      title: sl.title,
+      detail: sl.detail,
+      route: sl.route || '/',
+      ctaLabel: sl.ctaLabel || 'Open Study',
+      minutes: Number(sl.minutes || 30),
+      done: false
+    });
+    added += 1;
+  }
+
+  // Keep queue tidy (max 15 items, newest last)
+  const trimmed = existing.slice(-15);
+  const saved = saveOfficeAttendance({ ...cur, rescheduledQueue: trimmed });
+  return { attendance: saved, added };
+}
+
+/**
+ * Automatically carries over unfinished study slots from yesterday to today
+ * ONLY when yesterday actually had tracked progress (or user previously opened the app yesterday).
+ */
+export function autoCarryOverMissedSlots(units = []) {
+  const cur = loadOfficeAttendance();
+  const todayKey = getLocalDateKey();
+  if (cur.lastAutoCarryDate === todayKey) return cur;
+
+  const yKey = getYesterdayDateKey(todayKey);
+  const yProgress = cur.slotProgressByDate?.[yKey];
+  // Only auto-carry if yesterday was tracked OR has at least 1 saved date entry in progress/history
+  const shouldCheckYesterday = Boolean(yProgress && typeof yProgress === 'object');
+
+  if (shouldCheckYesterday) {
+    const yInfo = resolveDayStatus(yKey, cur);
+    const pendingUnits = (units || []).filter((u) => Number(u.remainingTopics ?? Math.max(0, Number(u.topicCount || 0) - Number(u.completedTopics || 0))) > 0);
+    const topUnit = pendingUnits[0] || null;
+    const focusLabel = topUnit ? `Unit ${topUnit.romanNumeral}: ${topUnit.title}` : 'High-Weight Revision';
+    const yTable = buildDailyTimetable(yInfo.status, cur.settings, focusLabel, {
+      unitNumber: topUnit?.unitNumber || 6,
+      romanNumeral: topUnit?.romanNumeral || 'VI',
+      unitTitle: topUnit?.title || 'Power Systems'
+    });
+    rescheduleSlotsToDate(yKey, todayKey, yTable.slots);
+  }
+
+  const fresh = loadOfficeAttendance();
+  return saveOfficeAttendance({ ...fresh, lastAutoCarryDate: todayKey });
+}
+
+export function toggleRescheduledSlotDone(itemId) {
+  const cur = loadOfficeAttendance();
+  let becameDone = false;
+  const nextQueue = (cur.rescheduledQueue || []).map((item) => {
+    if (item.id !== itemId) return item;
+    becameDone = !item.done;
+    return { ...item, done: becameDone };
+  });
+  if (becameDone) recordStudyHeartbeat();
+  return saveOfficeAttendance({ ...cur, rescheduledQueue: nextQueue });
+}
+
+export function dismissRescheduledSlot(itemId) {
+  const cur = loadOfficeAttendance();
+  const nextQueue = (cur.rescheduledQueue || []).filter((item) => item.id !== itemId);
+  return saveOfficeAttendance({ ...cur, rescheduledQueue: nextQueue });
 }
 
 export function clearOfficeAttendance() {
@@ -874,7 +999,12 @@ export function resolveDayStatus(dateKey, attendance) {
   return { status: 'working', label: 'Office Day (Assumed)', source: 'assumed' };
 }
 
-export function buildDailyTimetable(dayStatus, settings = DEFAULT_ATTENDANCE_SETTINGS, focusLabel = 'High-Weight Unit') {
+export function buildDailyTimetable(
+  dayStatus,
+  settings = DEFAULT_ATTENDANCE_SETTINGS,
+  focusLabel = 'High-Weight Unit',
+  focusMeta = {}
+) {
   const workStartMin = parseTimeToMinutes(settings.workStart, 10 * 60);
   const workEndMin = parseTimeToMinutes(settings.workEnd, 17 * 60 + 45);
   const commute = Math.max(0, Math.min(120, Number(settings.commuteMin ?? 30)));
@@ -882,6 +1012,12 @@ export function buildDailyTimetable(dayStatus, settings = DEFAULT_ATTENDANCE_SET
   const sleepMin = parseTimeToMinutes(settings.sleepTime, 22 * 60 + 30);
   const intensity = settings.intensity || 'balanced';
   const lunchRev = settings.lunchRevision !== false;
+
+  const uNum = focusMeta.unitNumber || 6;
+  const uRoman = focusMeta.romanNumeral || 'VI';
+  const theoryRoute = `/unit/${uNum}`;
+  const cheatRoute = `/unit/${uNum}?tab=cheatsheet`;
+  const numericalRoute = uNum === 6 ? '/unit/6?tab=powerlab' : `/unit/${uNum}`;
 
   const isOff = dayStatus === 'leave' || dayStatus === 'holiday' || dayStatus === 'weekoff';
   const isHalf = dayStatus === 'halfday';
@@ -891,41 +1027,56 @@ export function buildDailyTimetable(dayStatus, settings = DEFAULT_ATTENDANCE_SET
     const cap = intensity === 'light' ? 360 : intensity === 'intensive' ? 570 : 480; // 6h / 8h / 9.5h
     const slots = [
       {
+        id: 'off_theory',
         time: `${formatMinutes12h(wakeMin + 60)} – ${formatMinutes12h(wakeMin + 210)}`,
         minutes: 150,
         kind: 'theory',
         title: `Deep Concept Study: ${focusLabel}`,
-        detail: 'Complete syllabus notes, formulas & Tamil recall while mind is fresh.'
+        detail: 'Complete syllabus notes, formulas & Tamil recall while mind is fresh.',
+        route: theoryRoute,
+        ctaLabel: `Open Unit ${uRoman}`
       },
       {
+        id: 'off_numerical',
         time: `${formatMinutes12h(wakeMin + 240)} – ${formatMinutes12h(wakeMin + 390)}`,
         minutes: 150,
         kind: 'numerical',
-        title: 'Numericals & YCT Question Drill',
-        detail: 'Timed 40–60 AE-model questions + step-by-step numerical practice.'
+        title: uNum === 6 ? `Unit ${uRoman} Power Lab & Numericals` : `Numericals & YCT Drill (Unit ${uRoman})`,
+        detail: 'Timed 40–60 AE-model questions + step-by-step numerical practice.',
+        route: numericalRoute,
+        ctaLabel: uNum === 6 ? 'Open Power Lab' : 'Solve Numericals'
       },
       {
+        id: 'off_mock',
         time: '02:30 PM – 04:00 PM',
         minutes: 90,
         kind: 'mock',
         title: 'Full / Sectional Mock Test',
-        detail: 'Use leave day for uninterrupted exam-hall sitting stamina.'
+        detail: 'Use leave day for uninterrupted exam-hall sitting stamina.',
+        route: '/practice',
+        ctaLabel: 'Start Mock'
       },
       {
+        id: 'off_review',
         time: '05:00 PM – 06:30 PM',
         minutes: 90,
         kind: 'review',
         title: 'Mock Analysis & Mistake Notebook',
-        detail: 'Tag weak traps, revisit cheat-sheet cards & plan tomorrow.'
+        detail: 'Tag weak traps, revisit cheat-sheet cards & plan tomorrow.',
+        route: '/revision?tab=mistakes&focus=1',
+        ctaLabel: 'Review Mistakes'
       }
     ];
     if (intensity === 'intensive') {
       slots.push({
+        id: 'off_revision',
         time: '08:00 PM – 09:30 PM',
         minutes: 90,
         kind: 'revision',
         title: 'Rapid Formula & PYQ Revision',
-        detail: 'Close the day with high-frequency 2024–2026 PYQ recall.'
+        detail: 'Close the day with high-frequency 2024–2026 PYQ recall.',
+        route: cheatRoute,
+        ctaLabel: 'Cheat Sheet'
       });
     }
     const trimmed = [];
@@ -951,35 +1102,44 @@ export function buildDailyTimetable(dayStatus, settings = DEFAULT_ATTENDANCE_SET
   if (morningDur >= 30) {
     const start = morningEnd - morningDur;
     slots.push({
+      id: 'morning_theory',
       time: `${formatMinutes12h(start)} – ${formatMinutes12h(morningEnd)}`,
       minutes: morningDur,
       kind: 'theory',
       title: `Morning Deep Study: ${focusLabel}`,
-      detail: 'Fresh-brain block before office — formulas, concepts & numericals.'
+      detail: 'Fresh-brain block before office — formulas, concepts & numericals.',
+      route: theoryRoute,
+      ctaLabel: `Study Unit ${uRoman}`
     });
   }
 
   // Fixed Office Shift block (shown visually, 0 study mins)
   slots.push({
+    id: 'office_shift',
     time: `${formatMinutes12h(workStartMin)} – ${formatMinutes12h(isHalf ? Math.round((workStartMin + workEndMin) / 2) : workEndMin)}`,
     minutes: 0,
     kind: 'office',
     title: isHalf ? 'Office Shift (Half Day)' : 'Office Working Hours',
-    detail: commute > 0 ? `Includes ±${commute}m commute buffer around shift.` : 'Normal duty hours.'
+    detail: commute > 0 ? `Includes ±${commute}m commute buffer around shift.` : 'Normal duty hours.',
+    route: '',
+    ctaLabel: ''
   });
 
   if (!isHalf && lunchRev && workEndMin - workStartMin >= 300) {
     slots.push({
+      id: 'lunch_revision',
       time: '01:15 PM – 01:45 PM',
       minutes: 30,
       kind: 'revision',
-      title: 'Lunch Micro-Revision (Phone)',
-      detail: '1-page Cheat Sheet, Tamil shortcuts, or 10 quick PYQ flashcards.'
+      title: `Lunch Micro-Revision: Unit ${uRoman} Cheat Sheet`,
+      detail: '1-page Cheat Sheet, Tamil shortcuts, or 2nd 5-PYQ phone batch.',
+      route: cheatRoute,
+      ctaLabel: 'Open Cheat Sheet'
     });
   }
 
   const effectiveEnd = isHalf ? Math.round((workStartMin + workEndMin) / 2) : workEndMin;
-  const eveningStart = effectiveEnd + commute + (isHalf ? 45 : 45); // unwind/dinner
+  const eveningStart = effectiveEnd + commute + 45; // unwind/dinner
   const rawEvening = Math.max(0, sleepMin - 15 - eveningStart);
   const eveningTarget = isHalf
     ? intensity === 'light' ? 180 : intensity === 'intensive' ? 270 : 225
@@ -988,13 +1148,16 @@ export function buildDailyTimetable(dayStatus, settings = DEFAULT_ATTENDANCE_SET
 
   if (eveningDur >= 30) {
     slots.push({
+      id: isHalf ? 'half_evening_practice' : 'evening_practice',
       time: `${formatMinutes12h(eveningStart)} – ${formatMinutes12h(eveningStart + eveningDur)}`,
       minutes: eveningDur,
       kind: 'practice',
-      title: isHalf ? `Extended Practice: ${focusLabel}` : 'Evening PYQ & YCT Practice',
+      title: isHalf ? `Extended Practice: ${focusLabel}` : 'Evening 25-PYQ Sprint & YCT Practice',
       detail: isHalf
         ? 'Extra afternoon/evening hours from half-day leave — tackle mocks & mistakes.'
-        : 'Attempt AE-model MCQs, update Mistake Notebook & light formula recap.'
+        : 'Finish remaining 5-PYQ batches, review wrong options & update Mistake Notebook.',
+      route: isHalf ? '/practice' : '/pyq-bank',
+      ctaLabel: isHalf ? 'Start Practice' : 'Open PYQ Bank'
     });
   }
 
@@ -1035,8 +1198,13 @@ export function buildOfficeStudyPlan({ attendance, units = [], examDate = '' }) 
 
   const totalRemainingTopics = pendingUnits.reduce((s, u) => s + u.remainingTopics, 0);
   const todayInfo = resolveDayStatus(todayKey, safeAtt);
-  const primaryFocus = pendingUnits[0] ? `Unit ${pendingUnits[0].romanNumeral}: ${pendingUnits[0].title}` : 'Full Mock & Revision';
-  const todayTable = buildDailyTimetable(todayInfo.status, settings, primaryFocus);
+  const topUnit = pendingUnits[0] || null;
+  const primaryFocus = topUnit ? `Unit ${topUnit.romanNumeral}: ${topUnit.title}` : 'Full Mock & Revision';
+  const todayTable = buildDailyTimetable(todayInfo.status, settings, primaryFocus, {
+    unitNumber: topUnit?.unitNumber || 6,
+    romanNumeral: topUnit?.romanNumeral || 'VI',
+    unitTitle: topUnit?.title || 'Power Systems'
+  });
 
   const workTable = buildDailyTimetable('working', settings);
   const offTable = buildDailyTimetable('leave', settings);

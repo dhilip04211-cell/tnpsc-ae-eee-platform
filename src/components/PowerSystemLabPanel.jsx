@@ -7,6 +7,9 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Cpu,
+  Eye,
+  EyeOff,
+  FileImage,
   Filter,
   HelpCircle,
   Languages,
@@ -28,6 +31,14 @@ import { FormulaBlock } from './MathText';
 import PowerSystemInteractiveLabs from './PowerSystemInteractiveLabs';
 import PowerSystemNumericalChecker from './PowerSystemNumericalChecker';
 import PowerSystemGrandMock from './PowerSystemGrandMock';
+import {
+  classifyQuestionStructure,
+  PdfPagePreviewModal,
+  QuestionTypeTags,
+  resolveSourcePdf,
+  StructuredQuestionStem,
+  YctPdfCropBlock
+} from './YctQuestionEnhancers.jsx';
 
 function scoreTnpscRelevance(q) {
   let score = 0;
@@ -69,13 +80,30 @@ export default function PowerSystemLabPanel({ onOpenYctTopic, onOpenAuLinks }) {
   const [yctQuestions, setYctQuestions] = useState([]);
   const [yctLoading, setYctLoading] = useState(false);
   const [yctAnswers, setYctAnswers] = useState({});
+  const [revealedYct, setRevealedYct] = useState({});
+  const [showAllCrops, setShowAllCrops] = useState(false);
+  const [pdfModal, setPdfModal] = useState(null);
   const [yctLimit, setYctLimit] = useState(15);
+
+  const openPdfForQuestion = (q) => {
+    const src = resolveSourcePdf(q.volume);
+    setPdfModal({
+      title: src.title,
+      volumeKey: src.volumeKey,
+      totalPages: src.totalPages,
+      previewUrl: src.previewUrl,
+      viewUrl: src.viewUrl,
+      page: q.page,
+      yctNumber: q.yctNumber
+    });
+  };
 
   useEffect(() => {
     if (subTab !== 'yctpick') return;
     let cancelled = false;
     setYctLoading(true);
     setYctAnswers({});
+    setRevealedYct({});
     setYctLimit(15);
     fetch(`/data/yct/${selectedYctFile}.json`)
       .then((r) => (r.ok ? r.json() : null))
@@ -511,15 +539,26 @@ export default function PowerSystemLabPanel({ onOpenYctTopic, onOpenAuLinks }) {
                 Showing <strong>{Math.min(yctLimit, rankedYct.length)}</strong> of{' '}
                 <strong>{rankedYct.length}</strong> ranked questions (from {yctQuestions.length} real YCT questions).
               </span>
-              {onOpenYctTopic && (
+              <div className="plab-yct-actions">
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => onOpenYctTopic(selectedYctFile)}
+                  className={`cs-filter-btn ${showAllCrops ? 'active' : ''}`}
+                  onClick={() => setShowAllCrops((v) => !v)}
+                  title="Automatically open original PDF crop for every question and answer"
                 >
-                  Open Full Topic in YCT <ArrowRight size={14} />
+                  {showAllCrops ? <EyeOff size={13} /> : <Eye size={13} />}{' '}
+                  {showAllCrops ? 'Auto-Crop Only' : 'Show All Original Crops'}
                 </button>
-              )}
+                {onOpenYctTopic && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onOpenYctTopic(selectedYctFile)}
+                  >
+                    Open Full Topic in YCT <ArrowRight size={14} />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -532,24 +571,47 @@ export default function PowerSystemLabPanel({ onOpenYctTopic, onOpenAuLinks }) {
               {rankedYct.slice(0, yctLimit).map((q, idx) => {
                 const picked = yctAnswers[q.id];
                 const isRight = picked === q.correctKey;
+                const isRevealed = Boolean(picked || revealedYct[q.id]);
+                const qMeta = classifyQuestionStructure(q);
                 return (
                   <article key={q.id} className="plab-q-card">
-                    <div className="plab-q-meta">
-                      <span className="plab-q-num">#{idx + 1} · p.{q.page} Q{q.yctNumber}</span>
-                      {q._tags.map((t) => (
-                        <span key={t} className="cs-unit-tag">{t}</span>
-                      ))}
-                      {(q.sourceExams || []).slice(0, 2).map((se, i) => (
-                        <span key={i} className="plab-q-pillar">{se}</span>
-                      ))}
+                    <div className="plab-yct-card-head">
+                      <div className="plab-q-meta">
+                        <span className="plab-q-num">#{idx + 1} · p.{q.page} Q{q.yctNumber}</span>
+                        <QuestionTypeTags meta={qMeta} />
+                        {q._tags.map((t) => (
+                          <span key={t} className="cs-unit-tag">{t}</span>
+                        ))}
+                        {(q.sourceExams || []).slice(0, 2).map((se, i) => (
+                          <span key={i} className="plab-q-pillar">{se}</span>
+                        ))}
+                      </div>
+                      {q.page && (
+                        <button
+                          type="button"
+                          className={`yct-pdf-chip ${qMeta.isDiagram ? 'urgent' : ''}`}
+                          onClick={() => openPdfForQuestion(q)}
+                          title={`Open exact ${q.volume || 'PDF'} Page ${q.page}`}
+                        >
+                          <FileImage size={13} /> Exact PDF ({q.volume || 'Vol'} · p.{q.page})
+                        </button>
+                      )}
                     </div>
-                    <p className="plab-q-stem">{q.question}</p>
+                    <StructuredQuestionStem question={q.question} meta={qMeta} />
+                    <YctPdfCropBlock
+                      q={q}
+                      part="question"
+                      autoOpen={showAllCrops || qMeta.shouldAutoCropQ}
+                      onOpenFullPage={openPdfForQuestion}
+                    />
                     <div className="plab-opts-grid">
                       {Object.entries(q.options || {}).map(([optKey, optVal]) => {
                         let cls = 'plab-opt-btn';
                         if (picked) {
                           if (optKey === q.correctKey) cls += ' correct';
                           else if (optKey === picked) cls += ' wrong';
+                        } else if (isRevealed && optKey === q.correctKey) {
+                          cls += ' correct';
                         }
                         return (
                           <button
@@ -564,13 +626,43 @@ export default function PowerSystemLabPanel({ onOpenYctTopic, onOpenAuLinks }) {
                         );
                       })}
                     </div>
-                    {picked && (
-                      <div className={`plab-exp-box ${isRight ? 'right' : 'wrong'}`}>
+                    <div className="plab-yct-card-foot">
+                      {!picked && (
+                        <button
+                          type="button"
+                          className="yct-reveal-btn"
+                          onClick={() =>
+                            setRevealedYct((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
+                          }
+                        >
+                          {isRevealed ? <EyeOff size={13} /> : <Eye size={13} />}{' '}
+                          {isRevealed ? 'Hide Answer & Crop' : 'Show Answer & Original Crop'}
+                        </button>
+                      )}
+                    </div>
+                    {isRevealed && (
+                      <div className={`plab-exp-box ${picked ? (isRight ? 'right' : 'wrong') : 'right'}`}>
                         <div className="plab-exp-title">
-                          {isRight ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
-                          <strong>{isRight ? 'Correct!' : `Answer: ${q.correctKey}`}</strong>
+                          {picked ? (
+                            isRight ? <CheckCircle2 size={16} /> : <XCircle size={16} />
+                          ) : (
+                            <CheckCircle2 size={16} />
+                          )}
+                          <strong>
+                            {picked
+                              ? isRight
+                                ? 'Correct!'
+                                : `Answer: ${q.correctKey}`
+                              : `Answer: ${q.correctKey}`}
+                          </strong>
                         </div>
-                        <p>{q.explanation || 'Refer to the topic notes for detailed derivation.'}</p>
+                        <p>{q.explanation || 'Refer to the original PDF crop or topic notes for detailed derivation.'}</p>
+                        <YctPdfCropBlock
+                          q={q}
+                          part="answer"
+                          autoOpen={showAllCrops || qMeta.shouldAutoCropA}
+                          onOpenFullPage={openPdfForQuestion}
+                        />
                       </div>
                     )}
                   </article>
@@ -589,6 +681,8 @@ export default function PowerSystemLabPanel({ onOpenYctTopic, onOpenAuLinks }) {
           )}
         </div>
       )}
+
+      <PdfPagePreviewModal modal={pdfModal} onClose={() => setPdfModal(null)} />
     </div>
   );
 }

@@ -16,7 +16,12 @@ import {
   ChevronRight,
   BarChart3,
   ListChecks,
-  BookOpen
+  BookOpen,
+  Bell,
+  ArrowRight,
+  Circle,
+  CalendarClock,
+  Trash2
 } from 'lucide-react';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { getAccessToken } from '../utils/googleAuth';
@@ -36,8 +41,16 @@ import {
   formatDurationHrs,
   formatMinutes12h,
   parseTimeToMinutes,
-  applyTnCourtCalendar2027
+  applyTnCourtCalendar2027,
+  toggleTimetableSlotDone,
+  rescheduleSlotsToDate,
+  getTomorrowDateKey,
+  autoCarryOverMissedSlots,
+  toggleRescheduledSlotDone,
+  dismissRescheduledSlot
 } from '../utils/officeAttendance';
+import { getPyqBatchProgress } from '../utils/studyNotifications';
+import StudyNotificationCenter from './StudyNotificationCenter';
 import {
   TN_COURT_CALENDAR_META,
   TN_COURT_HOLIDAYS_2027,
@@ -74,14 +87,24 @@ export default function OfficeAttendanceStudyCard({ units = [], examDate = '', o
     return { year: d.getFullYear(), month0: d.getMonth() };
   });
 
-  // Re-load attendance when account switches or backup restores
+  // Auto-carry unfinished study slots from yesterday + reload on account/notification updates
+  const [notifTick, setNotifTick] = useState(0);
+  useEffect(() => {
+    const carried = autoCarryOverMissedSlots(units);
+    setAttendance(carried);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const reload = () => setAttendance(loadOfficeAttendance());
+    const reloadNotif = () => setNotifTick((n) => n + 1);
     window.addEventListener('ae-eee-account-switched', reload);
     window.addEventListener('ae-eee-syllabus-changed', reload);
+    window.addEventListener('ae-eee-notif-updated', reloadNotif);
     return () => {
       window.removeEventListener('ae-eee-account-switched', reload);
       window.removeEventListener('ae-eee-syllabus-changed', reload);
+      window.removeEventListener('ae-eee-notif-updated', reloadNotif);
     };
   }, []);
 
@@ -544,6 +567,13 @@ export default function OfficeAttendanceStudyCard({ units = [], examDate = '', o
         </button>
         <button
           type="button"
+          className={`att-tab ${view === 'reminders' ? 'active' : ''}`}
+          onClick={() => setView('reminders')}
+        >
+          <Bell size={14} /> Reminders &amp; 25 PYQs
+        </button>
+        <button
+          type="button"
           className={`att-tab ${view === 'schedule' ? 'active' : ''}`}
           onClick={() => setView('schedule')}
         >
@@ -572,26 +602,166 @@ export default function OfficeAttendanceStudyCard({ units = [], examDate = '', o
         </button>
       </div>
 
-      {/* VIEW 1: Today's Shift-Aware Timetable */}
-      {view === 'today' && (
-        <div className="att-timetable">
-          {plan.today.timetable.slots.map((slot, idx) => (
-            <div key={idx} className={`att-slot is-${slot.kind}`}>
-              <div className="att-slot-time">
-                {slot.kind === 'office' ? <Briefcase size={14} /> : slot.kind === 'revision' ? <Coffee size={14} /> : slot.kind === 'mock' ? <BookOpen size={14} /> : <Sun size={14} />}
-                <span>{slot.time}</span>
-              </div>
-              <div className="att-slot-body">
-                <strong>{slot.title}</strong>
-                <span>{slot.detail}</span>
-              </div>
-              <div className="att-slot-dur">
-                {slot.minutes > 0 ? formatDurationHrs(slot.minutes) : 'Office'}
-              </div>
+      {/* VIEW 1: Today's Clickable, Checkable Shift-Aware Timetable */}
+      {view === 'today' && (() => {
+        const todayDoneMap = attendance.slotProgressByDate?.[plan.todayKey] || {};
+        const studySlots = plan.today.timetable.slots.filter((s) => s.kind !== 'office');
+        const completedToday = studySlots.filter((s) => todayDoneMap[s.id]).length;
+        const unfinishedCount = Math.max(0, studySlots.length - completedToday);
+        const pyqProg = getPyqBatchProgress(plan.todayKey);
+        const carriedToday = (attendance.rescheduledQueue || []).filter(
+          (item) => item.targetDate <= plan.todayKey && !item.done
+        );
+        const tomorrowKey = getTomorrowDateKey(plan.todayKey);
+        const scheduledTomorrowCount = (attendance.rescheduledQueue || []).filter(
+          (item) => item.targetDate === tomorrowKey && !item.done
+        ).length;
+
+        return (
+          <div className="att-timetable" data-notif-tick={notifTick}>
+            {/* Quick Progress & Daily 25-PYQ Strip */}
+            <div className="att-tt-meta-bar">
+              <span>
+                <strong>{completedToday}/{studySlots.length}</strong> blocks done today ·{' '}
+                <button type="button" className="att-link-btn" onClick={() => setView('reminders')}>
+                  {pyqProg.pyqsDone}/25 PYQs ({pyqProg.doneCount}/5 batches)
+                </button>
+              </span>
+              {unfinishedCount > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    const { attendance: nextAtt, added } = rescheduleSlotsToDate(
+                      plan.todayKey,
+                      tomorrowKey,
+                      plan.today.timetable.slots
+                    );
+                    setAttendance(nextAtt);
+                    showToast?.(
+                      added > 0
+                        ? `Rescheduled ${added} unfinished block(s) to tomorrow (${tomorrowKey}).`
+                        : 'All unfinished blocks are already scheduled for tomorrow.',
+                      'info'
+                    );
+                  }}
+                >
+                  <CalendarClock size={13} /> Move Unfinished → Tomorrow
+                </button>
+              )}
             </div>
-          ))}
-        </div>
-      )}
+
+            {scheduledTomorrowCount > 0 && (
+              <div className="att-notice">
+                <CalendarClock size={13} /> <strong>{scheduledTomorrowCount}</strong> unfinished block{scheduledTomorrowCount === 1 ? '' : 's'} queued for tomorrow ({tomorrowKey}).
+              </div>
+            )}
+
+            {/* Carried-Over Missed Slots from Previous Day */}
+            {carriedToday.length > 0 && (
+              <div className="att-carry-wrap">
+                <div className="att-carry-head">
+                  <CalendarClock size={14} />
+                  <span>Rescheduled from Previous Day — Finish These Today ({carriedToday.length})</span>
+                </div>
+                {carriedToday.map((item) => (
+                  <div key={item.id} className="att-slot is-carry">
+                    <button
+                      type="button"
+                      className="snc-check-btn"
+                      onClick={() => setAttendance(toggleRescheduledSlotDone(item.id))}
+                      aria-label={`Mark ${item.title} done`}
+                    >
+                      <Circle size={20} />
+                    </button>
+                    <Link to={item.route || '/'} className="att-slot-body att-slot-link">
+                      <strong>{item.title}</strong>
+                      <span>Missed on {item.fromDate} · {item.detail}</span>
+                    </Link>
+                    <div className="att-slot-actions">
+                      <Link to={item.route || '/'} className="att-go-pill">
+                        {item.ctaLabel || 'Open'} <ArrowRight size={12} />
+                      </Link>
+                      <button
+                        type="button"
+                        className="att-icon-btn"
+                        aria-label="Dismiss carried over slot"
+                        onClick={() => setAttendance(dismissRescheduledSlot(item.id))}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Today's Main Timetable Slots (Clickable + Checkable!) */}
+            {plan.today.timetable.slots.map((slot) => {
+              const isOffice = slot.kind === 'office';
+              const isDone = !isOffice && Boolean(todayDoneMap[slot.id]);
+              return (
+                <div key={slot.id} className={`att-slot is-${slot.kind} ${isDone ? 'is-done' : ''}`}>
+                  <div className="att-slot-time">
+                    {!isOffice ? (
+                      <button
+                        type="button"
+                        className="snc-check-btn"
+                        onClick={() => setAttendance(toggleTimetableSlotDone(plan.todayKey, slot.id))}
+                        aria-label={isDone ? `Mark ${slot.title} incomplete` : `Mark ${slot.title} complete`}
+                      >
+                        {isDone ? <CheckCircle2 size={19} className="text-success" /> : <Circle size={19} />}
+                      </button>
+                    ) : (
+                      <Briefcase size={15} />
+                    )}
+                    <span>{slot.time}</span>
+                  </div>
+
+                  {isOffice || !slot.route ? (
+                    <div className="att-slot-body">
+                      <strong>{slot.title}</strong>
+                      <span>{slot.detail}</span>
+                    </div>
+                  ) : (
+                    <Link to={slot.route} className="att-slot-body att-slot-link">
+                      <strong>{slot.title}</strong>
+                      <span>{slot.detail}</span>
+                    </Link>
+                  )}
+
+                  <div className="att-slot-actions">
+                    <span className="att-slot-dur">
+                      {slot.minutes > 0 ? formatDurationHrs(slot.minutes) : 'Office'}
+                    </span>
+                    {!isOffice && slot.route && (
+                      <Link to={slot.route} className="att-go-pill">
+                        {slot.ctaLabel || 'Study'} <ArrowRight size={12} />
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
+
+      {/* VIEW: Local Notifications, 5× Daily Quizzes & 25 PYQs (5×5 Batches) */}
+      {view === 'reminders' && (() => {
+        const todayDoneMap = attendance.slotProgressByDate?.[plan.todayKey] || {};
+        const studySlots = plan.today.timetable.slots.filter((s) => s.kind !== 'office');
+        const completedToday = studySlots.filter((s) => todayDoneMap[s.id]).length;
+        const unfinishedSlotsToday = Math.max(0, studySlots.length - completedToday);
+        const pyqProg = getPyqBatchProgress(plan.todayKey);
+        return (
+          <StudyNotificationCenter
+            progressText={`Today: ${completedToday}/${studySlots.length} blocks · ${pyqProg.pyqsDone}/25 PYQs`}
+            examDaysLeft={plan.examStatus === 'upcoming' ? plan.daysLeft : null}
+            unfinishedSlotsToday={unfinishedSlotsToday}
+          />
+        );
+      })()}
 
       {/* VIEW 2: Day-by-Day Exam-Date Study Schedule */}
       {view === 'schedule' && (

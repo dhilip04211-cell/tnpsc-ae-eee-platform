@@ -25,6 +25,7 @@ import { PWAInstallModal, PWAInstallBanner } from './PWAInstallPrompt';
 import OfflineIndicator from './OfflineIndicator';
 import GlobalSearchModal from './GlobalSearchModal';
 import AccountProfilePopover from './AccountProfilePopover';
+import StudyNotificationDaemon from './StudyNotificationDaemon';
 
 function getMobileTitle(pathname) {
   if (pathname === '/') return 'AE EEE Prep';
@@ -97,6 +98,7 @@ export default function Layout({ children }) {
 
   return (
     <div className={`app-shell ${isFullFocusRoute ? 'exam-route-shell' : ''} ${isReaderRoute ? 'reader-route-shell' : ''}`}>
+      <StudyNotificationDaemon />
       {mobileOpen && (
         <div
           className="sidebar-backdrop"

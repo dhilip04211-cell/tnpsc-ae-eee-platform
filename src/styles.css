@@ -11752,6 +11752,53 @@ body,
   color: var(--text-muted);
 }
 
+.plab-yct-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.plab-yct-actions .cs-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.plab-yct-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.plab-yct-card-head .plab-q-meta {
+  margin-bottom: 0;
+}
+
+.plab-yct-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.plab-yct-card-foot:empty {
+  display: none;
+}
+
+.plab-yct-card-foot .yct-reveal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.plab-q-card .yct-crop-box {
+  margin-top: 10px;
+  margin-bottom: 10px;
+}
+
 /* Anna University External Links */
 .au-roadmap-card {
   background: var(--surface);
@@ -12894,6 +12941,467 @@ body,
 
   .att-lw-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Clickable Timetable, Carry-Over Reschedule & Study Notification Center */
+.att-tt-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  font-size: 0.83rem;
+  color: var(--text-muted);
+}
+
+.att-tt-meta-bar strong {
+  color: var(--text);
+}
+
+.att-carry-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 11px;
+  border: 1px solid var(--amber);
+  background: var(--amber-soft);
+}
+
+.att-carry-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.att-slot.is-carry {
+  border-left-color: var(--amber);
+  background: var(--surface);
+  grid-template-columns: auto 1fr auto;
+}
+
+.att-slot.is-done {
+  opacity: 0.72;
+}
+
+.att-slot.is-done .att-slot-body strong {
+  text-decoration: line-through;
+}
+
+.att-slot-link {
+  text-decoration: none;
+  color: inherit;
+  border-radius: 6px;
+}
+
+.att-slot-link:hover strong {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.att-slot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.att-go-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.att-go-pill:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.att-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.att-icon-btn:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* StudyNotificationCenter */
+.snc-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.snc-perm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--primary);
+  background: var(--primary-soft);
+}
+
+.snc-perm-bar.is-granted {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.snc-perm-bar.is-warn {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+
+.snc-perm-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 260px;
+  color: var(--text);
+}
+
+.snc-perm-left svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.snc-perm-left strong {
+  display: block;
+  font-size: 0.88rem;
+  margin-bottom: 2px;
+}
+
+.snc-perm-left span {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.snc-perm-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.snc-master-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.snc-section {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.snc-section h4 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.snc-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.snc-section-head p {
+  margin: 3px 0 0;
+}
+
+.snc-batch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.snc-batch-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.snc-batch-card.is-done {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.snc-check-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.snc-check-btn:hover {
+  color: var(--primary);
+}
+
+.snc-batch-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.snc-batch-body strong {
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.snc-batch-body span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.snc-go-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.snc-go-link:hover {
+  text-decoration: underline;
+}
+
+.snc-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.snc-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.snc-toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.snc-test-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.snc-warn-btn {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.snc-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.snc-tl-row {
+  display: grid;
+  grid-template-columns: 72px 66px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.8rem;
+}
+
+.snc-tl-row.is-done {
+  opacity: 0.68;
+}
+
+.snc-tl-time {
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.snc-tl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.snc-tl-body strong {
+  color: var(--text);
+  font-size: 0.81rem;
+}
+
+.snc-tl-body span {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+}
+
+/* Global Floating Clickable Alert Banner */
+.snc-floating-banner {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 9999;
+  width: min(400px, calc(100vw - 24px));
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--primary);
+  border-left: 5px solid var(--primary);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+  color: var(--text);
+}
+
+.snc-floating-banner.is-avoid {
+  border-color: var(--danger);
+  border-left-color: var(--danger);
+}
+
+.snc-fb-icon {
+  color: var(--primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.snc-floating-banner.is-avoid .snc-fb-icon {
+  color: var(--danger);
+}
+
+.snc-fb-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.snc-fb-content strong {
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.snc-fb-content p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.snc-fb-ans {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 0.76rem;
+}
+
+.snc-fb-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.snc-fb-close {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.snc-fb-close:hover {
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .snc-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .snc-tl-row {
+    grid-template-columns: 66px 60px auto;
+  }
+
+  .snc-tl-body {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .att-slot-actions {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+
+  .snc-floating-banner {
+    top: 10px;
+    right: 12px;
   }
 }
 
