@@ -32,6 +32,41 @@ const MIME_TYPES = {
   '.wav': 'audio/wav'
 };
 
+const EXTRA_CORS_ORIGINS = String(process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+function isAllowedCorsOrigin(origin) {
+  if (!origin) return false;
+  if (EXTRA_CORS_ORIGINS.includes('*') || EXTRA_CORS_ORIGINS.includes(origin)) return true;
+  try {
+    const u = new URL(origin);
+    const host = u.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1') return true;
+    return (
+      host.endsWith('.vercel.app') ||
+      host.endsWith('.netlify.app') ||
+      host.endsWith('.pages.dev') ||
+      host.endsWith('.app.github.dev') ||
+      host.endsWith('.run.app')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function applyCorsHeaders(req, res) {
+  const origin = String(req.headers.origin || '').trim();
+  if (!origin || !isAllowedCorsOrigin(origin)) return false;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Expose-Headers', 'X-YCT-Cached, X-YCT-Fallback, X-YCT-Page-Cached');
+  return true;
+}
+
 function sendJson(res, status, data) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
@@ -1643,8 +1678,14 @@ const server = http.createServer(async (req, res) => {
     const pathname = urlObj.pathname;
 
     if (pathname.startsWith('/api/')) {
+      applyCorsHeaders(req, res);
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
       if (req.method === 'GET' && pathname === '/api/health') {
-        return sendJson(res, 200, { ok: true, tts: isTtsConfigured(), teacher: isTeacherConfigured() });
+        return sendJson(res, 200, { ok: true, tts: isTtsConfigured(), teacher: isTeacherConfigured(), cors: true });
       }
       if (req.method === 'GET' && pathname === '/api/explain/status') {
         return sendJson(res, 200, { available: isTeacherConfigured(), model: 'gemini-helium' });

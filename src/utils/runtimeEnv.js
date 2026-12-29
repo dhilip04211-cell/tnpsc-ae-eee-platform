@@ -12,7 +12,9 @@ const FORCE_STATIC =
 let runtimeApiMissing = false;
 
 export function getApiBase() {
-  return ENV_API_BASE || '/api';
+  if (!ENV_API_BASE) return '/api';
+  if (ENV_API_BASE.endsWith('/api')) return ENV_API_BASE;
+  return `${ENV_API_BASE}/api`;
 }
 
 export function isStaticHost() {

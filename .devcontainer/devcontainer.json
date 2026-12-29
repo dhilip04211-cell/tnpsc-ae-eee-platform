@@ -1,0 +1,29 @@
+{
+  "name": "TNPSC AE EEE Platform (Full Backend)",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "TNPSC AE EEE App & API",
+      "onAutoForward": "openPreview",
+      "protocol": "https"
+    }
+  },
+  "secrets": {
+    "GEMINI_API_KEY": {
+      "description": "Gemini API key for live detailed teacher explanations (/api/explain) and professor voice TTS (/api/tts)."
+    }
+  },
+  "postCreateCommand": "npm install && npm run build",
+  "postStartCommand": "bash scripts/codespace_start.sh",
+  "remoteUser": "node",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  }
+}

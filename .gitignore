@@ -6,3 +6,8 @@ db/*.sqlite-wal
 .DS_Store
 Thumbs.db
 *.log
+.env
+.env.local
+data/pdfs/
+data/yct-crops/
+data/yct-pages/

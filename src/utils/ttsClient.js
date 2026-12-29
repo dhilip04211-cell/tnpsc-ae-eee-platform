@@ -1,6 +1,7 @@
 // Client-side TTS helper with memory + IndexedDB WAV caching.
 // Calls server-side POST /api/tts (native clear Tamil / Thanglish / English voice)
 // and rejects cleanly when unavailable (e.g., static Vercel deployment) so caller can fall back.
+import { getApiBase, isApiAvailable } from './runtimeEnv';
 
 const DB_NAME = 'ae_eee_tts_cache_v1';
 const STORE_NAME = 'clips';
@@ -59,8 +60,9 @@ function makeClipKey({ text, language, voice }) {
 }
 
 export async function checkServerTtsAvailable() {
+  if (!isApiAvailable()) return false;
   try {
-    const res = await fetch('/api/tts/status', { cache: 'no-store' });
+    const res = await fetch(`${getApiBase()}/tts/status`, { cache: 'no-store' });
     if (!res.ok) return false;
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) return false;
@@ -87,7 +89,7 @@ export async function fetchTtsAudioUrl({ text, language = 'tamil', voice = 'Fenr
     return { url, cached: true };
   }
 
-  const res = await fetch('/api/tts', {
+  const res = await fetch(`${getApiBase()}/tts`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text: cleanText, language, voice }),
