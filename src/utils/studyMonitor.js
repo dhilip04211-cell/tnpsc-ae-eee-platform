@@ -62,10 +62,12 @@ function pruneDateMap(m = {}, keepDays = 21) {
   return out;
 }
 
-export function emitMonitorUpdated() {
+export function emitMonitorUpdated({ sync = true } = {}) {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('ae-eee-monitor-updated', { detail: { at: Date.now() } }));
-    window.dispatchEvent(new CustomEvent('ae-eee-state-changed', { detail: { kind: 'study_monitor', at: Date.now() } }));
+    if (sync) {
+      window.dispatchEvent(new CustomEvent('ae-eee-state-changed', { detail: { kind: 'study_monitor', at: Date.now() } }));
+    }
   }
 }
 
@@ -89,7 +91,7 @@ export function loadStudyMonitor() {
   }
 }
 
-export function saveStudyMonitor(next) {
+export function saveStudyMonitor(next, { sync = true } = {}) {
   const clean = {
     ...DEFAULT_MONITOR_STATE,
     ...next,
@@ -101,7 +103,7 @@ export function saveStudyMonitor(next) {
   } catch {
     // ignore storage quota errors
   }
-  emitMonitorUpdated();
+  emitMonitorUpdated({ sync });
   return clean;
 }
 
@@ -597,11 +599,15 @@ export function recordActiveStudyMinute() {
     };
   }
 
-  return saveStudyMonitor({
-    ...cur,
-    activeSession,
-    wellbeingByDate: { ...(cur.wellbeingByDate || {}), [todayKey]: day }
-  });
+  const shouldSyncNow = Number(day.activeMinutes || 0) % 5 === 0;
+  return saveStudyMonitor(
+    {
+      ...cur,
+      activeSession,
+      wellbeingByDate: { ...(cur.wellbeingByDate || {}), [todayKey]: day }
+    },
+    { sync: shouldSyncNow }
+  );
 }
 
 export function recordBreakTaken() {

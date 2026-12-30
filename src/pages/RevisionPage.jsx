@@ -37,6 +37,7 @@ export default function RevisionPage() {
   const [data, setData] = useState(null);
   const [serverMistakes, setServerMistakes] = useState([]);
   const [localMistakes, setLocalMistakes] = useState(() => loadMistakesStore().items || {});
+  const [removedMistakes, setRemovedMistakes] = useState(() => loadMistakesStore().removedKeys || {});
   const [selectedTopicIds, setSelectedTopicIds] = useState([]);
   const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'topics');
   const [formulaViewMode, setFormulaViewMode] = useState('flashcards'); // 'sheet' | 'flashcards'
@@ -58,9 +59,11 @@ export default function RevisionPage() {
       api.getMistakes().catch(() => ({ mistakes: [] }))
     ])
       .then(([rev, mist]) => {
+        const ms = loadMistakesStore();
         setData(rev);
         setServerMistakes(mist?.mistakes || []);
-        setLocalMistakes(loadMistakesStore().items || {});
+        setLocalMistakes(ms.items || {});
+        setRemovedMistakes(ms.removedKeys || {});
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -78,6 +81,11 @@ export default function RevisionPage() {
 
   useEffect(() => {
     loadRevision([]);
+    const refreshMistakesLocal = () => {
+      const ms = loadMistakesStore();
+      setLocalMistakes(ms.items || {});
+      setRemovedMistakes(ms.removedKeys || {});
+    };
     const onSwitch = () => {
       setSelectedTopicIds([]);
       setRetryState({});
@@ -85,13 +93,15 @@ export default function RevisionPage() {
     };
     const onStateChange = (e) => {
       if (e?.detail?.kind === 'mistakes' || e?.detail?.kind === 'restore') {
-        setLocalMistakes(loadMistakesStore().items || {});
+        refreshMistakesLocal();
       }
     };
     window.addEventListener('ae-eee-account-switched', onSwitch);
+    window.addEventListener('ae-eee-syllabus-changed', refreshMistakesLocal);
     window.addEventListener('ae-eee-state-changed', onStateChange);
     return () => {
       window.removeEventListener('ae-eee-account-switched', onSwitch);
+      window.removeEventListener('ae-eee-syllabus-changed', refreshMistakesLocal);
       window.removeEventListener('ae-eee-state-changed', onStateChange);
     };
   }, []);
@@ -128,6 +138,14 @@ export default function RevisionPage() {
       const source = m.kind === 'practice' ? 'practice' : 'pyq';
       const key = `${source}:${m.id}`;
       const existing = map.get(key);
+      const removedIso = removedMistakes?.[key];
+      if (!existing && removedIso) {
+        const delMs = new Date(removedIso).getTime();
+        const attMs = m.latestAttempt?.attempted_at ? new Date(m.latestAttempt.attempted_at).getTime() : 0;
+        if (Number.isFinite(delMs) && delMs >= attMs) {
+          return;
+        }
+      }
       if (existing) {
         map.set(key, {
           ...existing,
@@ -164,7 +182,7 @@ export default function RevisionPage() {
     });
 
     return Array.from(map.values()).sort((a, b) => (a.nextReviewAt || 0) - (b.nextReviewAt || 0));
-  }, [localMistakes, serverMistakes]);
+  }, [localMistakes, removedMistakes, serverMistakes]);
 
   const mistakeCounts = useMemo(() => {
     const now = Date.now();
@@ -213,7 +231,9 @@ export default function RevisionPage() {
       });
     }
     const updated = markMistakeReviewed(item.key, isCorrect);
-    setLocalMistakes(loadMistakesStore().items || {});
+    const ms = loadMistakesStore();
+    setLocalMistakes(ms.items || {});
+    setRemovedMistakes(ms.removedKeys || {});
     const newlyMastered = Boolean(isCorrect && updated && isMistakeMastered(updated) && !isMistakeMastered(item));
     setFocusSessionStats((s) => ({
       reviewed: s.reviewed + 1,
@@ -244,7 +264,9 @@ export default function RevisionPage() {
 
   const handleRemoveMistake = (key) => {
     removeMistake(key);
-    setLocalMistakes(loadMistakesStore().items || {});
+    const ms = loadMistakesStore();
+    setLocalMistakes(ms.items || {});
+    setRemovedMistakes(ms.removedKeys || {});
   };
 
   const handleLaunchMistakeRetest = async () => {
@@ -531,6 +553,7 @@ export default function RevisionPage() {
                     { key: 'all', label: 'All Sources' },
                     { key: 'yct', label: 'YCT Vol I & II' },
                     { key: 'pyq', label: 'Official PYQ' },
+                    { key: 'extra_pyq', label: '7 Drive PYQs' },
                     { key: 'practice', label: 'Practice' }
                   ].map((s) => (
                     <button
@@ -560,7 +583,9 @@ export default function RevisionPage() {
                         ? (item.bookPart || 'YCT Practice')
                         : item.source === 'pyq'
                           ? 'Official PYQ'
-                          : 'Generated Practice';
+                          : item.source === 'extra_pyq'
+                            ? '7 Drive PYQ'
+                            : 'Generated Practice';
                     const streak = retry?.answered ? retry.streak : Number(item.correctStreak || 0);
                     const mastered = isMistakeMastered(item) || Boolean(retry?.newlyMastered);
                     const stageLabel = retry?.nextLabel || getReviewCountdownLabel(item);

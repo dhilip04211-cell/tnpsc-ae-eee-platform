@@ -248,7 +248,14 @@ export default function ExamRunnerPage() {
 
           recordMistake({
             id: String(item.id),
-            source: item.kind === 'yct' ? 'yct' : item.kind === 'practice' ? 'practice' : 'pyq',
+            source:
+              item.kind === 'yct'
+                ? 'yct'
+                : item.kind === 'practice'
+                  ? 'practice'
+                  : item.kind === 'extra_pyq'
+                    ? 'extra_pyq'
+                    : 'pyq',
             unitNumber: primaryMap?.unit_number || null,
             topicTitle: primaryMap?.topic_title || '',
             questionText: item.questionText || '',

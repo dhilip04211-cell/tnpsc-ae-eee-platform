@@ -155,16 +155,23 @@ export function GoogleWorkspaceProvider({ children }) {
   }, []);
 
   const applySnapshotAndState = useCallback((snapshot, uid) => {
+    const prevApplying = applyingRemoteRef.current;
+    applyingRemoteRef.current = true;
     suppressNextSyncRef.current = true;
-    applyStudySnapshot(snapshot, uid);
-    const nextWs = {
-      ...createDefaultWorkspaceStore(),
-      ...(snapshot?.workspaceStore || {})
-    };
-    storeRef.current = nextWs;
-    setStore(nextWs);
-    saveWorkspaceStore(nextWs);
-    saveAccountVault(uid, snapshot);
+    try {
+      applyStudySnapshot(snapshot, uid);
+      const nextWs = {
+        ...createDefaultWorkspaceStore(),
+        ...(snapshot?.workspaceStore || {})
+      };
+      storeRef.current = nextWs;
+      setStore(nextWs);
+      saveWorkspaceStore(nextWs);
+      saveAccountVault(uid, snapshot);
+    } finally {
+      suppressNextSyncRef.current = false;
+      applyingRemoteRef.current = prevApplying;
+    }
   }, []);
 
   const handleApiError = useCallback((err, target = 'scan') => {
@@ -193,7 +200,59 @@ export function GoogleWorkspaceProvider({ children }) {
 
   const computeSnapshotSig = useCallback((snap) => {
     try {
+      const pruneObj = (m, maxDays) => {
+        if (!m || typeof m !== 'object') return {};
+        const keys = Object.keys(m).sort();
+        const slice = keys.length <= maxDays ? keys : keys.slice(-maxDays);
+        const out = {};
+        for (const k of slice) out[k] = m[k];
+        return out;
+      };
+      const canonical = (val) => {
+        if (val === undefined || val === null) return null;
+        if (typeof val !== 'object') return val;
+        if (Array.isArray(val)) return val.map(canonical);
+        const sorted = {};
+        for (const k of Object.keys(val).sort()) {
+          if (val[k] !== undefined) sorted[k] = canonical(val[k]);
+        }
+        return sorted;
+      };
+
       const ws = snap?.workspaceStore || {};
+      const sp = snap?.smartPlan || {};
+      const rawNotif = sp.notifications && typeof sp.notifications === 'object' ? { ...sp.notifications } : null;
+      if (rawNotif) {
+        // Ignore pure heartbeat timestamp so clicking around never triggers an unnecessary cloud write
+        delete rawNotif.lastActivityAt;
+        rawNotif.pyqDoneByDate = pruneObj(rawNotif.pyqDoneByDate, 14);
+        rawNotif.firedKeysByDate = pruneObj(rawNotif.firedKeysByDate, 14);
+        rawNotif.inbox = Array.isArray(rawNotif.inbox) ? rawNotif.inbox.slice(0, 120) : [];
+      }
+      const rawMon = sp.studyMonitor && typeof sp.studyMonitor === 'object' ? { ...sp.studyMonitor } : null;
+      if (rawMon) {
+        if (rawMon.activeSession && typeof rawMon.activeSession === 'object') {
+          const sesCopy = { ...rawMon.activeSession };
+          delete sesCopy.lastTickAt;
+          rawMon.activeSession = sesCopy;
+        }
+        rawMon.completedSessions = Array.isArray(rawMon.completedSessions) ? rawMon.completedSessions.slice(0, 40) : [];
+        rawMon.wellbeingByDate = pruneObj(rawMon.wellbeingByDate, 21);
+      }
+      const rawExt = sp.studyExtras && typeof sp.studyExtras === 'object' ? { ...sp.studyExtras } : null;
+      if (rawExt) {
+        rawExt.traps = Array.isArray(rawExt.traps) ? rawExt.traps.slice(0, 300) : [];
+        rawExt.importedPyqs = Array.isArray(rawExt.importedPyqs) ? rawExt.importedPyqs.slice(0, 600) : [];
+      }
+      const normPlan = {
+        durationMin: Number(sp.durationMin || 20),
+        completedByDate: pruneObj(sp.completedByDate, 14),
+        ...(sp.officeAttendance ? { officeAttendance: sp.officeAttendance } : {}),
+        ...(rawNotif ? { notifications: rawNotif } : {}),
+        ...(rawMon ? { studyMonitor: rawMon } : {}),
+        ...(rawExt ? { studyExtras: rawExt } : {}),
+        ...(sp.auLinkBookmarks ? { auLinkBookmarks: sp.auLinkBookmarks } : {})
+      };
       const slim = {
         wsNotes: ws.notes || [],
         wsRead: ws.readingProgress || {},
@@ -205,12 +264,15 @@ export function GoogleWorkspaceProvider({ children }) {
         yctN: snap?.yctNotesProgress || {},
         vid: snap?.videoProgress || {},
         evid: snap?.extraVideoProgress || {},
-        mis: snap?.mistakes || {},
+        mis: {
+          items: snap?.mistakes?.items || {},
+          removedKeys: snap?.mistakes?.removedKeys || {}
+        },
         goals: snap?.goals || {},
-        plan: snap?.smartPlan || {},
+        plan: normPlan,
         theme: snap?.theme || 'light'
       };
-      return JSON.stringify(slim);
+      return JSON.stringify(canonical(slim));
     } catch {
       return '';
     }
@@ -269,7 +331,6 @@ export function GoogleWorkspaceProvider({ children }) {
         setAutoBackupDateKey(result.autoBackupDateKey);
         autoBackupDateKeyRef.current = result.autoBackupDateKey;
         setLastBackupStats(result.stats);
-        suppressNextSyncRef.current = true;
         updateStore((prev) => ({ ...prev, lastSyncedAt: result.updatedAt }));
         setSyncStatus(autoBackupEnabledRef.current ? 'live' : 'synced');
         return result;
@@ -484,6 +545,7 @@ export function GoogleWorkspaceProvider({ children }) {
         lastRemoteSigRef.current = remoteSig;
         const currentSnap = snapshotAllStudyData(storeRef.current);
         const mergedSnap = mergeStudySnapshots(currentSnap, remote.snapshot);
+        const mergedSig = computeSnapshotSig(mergedSnap);
 
         applyingRemoteRef.current = true;
         try {
@@ -498,7 +560,13 @@ export function GoogleWorkspaceProvider({ children }) {
         setAutoBackupDateKey(remote.autoBackupDateKey || '');
         autoBackupDateKeyRef.current = remote.autoBackupDateKey || '';
         setLastBackupStats(buildBackupStats(mergedSnap));
-        setSyncStatus('live');
+
+        // If this device had unique local activity not yet in cloud, push the merged union back so ALL devices converge!
+        if (mergedSig && mergedSig !== remoteSig && autoBackupEnabledRef.current) {
+          scheduleLiveSync(1500);
+        } else {
+          setSyncStatus('live');
+        }
       },
       (err) => {
         if (err?.code === 'OFFLINE') {
@@ -512,25 +580,42 @@ export function GoogleWorkspaceProvider({ children }) {
     return () => {
       unsubscribe?.();
     };
-  }, [user?.uid, autoBackupEnabled, applySnapshotAndState, computeSnapshotSig]);
+  }, [user?.uid, autoBackupEnabled, applySnapshotAndState, computeSnapshotSig, scheduleLiveSync]);
 
-  // Track online/offline transitions and flush pending live sync immediately when reconnected
+  // Track online/offline & foreground transitions so mobile browsers never drop pending live syncs
   useEffect(() => {
-    const handleOnline = () => {
-      setIsOnline(true);
-      if (userRef.current?.uid && autoBackupEnabledRef.current && dirtyPendingRef.current) {
+    const flushDirtyIfOnline = () => {
+      if (
+        userRef.current?.uid &&
+        autoBackupEnabledRef.current &&
+        dirtyPendingRef.current &&
+        (typeof navigator === 'undefined' || navigator.onLine)
+      ) {
         backupToFirebase({ isLiveSync: true }).catch(() => {});
       }
+    };
+    const handleOnline = () => {
+      setIsOnline(true);
+      flushDirtyIfOnline();
     };
     const handleOffline = () => {
       setIsOnline(false);
       setSyncStatus('local_saved');
     };
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        flushDirtyIfOnline();
+      }
+    };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    window.addEventListener('focus', flushDirtyIfOnline);
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('focus', flushDirtyIfOnline);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [backupToFirebase]);
 
@@ -547,6 +632,10 @@ export function GoogleWorkspaceProvider({ children }) {
       const snap = snapshotAllStudyData(storeRef.current);
       saveAccountVault(currentUser.uid, snap);
       setLastBackupStats(buildBackupStats(snap));
+      const nextSig = computeSnapshotSig(snap);
+      if (nextSig && nextSig === lastRemoteSigRef.current) {
+        return;
+      }
       scheduleLiveSync(2000);
     };
     window.addEventListener('ae-eee-state-changed', onStateChanged);
@@ -557,7 +646,7 @@ export function GoogleWorkspaceProvider({ children }) {
         liveSyncTimerRef.current = null;
       }
     };
-  }, [scheduleLiveSync]);
+  }, [computeSnapshotSig, scheduleLiveSync]);
 
   // Persistent Firebase Auth session listener (stays signed in until explicit logout)
   useEffect(() => {
@@ -811,7 +900,7 @@ export function GoogleWorkspaceProvider({ children }) {
         const exists = prev.driveBookmarks.some((b) => b.itemId === file.id);
         let nextBookmarks;
         if (exists) {
-          nextBookmarks = prev.driveBookmarks.filter((b) => b.itemId === file.id);
+          nextBookmarks = prev.driveBookmarks.filter((b) => b.itemId !== file.id);
           active = false;
         } else {
           nextBookmarks = [

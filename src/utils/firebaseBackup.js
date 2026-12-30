@@ -349,25 +349,52 @@ export async function saveFirebaseBackup({
     },
     mistakes: snapshot.mistakes || { items: {} },
     goals: snapshot.goals || { dailyTarget: 25, examDate: '', log: {} },
-    smartPlan: {
-      durationMin: Number(snapshot.smartPlan?.durationMin || 20),
-      completedByDate: snapshot.smartPlan?.completedByDate || {},
-      ...(snapshot.smartPlan?.officeAttendance && typeof snapshot.smartPlan.officeAttendance === 'object'
-        ? { officeAttendance: snapshot.smartPlan.officeAttendance }
-        : {}),
-      ...(snapshot.smartPlan?.notifications && typeof snapshot.smartPlan.notifications === 'object'
-        ? { notifications: snapshot.smartPlan.notifications }
-        : {}),
-      ...(snapshot.smartPlan?.studyMonitor && typeof snapshot.smartPlan.studyMonitor === 'object'
-        ? { studyMonitor: snapshot.smartPlan.studyMonitor }
-        : {}),
-      ...(snapshot.smartPlan?.studyExtras && typeof snapshot.smartPlan.studyExtras === 'object'
-        ? { studyExtras: snapshot.smartPlan.studyExtras }
-        : {}),
-      ...(snapshot.smartPlan?.auLinkBookmarks && typeof snapshot.smartPlan.auLinkBookmarks === 'object'
-        ? { auLinkBookmarks: snapshot.smartPlan.auLinkBookmarks }
-        : {})
-    },
+    smartPlan: (() => {
+      const sp = snapshot.smartPlan || {};
+      const pruneMap = (m, maxDays) => {
+        if (!m || typeof m !== 'object') return {};
+        const keys = Object.keys(m).sort();
+        if (keys.length <= maxDays) return m;
+        const keep = {};
+        keys.slice(-maxDays).forEach((k) => { keep[k] = m[k]; });
+        return keep;
+      };
+      const out = {
+        durationMin: Number(sp.durationMin || 20),
+        completedByDate: pruneMap(sp.completedByDate || {}, 14)
+      };
+      if (sp.officeAttendance && typeof sp.officeAttendance === 'object') {
+        out.officeAttendance = sp.officeAttendance;
+      }
+      if (sp.notifications && typeof sp.notifications === 'object') {
+        out.notifications = {
+          ...sp.notifications,
+          pyqDoneByDate: pruneMap(sp.notifications.pyqDoneByDate, 14),
+          firedKeysByDate: pruneMap(sp.notifications.firedKeysByDate, 14),
+          inbox: Array.isArray(sp.notifications.inbox) ? sp.notifications.inbox.slice(0, 120) : []
+        };
+      }
+      if (sp.studyMonitor && typeof sp.studyMonitor === 'object') {
+        out.studyMonitor = {
+          ...sp.studyMonitor,
+          completedSessions: Array.isArray(sp.studyMonitor.completedSessions)
+            ? sp.studyMonitor.completedSessions.slice(0, 40)
+            : [],
+          wellbeingByDate: pruneMap(sp.studyMonitor.wellbeingByDate, 21)
+        };
+      }
+      if (sp.studyExtras && typeof sp.studyExtras === 'object') {
+        out.studyExtras = {
+          ...sp.studyExtras,
+          traps: Array.isArray(sp.studyExtras.traps) ? sp.studyExtras.traps.slice(0, 300) : [],
+          importedPyqs: Array.isArray(sp.studyExtras.importedPyqs) ? sp.studyExtras.importedPyqs.slice(0, 600) : []
+        };
+      }
+      if (sp.auLinkBookmarks && typeof sp.auLinkBookmarks === 'object') {
+        out.auLinkBookmarks = sp.auLinkBookmarks;
+      }
+      return out;
+    })(),
     theme: snapshot.theme === 'dark' ? 'dark' : 'light'
   });
 

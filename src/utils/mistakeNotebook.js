@@ -24,19 +24,37 @@ export function isMistakeDue(item, now = Date.now()) {
   return Number(item.nextReviewAt || 0) <= now;
 }
 
+const MAX_REMOVED_KEYS = 500;
+
+function pruneRemovedKeys(map = {}) {
+  const entries = Object.entries(map || {}).filter(([k, ts]) => k && ts);
+  if (entries.length <= MAX_REMOVED_KEYS) return Object.fromEntries(entries);
+  entries.sort((a, b) => new Date(b[1]).getTime() - new Date(a[1]).getTime());
+  return Object.fromEntries(entries.slice(0, MAX_REMOVED_KEYS));
+}
+
 export function loadMistakesStore() {
   try {
     const raw = localStorage.getItem(MISTAKES_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    return { items: parsed?.items && typeof parsed.items === 'object' ? parsed.items : {} };
+    return {
+      items: parsed?.items && typeof parsed.items === 'object' ? parsed.items : {},
+      removedKeys: parsed?.removedKeys && typeof parsed.removedKeys === 'object' ? parsed.removedKeys : {}
+    };
   } catch {
-    return { items: {} };
+    return { items: {}, removedKeys: {} };
   }
 }
 
 export function saveMistakesStore(store) {
   try {
-    localStorage.setItem(MISTAKES_KEY, JSON.stringify({ items: store?.items || {} }));
+    localStorage.setItem(
+      MISTAKES_KEY,
+      JSON.stringify({
+        items: store?.items || {},
+        removedKeys: pruneRemovedKeys(store?.removedKeys || {})
+      })
+    );
   } catch {
     // ignore storage errors
   }
@@ -59,6 +77,9 @@ export function recordMistake({
   if (!id) return;
   const key = `${source}:${id}`;
   const store = loadMistakesStore();
+  if (store.removedKeys && store.removedKeys[key]) {
+    delete store.removedKeys[key];
+  }
   const prev = store.items[key] || {};
   store.items[key] = {
     key,
@@ -116,9 +137,14 @@ export function markMistakeReviewed(key, wasCorrect) {
 }
 
 export function removeMistake(key) {
+  if (!key) return;
   const store = loadMistakesStore();
-  if (!store.items[key]) return;
-  delete store.items[key];
+  const nowIso = new Date().toISOString();
+  const hadItem = Boolean(store.items[key]);
+  if (hadItem) {
+    delete store.items[key];
+  }
+  store.removedKeys = { ...(store.removedKeys || {}), [key]: nowIso };
   saveMistakesStore(store);
 }
 

@@ -63,6 +63,15 @@ export function emitAccountSwitched(uid = '') {
   }
 }
 
+function emitAllDomainUpdates() {
+  if (typeof window === 'undefined') return;
+  const detail = { at: Date.now(), fromRestore: true };
+  window.dispatchEvent(new CustomEvent('ae-eee-notif-updated', { detail }));
+  window.dispatchEvent(new CustomEvent('ae-eee-monitor-updated', { detail }));
+  window.dispatchEvent(new CustomEvent('ae-eee-extras-updated', { detail }));
+  window.dispatchEvent(new CustomEvent('ae-eee-syllabus-changed', { detail }));
+}
+
 /**
  * Reads ALL study progress across every section of the app into one serializable snapshot.
  */
@@ -127,7 +136,8 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
       completedLessons: extraVideoProgress?.completedLessons || {}
     },
     mistakes: {
-      items: mistakes?.items || {}
+      items: mistakes?.items || {},
+      removedKeys: mistakes?.removedKeys || {}
     },
     goals: {
       dailyTarget: Number(goals?.dailyTarget || 25),
@@ -170,6 +180,9 @@ export function hasAnyStudyData(snapshot) {
   const traps = (snapshot.smartPlan?.studyExtras?.traps || []).length;
   const postMortems = Object.keys(snapshot.smartPlan?.studyExtras?.mockPostMortems || {}).length;
   const sessions = (snapshot.smartPlan?.studyMonitor?.completedSessions || []).length;
+  const wbDays = Object.keys(snapshot.smartPlan?.studyMonitor?.wellbeingByDate || {}).length;
+  const notifInbox = (snapshot.smartPlan?.notifications?.inbox || []).length;
+  const notifPyqDays = Object.keys(snapshot.smartPlan?.notifications?.pyqDoneByDate || {}).length;
   const planDays = Object.keys(snapshot.smartPlan?.completedByDate || {}).length;
   return (
     extraPyqDone +
@@ -191,6 +204,9 @@ export function hasAnyStudyData(snapshot) {
       traps +
       postMortems +
       sessions +
+      wbDays +
+      notifInbox +
+      notifPyqDays +
       planDays >
     0
   );
@@ -269,7 +285,8 @@ export function applyStudySnapshot(snapshot, uid = '') {
     completedLessons: safe.extraVideoProgress?.completedLessons || {}
   });
   writeJson(MISTAKES_KEY, {
-    items: safe.mistakes?.items || {}
+    items: safe.mistakes?.items || {},
+    removedKeys: safe.mistakes?.removedKeys || {}
   });
   writeJson(GOALS_KEY, {
     dailyTarget: Number(safe.goals?.dailyTarget || 25),
@@ -305,6 +322,7 @@ export function applyStudySnapshot(snapshot, uid = '') {
   }
 
   emitSyllabusStateChanged('restore');
+  emitAllDomainUpdates();
   emitAccountSwitched(uid);
 }
 
@@ -329,5 +347,6 @@ export function clearActiveStudyKeys() {
   localStorage.removeItem(AU_LINKS_BM_KEY);
   setActiveAccountUid('');
   emitSyllabusStateChanged('restore');
+  emitAllDomainUpdates();
   emitAccountSwitched('');
 }
