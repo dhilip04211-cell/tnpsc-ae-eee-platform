@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -10,7 +10,9 @@ import {
   FileText,
   FolderOpen,
   Search,
-  XCircle
+  XCircle,
+  Play,
+  BookOpen
 } from 'lucide-react';
 import {
   PYQ_DRIVE_FOLDER_URL,
@@ -20,12 +22,14 @@ import {
 } from '../data/pyqDrivePapers';
 import { PyqPdfCropBlock, PyqPdfPageModal } from './PyqPdfEnhancers';
 import { getApiBase, isApiAvailable } from '../utils/runtimeEnv';
+import { api } from '../utils/api';
 import MathText from './MathText';
 
 const PAGE_SIZE = 15;
 
 export default function ExtraDrivePyqsSection({ units = [] }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [data, setData] = useState({ generatedAt: null, papers: {}, unmatchedPapers: {}, questions: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -33,6 +37,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
   const [matchTab, setMatchTab] = useState(() => (searchParams.get('match') === 'unmatched' ? 'unmatched' : 'matched'));
   const [paperFilter, setPaperFilter] = useState(() => searchParams.get('paper') || 'all');
   const [unitFilter, setUnitFilter] = useState(() => searchParams.get('unit') || 'all');
+  const [interactionMode, setInteractionMode] = useState('study'); // 'study' or 'test'
   const [q, setQ] = useState('');
   const [showAllCrops, setShowAllCrops] = useState(false);
   const [page, setPage] = useState(1);
@@ -298,35 +303,74 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
         </div>
       </div>
 
-      {/* Syllabus Matched vs Syllabus Unmatched Tabs */}
-      <div className="pyq-bank-tabs" role="tablist" style={{ marginTop: 14, marginBottom: 8 }}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={matchTab === 'matched'}
-          className={`pyq-bank-tab ${matchTab === 'matched' ? 'active' : ''}`}
-          onClick={() => {
-            setMatchTab('matched');
-            setPage(1);
-            updateDriveParams({ match: 'matched' });
-          }}
-        >
-          <CheckCircle2 size={15} /> Syllabus Matched ({matchedAll.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={matchTab === 'unmatched'}
-          className={`pyq-bank-tab ${matchTab === 'unmatched' ? 'active' : ''}`}
-          onClick={() => {
-            setMatchTab('unmatched');
-            setUnitFilter('all');
-            setPage(1);
-            updateDriveParams({ match: 'unmatched', unit: 'all' });
-          }}
-        >
-          <XCircle size={15} /> Syllabus Unmatched ({unmatchedAll.length})
-        </button>
+      {/* Syllabus Matched vs Syllabus Unmatched Tabs & Mode Selector */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mt-4 mb-2">
+        <div className="pyq-bank-tabs" role="tablist" style={{ margin: 0 }}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={matchTab === 'matched'}
+            className={`pyq-bank-tab ${matchTab === 'matched' ? 'active' : ''}`}
+            onClick={() => {
+              setMatchTab('matched');
+              setPage(1);
+              updateDriveParams({ match: 'matched' });
+            }}
+          >
+            <CheckCircle2 size={15} /> Syllabus Matched ({matchedAll.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={matchTab === 'unmatched'}
+            className={`pyq-bank-tab ${matchTab === 'unmatched' ? 'active' : ''}`}
+            onClick={() => {
+              setMatchTab('unmatched');
+              setUnitFilter('all');
+              setPage(1);
+              updateDriveParams({ match: 'unmatched', unit: 'all' });
+            }}
+          >
+            <XCircle size={15} /> Syllabus Unmatched ({unmatchedAll.length})
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+            <button
+              type="button"
+              className={`px-3 py-1 text-xs font-medium rounded-md transition ${interactionMode === 'study' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              onClick={() => setInteractionMode('study')}
+            >
+              <BookOpen size={13} className="inline mr-1" /> Study Mode
+            </button>
+            <button
+              type="button"
+              className={`px-3 py-1 text-xs font-medium rounded-md transition ${interactionMode === 'test' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              onClick={() => setInteractionMode('test')}
+            >
+              <Play size={13} className="inline mr-1" /> Timed Test Mode
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm flex items-center gap-1"
+            onClick={async () => {
+              try {
+                const res = await api.createPracticeExam({
+                  mode: 'mixed',
+                  count: Math.min(filtered.length || 30, 50),
+                  sourceMix: 'pyq_only'
+                });
+                navigate(`/exam/${res.attemptId}`);
+              } catch (e) {
+                alert('Could not launch practice exam.');
+              }
+            }}
+          >
+            <Play size={14} /> Take Mock Test ({filtered.length} Qs)
+          </button>
+        </div>
       </div>
 
       {/* Filters for Extracted Questions */}
@@ -458,11 +502,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                         Unit {unitRomanByNum[item.unitNumber] || item.unitNumber}
                       </span>
                     )}
-                    {official && (
-                      <span className="badge badge-green">
-                        <CheckCircle2 size={13} /> Official Tick: ({official})
-                      </span>
-                    )}
+
                   </div>
                   <div className="pyq-actions">
                     <button
