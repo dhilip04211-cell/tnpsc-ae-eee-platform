@@ -44,6 +44,7 @@ import {
   saveFirebaseBackup,
   buildBackupStats
 } from '../utils/firebaseBackup';
+import { mergeStudySnapshots } from '../utils/mergeSnapshots';
 
 const GoogleWorkspaceContext = createContext(null);
 
@@ -340,12 +341,9 @@ export function GoogleWorkspaceProvider({ children }) {
           setLastBackupStats(remote.stats || buildBackupStats(remote.snapshot));
 
           const currentSnap = snapshotAllStudyData(storeRef.current);
-          const remoteTs = getSnapshotTimestamp(remote.snapshot);
-          const localTs = getSnapshotTimestamp(currentSnap);
-
-          if (remote.snapshot && (!hasAnyStudyData(currentSnap) || remoteTs > localTs + 2000)) {
-            applySnapshotAndState(remote.snapshot, authedUser.uid);
-          }
+          const mergedSnap = mergeStudySnapshots(currentSnap, remote.snapshot);
+          applySnapshotAndState(mergedSnap, authedUser.uid);
+          saveAccountVault(authedUser.uid, mergedSnap);
 
           const todayKey = getLocalDayKey();
           if (remote.backupDateKey === todayKey || remote.autoBackupDateKey === todayKey) {
@@ -388,7 +386,10 @@ export function GoogleWorkspaceProvider({ children }) {
       if (!remote || !remote.snapshot) {
         throw new Error('No Firebase backup found for this account yet. Tap "Backup Whole App Now" first.');
       }
-      applySnapshotAndState(remote.snapshot, currentUser.uid);
+      const currentSnap = snapshotAllStudyData(storeRef.current);
+      const mergedSnap = mergeStudySnapshots(currentSnap, remote.snapshot);
+      applySnapshotAndState(mergedSnap, currentUser.uid);
+      saveAccountVault(currentUser.uid, mergedSnap);
       setLastBackupAt(remote.updatedAt);
       setLastBackupType(remote.backupType || 'manual');
       setLastBackupDateKey(remote.backupDateKey || '');
