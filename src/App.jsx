@@ -39,12 +39,25 @@ export default function App() {
                 <Route path="/unit/:unitNumber/animated-videos/:lessonSlug" element={<UnitAnimatedVideoRouter />} />
                 <Route path="/topic/:slug" element={<TopicPage />} />
                 <Route path="/pyq-bank" element={<PyqBankPage />} />
+                <Route path="/pyq-bank/drive" element={<Navigate to="/pyq-bank?tab=drive" replace />} />
                 <Route path="/practice" element={<PracticePage />} />
                 <Route path="/exam/:attemptId" element={<ExamRunnerPage />} />
                 <Route path="/revision" element={<RevisionPage />} />
+                <Route path="/mistakes" element={<Navigate to="/revision?tab=mistakes&focus=1" replace />} />
+                <Route path="/formulas" element={<Navigate to="/revision?tab=formulas" replace />} />
+                <Route path="/notes" element={<Navigate to="/revision?tab=yct-notes" replace />} />
                 <Route path="/library" element={<DriveLibraryPage />} />
                 <Route path="/reader/:fileId" element={<ReaderPage />} />
                 <Route path="/monitor" element={<MonitorPage />} />
+                <Route path="/notifications" element={<Navigate to="/monitor?tab=notifications" replace />} />
+                <Route path="/wellbeing" element={<Navigate to="/monitor?tab=wellbeing" replace />} />
+                <Route path="/sprints" element={<Navigate to="/monitor?section=sprints" replace />} />
+                <Route path="/blueprint" element={<Navigate to="/monitor?tab=target150" replace />} />
+                <Route path="/progress" element={<Navigate to="/monitor?tab=progress" replace />} />
+                <Route path="/schedule" element={<Navigate to="/?attView=schedule#office-planner" replace />} />
+                <Route path="/calendar" element={<Navigate to="/?attView=calendar#office-planner" replace />} />
+                <Route path="/holidays" element={<Navigate to="/?attView=holidays#office-planner" replace />} />
+                <Route path="/units" element={<Navigate to="/#units-section" replace />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Layout>

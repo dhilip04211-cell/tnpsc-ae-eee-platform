@@ -1,7 +1,7 @@
 import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { configurePdfJs, getPdfDocumentOptions } from './pdfjsConfig';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+configurePdfJs(pdfjsLib);
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 
@@ -181,21 +181,25 @@ async function openDrivePdfDocument(vol, accessToken) {
       const first = await fetchDriveRangeBytes(mediaUrl, accessToken, 0, initialChunkSize);
       if (first.status === 206) {
         const transport = new DrivePdfRangeTransport(totalSize, first.data, mediaUrl, accessToken);
-        return await pdfjsLib.getDocument({
-          range: transport,
-          length: totalSize,
-          rangeChunkSize: 131072,
-          disableAutoFetch: true,
-          disableStream: true,
-          verbosity: 0
-        }).promise;
+        return await pdfjsLib.getDocument(
+          getPdfDocumentOptions({
+            range: transport,
+            length: totalSize,
+            rangeChunkSize: 131072,
+            disableAutoFetch: true,
+            disableStream: true,
+            verbosity: 0
+          })
+        ).promise;
       }
       // Server returned full 200 instead of 206 — reuse already-downloaded bytes!
       if (first.status === 200 && first.data.byteLength > 0) {
-        return await pdfjsLib.getDocument({
-          data: first.data,
-          verbosity: 0
-        }).promise;
+        return await pdfjsLib.getDocument(
+          getPdfDocumentOptions({
+            data: first.data,
+            verbosity: 0
+          })
+        ).promise;
       }
     } catch (err) {
       if (isDriveAuthErr(err)) throw err;
@@ -217,7 +221,7 @@ async function openDrivePdfDocument(vol, accessToken) {
       throw new Error(`Google Drive PDF download failed (HTTP ${fullRes.status}).`);
     }
     const data = new Uint8Array(await fullRes.arrayBuffer());
-    return await pdfjsLib.getDocument({ data, verbosity: 0 }).promise;
+    return await pdfjsLib.getDocument(getPdfDocumentOptions({ data, verbosity: 0 })).promise;
   } catch (err) {
     if (isDriveAuthErr(err)) throw err;
     if (isNetworkFetchErr(err)) {

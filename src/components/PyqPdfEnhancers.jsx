@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
   ChevronLeft,
   ChevronRight,
@@ -19,13 +18,14 @@ import {
 } from 'lucide-react';
 import { getApiBase, isApiAvailable } from '../utils/runtimeEnv';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
+import { configurePdfJs, getPdfDocumentOptions } from '../utils/pdfjsConfig';
 import {
   getPyqDrivePreviewUrl,
   getPyqDriveViewUrl,
   resolvePyqPaper
 } from '../data/pyqDrivePapers';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+configurePdfJs(pdfjsLib);
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const ZOOM_LEVELS = [1, 1.25, 1.5, 2];
@@ -34,12 +34,23 @@ const ZOOM_LEVELS = [1, 1.25, 1.5, 2];
 const serverUnavailablePapers = new Set();
 const drivePdfDocCache = new Map(); // `${driveFileId}:${token}` -> Promise<PDFDocumentProxy>
 const browserImgCache = new Map(); // `${driveFileId}:${page}:${y0}:${y1}` -> blobUrl
+let crops600Promise = null;
 
-export function buildPyqCropUrl(paperSlug, page, y0, y1) {
+function load600Crops() {
+  if (!crops600Promise) {
+    crops600Promise = fetch('/data/pyq-600-crops.json')
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}));
+  }
+  return crops600Promise;
+}
+
+export function buildPyqCropUrl(paperSlug, page, y0, y1, qNum) {
   const p = Number(page || 0);
   if (!paperSlug || !p) return '';
   const hasBand = Number.isFinite(Number(y0)) && Number.isFinite(Number(y1)) && Number(y1) > Number(y0);
   const qs = new URLSearchParams({ paper: paperSlug, page: String(p) });
+  if (qNum) qs.set('q', String(qNum));
   if (hasBand) {
     qs.set('y0', String(Number(y0).toFixed(3)));
     qs.set('y1', String(Number(y1).toFixed(3)));
@@ -68,11 +79,35 @@ async function getBrowserDrivePdfDoc(driveFileId, accessToken) {
     }
     if (!res.ok) throw new Error(`Google Drive returned HTTP ${res.status}.`);
     const data = new Uint8Array(await res.arrayBuffer());
-    return pdfjsLib.getDocument({ data, verbosity: 0 }).promise;
+    return pdfjsLib.getDocument(getPdfDocumentOptions({ data, verbosity: 0 })).promise;
   })();
   drivePdfDocCache.set(key, promise);
   promise.catch(() => drivePdfDocCache.delete(key));
   return promise;
+}
+
+function isCanvasMostlyBlank(canvas) {
+  try {
+    const w = canvas.width;
+    const h = canvas.height;
+    if (!w || !h) return true;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const data = ctx.getImageData(0, 0, w, h).data;
+    const stepX = Math.max(1, Math.floor(w / 60));
+    const stepY = Math.max(1, Math.floor(h / 80));
+    for (let y = 0; y < h; y += stepY) {
+      const rowOff = y * w * 4;
+      for (let x = 0; x < w; x += stepX) {
+        const i = rowOff + x * 4;
+        if (data[i] < 248 || data[i + 1] < 248 || data[i + 2] < 248) {
+          return false;
+        }
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function renderBrowserPyqBand({ driveFileId, page, y0, y1, accessToken }) {
@@ -92,6 +127,13 @@ async function renderBrowserPyqBand({ driveFileId, page, y0, y1, accessToken }) 
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, fullCanvas.width, fullCanvas.height);
   await pdfPage.render({ canvasContext: ctx, viewport: vp }).promise;
+
+  if (isCanvasMostlyBlank(fullCanvas)) {
+    const ops = await pdfPage.getOperatorList().catch(() => null);
+    if (ops && Array.isArray(ops.fnArray) && ops.fnArray.length > 0) {
+      throw new Error('Could not decode scanned PDF page in browser. Tap Retry or open Drive Preview.');
+    }
+  }
 
   let outCanvas = fullCanvas;
   if (hasBand) {
@@ -158,7 +200,13 @@ export function PyqPdfCropBlock({
   const [retryTick, setRetryTick] = useState(0);
 
   const accessToken = workspace?.accessToken || null;
-  const serverUrl = buildPyqCropUrl(paper.slug, pageNum, hasExplicitBand ? y0 : undefined, hasExplicitBand ? y1 : undefined);
+  const serverUrl = buildPyqCropUrl(
+    paper.slug,
+    pageNum,
+    hasExplicitBand ? y0 : undefined,
+    hasExplicitBand ? y1 : undefined,
+    qNum
+  );
   const driveViewUrl = getPyqDriveViewUrl(paper.driveFileId);
 
   useEffect(() => {
@@ -190,13 +238,25 @@ export function PyqPdfCropBlock({
     setNeedsDriveAuth(false);
     setErrorMsg('');
 
-    renderBrowserPyqBand({
-      driveFileId: paper.driveFileId,
-      page: pageNum,
-      y0: hasExplicitBand ? y0 : undefined,
-      y1: hasExplicitBand ? y1 : undefined,
-      accessToken
-    })
+    (async () => {
+      let bandY0 = hasExplicitBand ? y0 : undefined;
+      let bandY1 = hasExplicitBand ? y1 : undefined;
+      if (!hasExplicitBand && qNum && paper.year) {
+        const crops = await load600Crops();
+        const found = crops?.[`${paper.year}:${Number(qNum)}:${pageNum}`];
+        if (Array.isArray(found) && found.length === 2) {
+          bandY0 = found[0];
+          bandY1 = found[1];
+        }
+      }
+      return renderBrowserPyqBand({
+        driveFileId: paper.driveFileId,
+        page: pageNum,
+        y0: bandY0,
+        y1: bandY1,
+        accessToken
+      });
+    })()
       .then((url) => {
         if (!active) return;
         setClientUrl(url);
@@ -213,7 +273,7 @@ export function PyqPdfCropBlock({
     return () => {
       active = false;
     };
-  }, [open, cropMode, accessToken, paper.driveFileId, paper.shortLabel, pageNum, hasExplicitBand, y0, y1, retryTick]);
+  }, [open, cropMode, accessToken, paper.driveFileId, paper.shortLabel, paper.year, pageNum, qNum, hasExplicitBand, y0, y1, retryTick]);
 
   const imgSrc =
     cropMode === 'server'
@@ -244,7 +304,12 @@ export function PyqPdfCropBlock({
     setFailed(false);
     setLoaded(false);
     setErrorMsg('');
-    if (cropMode === 'browser') drivePdfDocCache.clear();
+    if (apiReady) {
+      serverUnavailablePapers.delete(paper.slug);
+      setCropMode('server');
+    } else {
+      drivePdfDocCache.clear();
+    }
     setRetryTick((t) => t + 1);
   };
 
@@ -364,7 +429,6 @@ export function PyqPdfCropBlock({
                     );
                   }
                 }}
-                loading="lazy"
               />
             </button>
           ) : null}
@@ -640,6 +704,24 @@ export function PyqPdfPageModal({ modal, onClose }) {
                     : workspace?.user
                     ? 'Connect Google Drive'
                     : 'Login with Google Drive'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setImgFailed(false);
+                    setImgLoaded(false);
+                    setBrowserErr('');
+                    if (apiReady) {
+                      serverUnavailablePapers.delete(paperSlug);
+                      setPageMode('server');
+                    } else {
+                      drivePdfDocCache.clear();
+                    }
+                    setRetryTick((t) => t + 1);
+                  }}
+                >
+                  <RefreshCw size={14} /> Retry
                 </button>
                 <button
                   type="button"

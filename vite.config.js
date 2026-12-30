@@ -67,7 +67,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/diagrams\//, /^\/data\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/diagrams\//, /^\/data\//, /^\/pdfjs\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/data/yct-notes/pages/'),
@@ -98,16 +98,31 @@ export default defineConfig({
             }
           },
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/data/'),
-            handler: 'StaleWhileRevalidate',
+            urlPattern: ({ url }) => url.pathname.startsWith('/pdfjs/'),
+            handler: 'CacheFirst',
             options: {
-              cacheName: 'ae-eee-data-bundle',
+              cacheName: 'ae-eee-pdfjs-v1',
               expiration: {
-                maxEntries: 15,
+                maxEntries: 200,
                 maxAgeSeconds: 60 * 60 * 24 * 30
               },
               cacheableResponse: {
-                statuses: [0, 200]
+                statuses: [200]
+              }
+            }
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/data/'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'ae-eee-data-bundle-v2',
+              networkTimeoutSeconds: 4,
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              },
+              cacheableResponse: {
+                statuses: [200]
               }
             }
           },

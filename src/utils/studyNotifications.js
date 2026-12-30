@@ -330,7 +330,7 @@ export function buildNotificationPayload(entry, { dateKey = getLocalDateKey(), p
     };
   }
 
-  // Progress check notification → deep link straight into Study Monitor!
+  // Progress check notification → deep link straight into Study Monitor Progress tab!
   const daysPart = examDaysLeft !== null && examDaysLeft >= 0 ? ` · ${examDaysLeft}d left till exam` : '';
   return {
     id: entry.id,
@@ -341,7 +341,7 @@ export function buildNotificationPayload(entry, { dateKey = getLocalDateKey(), p
     body: progressText
       ? `${progressText}${daysPart}. Tap to review your Study Monitor & finish pending blocks.`
       : `Check today's timetable, wrong questions & 25-PYQ tracker${daysPart}.`,
-    route: '/monitor',
+    route: '/monitor?tab=progress',
     actionLabel: 'Open Monitor',
     tag: `ae-prog-${dateKey}-${entry.id}`
   };
@@ -364,7 +364,7 @@ export function buildAvoidancePayload({ missedSlotsCount = 0, pyqsRemaining = 25
     timeLabel: formatTimeNowLabel(),
     title: '⚠️ Don’t Skip — Please Study Now!',
     body: `If you don't start, it's hard to complete your syllabus — please study even 10 mins now! ${urgency}${taskHint}`,
-    route: '/pyq-bank',
+    route: '/pyq-bank?status=unattempted',
     actionLabel: 'Start 10-Min Session',
     tag: `ae-avoid-${getLocalDateKey()}`
   };

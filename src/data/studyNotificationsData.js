@@ -15,7 +15,7 @@ export const DAILY_PYQ_BATCHES = [
     shortTitle: 'Batch 1 · Q1–Q5',
     windowLabel: 'Morning Warm-up',
     count: 5,
-    route: '/pyq-bank',
+    route: '/pyq-bank?status=unattempted',
     body: 'Start strong! Solve 5 verified TNPSC PYQs (1–5 of 25) before getting ready for office.'
   },
   {
@@ -26,8 +26,8 @@ export const DAILY_PYQ_BATCHES = [
     shortTitle: 'Batch 2 · Q6–Q10',
     windowLabel: 'Lunch Break',
     count: 5,
-    route: '/pyq-bank',
-    body: 'Quick lunch target: solve 5 PYQs (6–10 of 25) on your phone to stay on pace.'
+    route: '/pyq-bank?tab=drive&paper=int-400-2026',
+    body: 'Quick lunch target: solve 5 Code 400 (2026) Drive PYQs (6–10 of 25) on your phone to stay on pace.'
   },
   {
     id: 'pyq_3',
@@ -37,8 +37,8 @@ export const DAILY_PYQ_BATCHES = [
     shortTitle: 'Batch 3 · Q11–Q15',
     windowLabel: 'After Office',
     count: 5,
-    route: '/pyq-bank',
-    body: 'Office done! Clear 5 PYQs (11–15 of 25) while unwinding to lock in momentum.'
+    route: '/pyq-bank?tab=drive&paper=ceee-2024',
+    body: 'Office done! Clear 5 CEEE 2024 PYQs (11–15 of 25) while unwinding to lock in momentum.'
   },
   {
     id: 'pyq_4',
@@ -48,8 +48,8 @@ export const DAILY_PYQ_BATCHES = [
     shortTitle: 'Batch 4 · Q16–Q20',
     windowLabel: 'Evening Sprint',
     count: 5,
-    route: '/pyq-bank',
-    body: 'Push to 20/25! Solve 5 more PYQs (16–20 of 25) and review every wrong option.'
+    route: '/pyq-bank?status=incorrect',
+    body: 'Push to 20/25! Review 5 tricky or incorrect PYQs (16–20 of 25) and check every explanation.'
   },
   {
     id: 'pyq_5',
@@ -59,8 +59,8 @@ export const DAILY_PYQ_BATCHES = [
     shortTitle: 'Batch 5 · Q21–Q25',
     windowLabel: 'Night Wrap-up',
     count: 5,
-    route: '/pyq-bank',
-    body: 'Finish strong! Complete your final 5 PYQs (21–25 of 25) and protect your daily streak.'
+    route: '/pyq-bank?tab=drive&paper=int-400-2024',
+    body: 'Finish strong! Complete your final 5 Drive PYQs (21–25 of 25) and protect your daily streak.'
   }
 ];
 
@@ -195,7 +195,7 @@ export const EXAM_TIPS = [
     id: 'tip4',
     title: 'Use Your 11 Working Saturdays Wisely',
     body: 'On Working Saturdays (10:00 AM–5:45 PM), aim for 2 light blocks + 25 PYQs. Save full 200-Q mocks for Sun/Holidays!',
-    route: '/'
+    route: '/?attView=holidays#office-planner'
   },
   {
     id: 'tip5',

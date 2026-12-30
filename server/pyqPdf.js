@@ -13,6 +13,20 @@ const JPEG_Q = 86;
 
 const inFlight = new Map();
 const pdfMetaCache = new Map(); // slug -> { numPages, width, height }
+let pyq600CropsCache = null;
+
+function get600Crops(rootDir) {
+  if (pyq600CropsCache) return pyq600CropsCache;
+  try {
+    const p = path.join(rootDir, 'public', 'data', 'pyq-600-crops.json');
+    if (fs.existsSync(p)) {
+      pyq600CropsCache = JSON.parse(fs.readFileSync(p, 'utf8'));
+      return pyq600CropsCache;
+    }
+  } catch {}
+  pyq600CropsCache = {};
+  return pyq600CropsCache;
+}
 
 function ensureDir(dir) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -125,7 +139,8 @@ export async function getPyqPdfMeta(rootDir, slugOrYear) {
     height: Math.round(vp.height)
   };
   try {
-    await doc.destroy();
+    if (typeof doc.destroy === 'function') await doc.destroy();
+    else if (typeof doc.cleanup === 'function') await doc.cleanup();
   } catch {}
   pdfMetaCache.set(paper.slug, meta);
   return meta;
@@ -209,6 +224,7 @@ export async function renderPyqCrop({
   rootDir,
   paper: slugOrYear,
   page: rawPage,
+  q: rawQ,
   y0: rawY0,
   y1: rawY1
 }) {
@@ -223,6 +239,15 @@ export async function renderPyqCrop({
 
   let y0 = Number(rawY0);
   let y1 = Number(rawY1);
+  if ((!Number.isFinite(y0) || !Number.isFinite(y1) || y1 <= y0) && rawQ) {
+    const qNum = Math.floor(Number(rawQ));
+    const crops = get600Crops(rootDir);
+    const band = crops[`${paper.year}:${qNum}:${pageNum}`];
+    if (Array.isArray(band) && band.length === 2) {
+      y0 = Number(band[0]);
+      y1 = Number(band[1]);
+    }
+  }
   if (!Number.isFinite(y0) || !Number.isFinite(y1) || y1 <= y0) {
     // Fallback to full page when no explicit crop bounds were provided
     return renderPyqPage({ rootDir, paper: paper.slug, page: pageNum });

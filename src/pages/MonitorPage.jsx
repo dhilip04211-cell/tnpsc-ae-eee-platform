@@ -7,6 +7,7 @@ import {
   BarChart3,
   Bell,
   Calendar,
+  CalendarPlus,
   CheckCheck,
   CheckCircle2,
   Clock,
@@ -31,6 +32,7 @@ import { loadOfficeAttendance } from '../utils/officeAttendance';
 import {
   buildMonitorAnalytics,
   completeCountdownSession,
+  extendUnitSprintDays,
   formatCountdownMMSS,
   formatMinutesReadable,
   getLiveRemainingSec,
@@ -38,6 +40,7 @@ import {
   recordBreakTaken,
   resumeCountdownSession,
   startCountdownSession,
+  startUnitSprint,
   updateDailyGoalMinutes,
   updateTargetScore200
 } from '../utils/studyMonitor';
@@ -159,6 +162,17 @@ export default function MonitorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [units, recentMocks, attendance, tick]
   );
+
+  // Scroll to active-sprints when ?section=sprints is visited
+  useEffect(() => {
+    if (searchParams.get('section') === 'sprints' && activeTab === 'overview') {
+      const t = setTimeout(() => {
+        document.getElementById('active-sprints')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 90);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [searchParams, activeTab]);
 
   // Live 1s countdown display if a session is running
   useEffect(() => {
@@ -293,24 +307,28 @@ export default function MonitorPage() {
             </button>
           </section>
 
-          {/* KPI Grid */}
+          {/* KPI Grid — all linked */}
           <div className="mon-kpi-grid">
-            <div className="mon-kpi">
+            <Link to="/practice" className="mon-kpi is-link">
               <Target size={18} className="text-primary" />
               <div>
                 <strong>{analytics.totalPracticed.toLocaleString()}</strong>
                 <span>Questions Practiced</span>
-                <small>{analytics.totalCorrect} right · {analytics.totalWrong} wrong</small>
+                <small>{analytics.totalCorrect} right · {analytics.totalWrong} wrong →</small>
               </div>
-            </div>
-            <div className="mon-kpi">
+            </Link>
+            <button
+              type="button"
+              className="mon-kpi is-link"
+              onClick={() => switchTab('target150')}
+            >
               <CheckCircle2 size={18} className="text-success" />
               <div>
                 <strong>{analytics.accuracyPct}%</strong>
                 <span>Overall Accuracy</span>
-                <small>Target: 80%+ for AE rank</small>
+                <small>Target: 80%+ Blueprint →</small>
               </div>
-            </div>
+            </button>
             <Link to="/revision?tab=mistakes&focus=1" className="mon-kpi is-link is-danger">
               <XCircle size={18} />
               <div>
@@ -319,22 +337,26 @@ export default function MonitorPage() {
                 <small>Tap to clear mistakes →</small>
               </div>
             </Link>
-            <div className="mon-kpi">
+            <button
+              type="button"
+              className="mon-kpi is-link"
+              onClick={() => switchTab('progress')}
+            >
               <Clock size={18} className="text-primary" />
               <div>
                 <strong>{formatMinutesReadable(analytics.todayMinutes)}</strong>
                 <span>Active Study Today</span>
-                <small>Goal: {formatMinutesReadable(analytics.goalMinutes)} ({analytics.goalPct}%)</small>
+                <small>Goal: {formatMinutesReadable(analytics.goalMinutes)} ({analytics.goalPct}%) →</small>
               </div>
-            </div>
-            <div className="mon-kpi">
+            </button>
+            <Link to="/pyq-bank" className="mon-kpi is-link">
               <Flame size={18} className="text-amber" />
               <div>
                 <strong>{analytics.streakDays}d</strong>
                 <span>Active Streak</span>
-                <small>{analytics.pyqProg.pyqsDone}/25 PYQs today</small>
+                <small>{analytics.pyqProg.pyqsDone}/25 PYQs today →</small>
               </div>
-            </div>
+            </Link>
             <button
               type="button"
               className="mon-kpi is-link"
@@ -344,7 +366,7 @@ export default function MonitorPage() {
               <div>
                 <strong>{analytics.wellbeingScore}/100</strong>
                 <span>Wellbeing Score</span>
-                <small>{analytics.wellbeingStatus}</small>
+                <small>{analytics.wellbeingStatus} →</small>
               </div>
             </button>
           </div>
@@ -398,32 +420,72 @@ export default function MonitorPage() {
             </div>
           </section>
 
-          {/* Active Fixed-Deadline Unit Sprints */}
-          <section className="mon-card">
+          {/* Active 4-Day Unit Sprints (Persistent Progress, Study Fast & Extend Days) */}
+          <section id="active-sprints" className="mon-card">
             <div className="mon-card-head">
-              <h3><Clock size={16} /> Active Fixed-Deadline Unit Sprints</h3>
-              <span className="muted-text small">Days stay fixed — daily minutes auto-adjust if behind</span>
+              <h3><Clock size={16} /> Active 4-Day Unit Sprints</h3>
+              <span className="muted-text small">Once started stays live · Shows Studied %, Remaining %, Study Fast &amp; Extend</span>
             </div>
             {analytics.activeSprints.length === 0 ? (
               <div className="mon-empty-inline">
-                <p>No unit sprint started yet. Open any unit (e.g., <strong>Unit VI Power Systems</strong>) and click <strong>Start 4-Day Sprint</strong>!</p>
-                <Link to="/unit/6" className="btn btn-primary btn-sm">
-                  <Play size={14} /> Open Power Systems (4-Day Sprint)
-                </Link>
+                <p>No unit sprint started yet. Start any unit below—it locks into Progress mode with 4-day tracking and day extensions if incomplete!</p>
+                <div className="mon-row-actions">
+                  {[6, 4, 1, 5].map((uNum) => (
+                    <button
+                      key={uNum}
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        recordStudyHeartbeat();
+                        startUnitSprint(uNum, 4);
+                      }}
+                    >
+                      <Play size={13} /> Start Unit {uNum} (4d)
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="mon-sprint-list">
                 {analytics.activeSprints.map((sp) => (
                   <div key={sp.unitNumber} className={`mon-sprint-row is-${sp.urgency}`}>
                     <div className="mon-sprint-info">
-                      <strong>Unit {sp.unitNumber} · Day {sp.currentDayNum}/{sp.totalDays} ({sp.remainingDaysLabel})</strong>
-                      <p>{sp.compressionMessage}</p>
+                      <strong>
+                        Unit {sp.unitNumber} · {sp.studyPct}% Studied · {sp.remainingPct}% Left · {sp.remainingDaysLabel}
+                      </strong>
+                      <p>{sp.needsStudyFast ? `⚡ Study Fast! ${sp.studyFastMessage}` : sp.compressionMessage}</p>
                       <div className="mon-bar-track">
-                        <div className="mon-bar-fill" style={{ width: `${sp.completionPct}%` }} />
+                        <div className="mon-bar-fill" style={{ width: `${sp.studyPct}%` }} />
                       </div>
                     </div>
                     <div className="mon-sprint-right">
                       <span className="mon-pace-chip">{formatMinutesReadable(sp.requiredMinutesPerDay)}/day</span>
+                      {!sp.isCompleted && (sp.canExtend || sp.isOverdue || sp.remainingDaysExact <= 2) && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => {
+                              recordStudyHeartbeat();
+                              extendUnitSprintDays(sp.unitNumber, 1);
+                            }}
+                            title="Extend sprint deadline by 1 day"
+                          >
+                            <CalendarPlus size={12} /> +1d
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => {
+                              recordStudyHeartbeat();
+                              extendUnitSprintDays(sp.unitNumber, 2);
+                            }}
+                            title="Extend sprint deadline by 2 days"
+                          >
+                            +2d
+                          </button>
+                        </>
+                      )}
                       <Link to={sp.nextTab?.route || `/unit/${sp.unitNumber}`} className="btn btn-sm btn-primary">
                         {sp.nextTab ? 'Continue' : 'View'} <ArrowRight size={13} />
                       </Link>
@@ -602,20 +664,37 @@ export default function MonitorPage() {
                 <span className="muted-text small">Next milestone: <strong>{bp.currentStage.label} ({bp.currentStage.target}/200)</strong></span>
               </div>
               <div className="mon-ladder">
-                {bp.mockLadder.map((st) => (
-                  <div key={st.target} className={`mon-ladder-step ${st.done ? 'is-done' : bp.currentStage.target === st.target ? 'is-current' : ''}`}>
-                    <div className="mon-ladder-score">{st.target}</div>
-                    <strong>{st.label}</strong>
-                    <small>{st.focus}</small>
-                  </div>
-                ))}
+                {bp.mockLadder.map((st) => {
+                  const ladderRoute =
+                    st.target <= 110
+                      ? '/revision?tab=formulas'
+                      : st.target >= 165
+                      ? '/practice'
+                      : '/monitor?tab=extras';
+                  return (
+                    <Link
+                      key={st.target}
+                      to={ladderRoute}
+                      className={`mon-ladder-step is-link ${st.done ? 'is-done' : bp.currentStage.target === st.target ? 'is-current' : ''}`}
+                    >
+                      <div className="mon-ladder-score">{st.target}</div>
+                      <strong>{st.label}</strong>
+                      <small>{st.focus}</small>
+                    </Link>
+                  );
+                })}
               </div>
             </section>
 
             {/* 3-Hour 4-Pass Exam Strategy & Top 5 Traps */}
             <div className="mon-two-col">
               <section className="mon-card">
-                <h3><Clock size={16} /> 3-Hour Exam Strategy (54 sec / Q)</h3>
+                <div className="mon-card-head">
+                  <h3><Clock size={16} /> 3-Hour Exam Strategy (54 sec / Q)</h3>
+                  <Link to="/practice" className="btn btn-secondary btn-sm">
+                    Launch Mock <ArrowRight size={13} />
+                  </Link>
+                </div>
                 <div className="mon-pass-list">
                   <div className="mon-pass-item">
                     <strong>Pass 1 · 0–75 min (Direct Theory &amp; Formulas)</strong>
@@ -637,7 +716,12 @@ export default function MonitorPage() {
               </section>
 
               <section className="mon-card">
-                <h3><AlertTriangle size={16} /> Top 5 Code 400 Traps That Cost 15–20 Marks</h3>
+                <div className="mon-card-head">
+                  <h3><AlertTriangle size={16} /> Top 5 Code 400 Traps That Cost 15–20 Marks</h3>
+                  <Link to="/monitor?tab=extras" className="btn btn-secondary btn-sm">
+                    Trap Notebook <ArrowRight size={13} />
+                  </Link>
+                </div>
                 <ul className="mon-trap-list">
                   <li><strong>Line vs Phase (√3):</strong> Always check if the 3-phase question asks for V<sub>L</sub> or V<sub>Ph</sub>, Star or Delta power.</li>
                   <li><strong>RMS vs Peak (√2):</strong> Confirm waveform type (sine, half-wave, full-wave) before plugging into power/voltage formulas.</li>
@@ -664,20 +748,30 @@ export default function MonitorPage() {
       {/* TAB 2: WHOLE-APP DIAGRAMMATIC PROGRESS */}
       {activeTab === 'progress' && (
         <div className="mon-stack">
-          {/* Top Radial Gauges */}
+          {/* Top Radial Gauges — clickable to each mastery destination */}
           <section className="mon-card">
             <h3>Whole-App Mastery Overview</h3>
             <div className="mon-gauges-row">
-              <RadialGauge pct={analytics.overallAppPct} color="#2563eb" label="Overall App" sub="Weighted score" />
-              <RadialGauge pct={analytics.avgSyllabusPct} color="#16a34a" label="Syllabus" sub="All 10 units" />
-              <RadialGauge pct={analytics.yctScorePct} color="#7c3aed" label="YCT Practice" sub={`${analytics.totalPracticed} Qs`} />
-              <RadialGauge pct={analytics.notesScorePct} color="#d97706" label="Notes & Caps" sub={`${analytics.notesReadCount} pages`} />
-              <RadialGauge pct={analytics.mistakesClearedPct} color="#0891b2" label="Mistakes Clear" sub={`${analytics.clearedMistakes} fixed`} />
+              <a href="#unit-breakdown" className="mon-gauge-link">
+                <RadialGauge pct={analytics.overallAppPct} color="#2563eb" label="Overall App" sub="Weighted score" />
+              </a>
+              <Link to="/#units-section" className="mon-gauge-link">
+                <RadialGauge pct={analytics.avgSyllabusPct} color="#16a34a" label="Syllabus" sub="All 10 units" />
+              </Link>
+              <Link to="/unit/6?tab=yct" className="mon-gauge-link">
+                <RadialGauge pct={analytics.yctScorePct} color="#7c3aed" label="YCT Practice" sub={`${analytics.totalPracticed} Qs`} />
+              </Link>
+              <Link to="/revision?tab=yct-notes" className="mon-gauge-link">
+                <RadialGauge pct={analytics.notesScorePct} color="#d97706" label="Notes & Caps" sub={`${analytics.notesReadCount} pages`} />
+              </Link>
+              <Link to="/revision?tab=mistakes&focus=1" className="mon-gauge-link">
+                <RadialGauge pct={analytics.mistakesClearedPct} color="#0891b2" label="Mistakes Clear" sub={`${analytics.clearedMistakes} fixed`} />
+              </Link>
             </div>
           </section>
 
           {/* 10-Unit Stacked Diagrammatic Bars */}
-          <section className="mon-card">
+          <section id="unit-breakdown" className="mon-card">
             <div className="mon-card-head">
               <h3>All 10 Units — Progress &amp; Accuracy Breakdown</h3>
               <span className="muted-text small">Click any unit bar to jump inside</span>
@@ -730,7 +824,12 @@ export default function MonitorPage() {
               {analytics.last7Days.map((d) => {
                 const hPct = Math.round((d.minutes / maxWeekMin) * 100);
                 return (
-                  <div key={d.dateKey} className="mon-week-col">
+                  <Link
+                    key={d.dateKey}
+                    to="/?attView=schedule#office-planner"
+                    className="mon-week-col is-link"
+                    title={`${d.dateKey}: ${formatMinutesReadable(d.minutes)} — Open schedule`}
+                  >
                     <div className="mon-week-val">{d.minutes > 0 ? formatMinutesReadable(d.minutes) : '0m'}</div>
                     <div className="mon-week-bar-wrap">
                       <div
@@ -739,7 +838,7 @@ export default function MonitorPage() {
                       />
                     </div>
                     <div className="mon-week-day">{d.label}</div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>
@@ -828,14 +927,36 @@ export default function MonitorPage() {
               <article className="mon-sug-card tone-success">
                 <strong>20-20-20 Eye Protection</strong>
                 <p>After 50 min of phone/screen study, look 20 ft away for 20 sec and blink slowly to avoid headaches during long numerical practice.</p>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary"
+                  onClick={() => {
+                    recordBreakTaken();
+                    startCountdownSession({
+                      id: `eye_break_${Date.now()}`,
+                      title: '20-20-20 Eye & Hydration Break',
+                      subtitle: 'Look 20 ft away, stretch & drink water',
+                      targetMinutes: 3,
+                      route: '/monitor?tab=wellbeing'
+                    });
+                  }}
+                >
+                  Start 3m Break <ArrowRight size={13} />
+                </button>
               </article>
               <article className="mon-sug-card tone-primary">
                 <strong>Office-Day Recovery (10 AM–5:45 PM)</strong>
                 <p>Never jump into heavy numericals immediately after commuting. Take a 20m wash/tea break first, then do your peak 90m Power/Machines block.</p>
+                <Link to="/?attView=today#office-planner" className="btn btn-sm btn-secondary">
+                  Adjust Office Timetable <ArrowRight size={13} />
+                </Link>
               </article>
               <article className="mon-sug-card tone-amber">
                 <strong>Sleep Locks In Formulas</strong>
                 <p>7 hours of sleep beats 2 extra hours of late-night cramming for Code 400 memory recall and sign-error prevention.</p>
+                <Link to="/?attView=reminders#office-planner" className="btn btn-sm btn-secondary">
+                  Notification Schedule <ArrowRight size={13} />
+                </Link>
               </article>
             </div>
           </section>

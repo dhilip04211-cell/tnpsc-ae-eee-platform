@@ -22,7 +22,8 @@ const ai = new GoogleGenAI({
   httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
 });
 
-const MODEL = 'gemini-helium';
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+let modelIdx = 0;
 
 const PAPERS = {
   'int-400-2024': {
@@ -34,9 +35,23 @@ const PAPERS = {
     category: 'SUB Code 400 Interview',
     year: 2024,
     paperCode: '400',
-    localPdf: '/tmp/pyqs/interview_2024_400.pdf',
+    localPdf: path.join(ROOT_DIR, 'data', 'pyq-pdfs', 'int-400-2024.pdf'),
+    fallbackPdf: '/tmp/pyqs/interview_2024_400.pdf',
     startPage: 2,
     endPage: 59
+  },
+  'int-400-2026': {
+    slug: 'int-400-2026',
+    title: 'SUB Code 400 — Interview Post (2026)',
+    shortLabel: '2026 Interview 400',
+    sourcePdf: 'sub code 400 interview post 2026.pdf',
+    driveFileId: '1BQU5-bREpAxV4K6PSXdrIG1wb53jb0Jc',
+    category: 'SUB Code 400 Interview',
+    year: 2026,
+    paperCode: '400',
+    localPdf: path.join(ROOT_DIR, 'data', 'pyq-pdfs', 'int-400-2026.pdf'),
+    startPage: 2,
+    endPage: 64
   },
   'ceee-2024': {
     slug: 'ceee-2024',
@@ -47,7 +62,8 @@ const PAPERS = {
     category: 'Combined Engineering',
     year: 2024,
     paperCode: 'CEEE',
-    localPdf: '/tmp/pyqs/cese_2024.pdf',
+    localPdf: path.join(ROOT_DIR, 'data', 'pyq-pdfs', 'ceee-2024.pdf'),
+    fallbackPdf: '/tmp/pyqs/cese_2024.pdf',
     startPage: 3,
     endPage: 56
   },
@@ -60,7 +76,8 @@ const PAPERS = {
     category: 'Combined Engineering',
     year: 2022,
     paperCode: 'CEEE',
-    localPdf: '/tmp/pyqs/cese_2022.pdf',
+    localPdf: path.join(ROOT_DIR, 'data', 'pyq-pdfs', 'ceee-2022.pdf'),
+    fallbackPdf: '/tmp/pyqs/cese_2022.pdf',
     startPage: 3,
     endPage: 64
   },
@@ -73,9 +90,36 @@ const PAPERS = {
     category: 'Diploma EEE',
     year: 2024,
     paperCode: '336',
-    localPdf: '/tmp/pyqs/diploma_2024_336.pdf',
+    localPdf: path.join(ROOT_DIR, 'data', 'pyq-pdfs', 'dip-336-2024.pdf'),
+    fallbackPdf: '/tmp/pyqs/diploma_2024_336.pdf',
     startPage: 2,
     endPage: 82
+  },
+  'dip-446-2025': {
+    slug: 'dip-446-2025',
+    title: 'Diploma EEE — Code 446 (10/2025)',
+    shortLabel: 'Diploma 446 (2025)',
+    sourcePdf: 'diploma 10_2025_EEE_446.pdf',
+    driveFileId: '15UpT1kSt_aZnVyow6W6X6JlmMp3NxI39',
+    category: 'Diploma EEE',
+    year: 2025,
+    paperCode: '446',
+    localPdf: path.join(ROOT_DIR, 'data', 'pyq-pdfs', 'dip-446-2025.pdf'),
+    startPage: 2,
+    endPage: 82
+  },
+  'dip-447-2026': {
+    slug: 'dip-447-2026',
+    title: 'Diploma EEE/ECE — Code 447 (06/2026)',
+    shortLabel: 'Diploma 447 (2026)',
+    sourcePdf: 'diploma 06_2026_EEE_ECE_447.pdf',
+    driveFileId: '1RbkD7IF8bUOfhoipZWEinM8DB2S8r4IN',
+    category: 'Diploma EEE',
+    year: 2026,
+    paperCode: '447',
+    localPdf: path.join(ROOT_DIR, 'data', 'pyq-pdfs', 'dip-447-2026.pdf'),
+    startPage: 2,
+    endPage: 90
   }
 };
 
@@ -99,34 +143,54 @@ const SCHEMA = {
       items: {
         type: 'object',
         properties: {
+          pdfPage: { type: 'integer', description: 'Exact PDF page number shown in the image label.' },
           qNum: { type: 'integer' },
           questionText: { type: 'string' },
           optionA: { type: 'string' },
           optionB: { type: 'string' },
           optionC: { type: 'string' },
           optionD: { type: 'string' },
-          pdfTick: { type: 'string', description: 'Exact printed black checkmark letter: A, B, C, or D. Empty string if no clear tick mark.' },
-          y0: { type: 'number', description: 'Normalized top edge (0.0 top of page to 1.0 bottom) of this question block, including slight padding above the question number.' },
-          y1: { type: 'number', description: 'Normalized bottom edge (0.0 to 1.0) just below (E) Answer not known line.' },
-          inSyllabus: { type: 'boolean', description: 'True ONLY if the question belongs to one of Units 1-10 of TNPSC Code 400 EEE syllabus.' },
-          unitNumber: { type: 'integer', description: '1 to 10 matching Code 400 syllabus (use 0 if inSyllabus is false).' },
-          unmatchedCategory: { type: 'string', description: 'If inSyllabus is false, short label like ECE/Communication, Mechanical/Civil, General/Misc, or Diploma Extra. Empty string if inSyllabus is true.' },
+          pdfTick: { type: 'string', description: 'Exact printed black checkmark letter: A, B, C, or D. Empty string if unclear.' },
+          y0: { type: 'number', description: 'Normalized top edge (0.0 top to 1.0 bottom) of this question block on its page.' },
+          y1: { type: 'number', description: 'Normalized bottom edge (0.0 to 1.0) just below option (E) Answer not known.' },
+          inSyllabus: { type: 'boolean', description: 'True ONLY if the question matches Units 1-10 of TNPSC Code 400 EEE syllabus.' },
+          unitNumber: { type: 'integer', description: '1 to 10 if inSyllabus is true; 0 if false.' },
+          unmatchedCategory: { type: 'string', description: 'If inSyllabus is false, short label (e.g., ECE/Communication, Mechanical/Civil, Wind/Fluid, General/Misc); empty string if true.' },
           hasDiagram: { type: 'boolean' },
           explanation: { type: 'string', description: 'Concise 1-2 sentence technical explanation confirming the ticked answer.' }
         },
-        required: ['qNum', 'questionText', 'optionA', 'optionB', 'optionC', 'optionD', 'pdfTick', 'y0', 'y1', 'inSyllabus', 'unitNumber', 'unmatchedCategory', 'hasDiagram', 'explanation']
+        required: [
+          'pdfPage', 'qNum', 'questionText', 'optionA', 'optionB', 'optionC', 'optionD',
+          'pdfTick', 'y0', 'y1', 'inSyllabus', 'unitNumber', 'unmatchedCategory', 'hasDiagram', 'explanation'
+        ]
       }
     }
   },
   required: ['questions']
 };
 
+async function ensureLocalPdf(paper) {
+  if (fs.existsSync(paper.localPdf) && fs.statSync(paper.localPdf).size > 50000) return paper.localPdf;
+  if (paper.fallbackPdf && fs.existsSync(paper.fallbackPdf) && fs.statSync(paper.fallbackPdf).size > 50000) {
+    fs.mkdirSync(path.dirname(paper.localPdf), { recursive: true });
+    fs.copyFileSync(paper.fallbackPdf, paper.localPdf);
+    return paper.localPdf;
+  }
+  fs.mkdirSync(path.dirname(paper.localPdf), { recursive: true });
+  const url = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(paper.driveFileId)}&export=download&confirm=t`;
+  const tmp = `${paper.localPdf}.tmp.${process.pid}`;
+  console.log(`Downloading ${paper.shortLabel} from Drive...`);
+  await execFileAsync('curl', ['-sSL', '--fail', '--retry', '2', '--max-time', '240', '-o', tmp, url], { timeout: 250000 });
+  fs.renameSync(tmp, paper.localPdf);
+  return paper.localPdf;
+}
+
 async function renderPageBase64(pdfPath, pageNum) {
   const tmpFile = path.join(os.tmpdir(), `tnpsc_ext_${process.pid}_${Date.now()}_${pageNum}.jpg`);
   try {
     await execFileAsync('gs', [
       '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER',
-      '-sDEVICE=jpeg', '-dJPEGQ=80', '-r110',
+      '-sDEVICE=jpeg', '-dJPEGQ=80', '-r100',
       `-dFirstPage=${pageNum}`, `-dLastPage=${pageNum}`,
       `-sOutputFile=${tmpFile}`,
       pdfPath
@@ -137,55 +201,83 @@ async function renderPageBase64(pdfPath, pageNum) {
   }
 }
 
-async function extractPage(paper, pageNum) {
-  const b64 = await renderPageBase64(paper.localPdf, pageNum);
+async function extractBatch(paper, pdfPath, pageNums) {
+  const input = [];
+  for (const pg of pageNums) {
+    const b64 = await renderPageBase64(pdfPath, pg);
+    input.push({ type: 'text', text: `=== PDF PAGE ${pg} ===` });
+    input.push({ type: 'image', mime_type: 'image/jpeg', data: b64 });
+  }
   const prompt = [
-    `Extract every COMPLETE numbered multiple-choice question printed on this scanned TNPSC official booklet page (${paper.shortLabel}, PDF page ${pageNum}).`,
-    `If this page is a blank/rough-work/cover/instruction page with NO questions, return {"questions": []}.`,
-    `CRITICAL RULES:`,
-    `1. Copy the EXACT printed English text (if bilingual English + Tamil, extract ONLY the English text for questionText and options A-D).`,
-    `2. Ignore option (E) "Answer not known" from options A-D, but INCLUDE it inside the vertical bounding box [y0, y1] so the full original block shows cleanly.`,
-    `3. Look carefully for the bold black printed CHECKMARK (✓) on the left of option (A), (B), (C), or (D). Record that exact letter in pdfTick. If unclear, leave pdfTick "".`,
-    `4. Estimate y0 (top of question line, with ~0.015 margin above) and y1 (bottom of "(E) Answer not known" line, with ~0.015 margin below) as decimals between 0.0 (top edge) and 1.0 (bottom edge) of the image.`,
-    `5. Map each question to the TNPSC Code 400 syllabus below. Set inSyllabus=true ONLY if it genuinely matches Units 1–10. (Skip pure mechanical/civil/chemistry/English/Tamil/general-studies/unrelated items.)`,
+    `Parse all complete numbered MCQs visible in the ${pageNums.length} scanned booklet pages above (${paper.shortLabel}, pages ${pageNums.join(', ')}).`,
+    `Skip any blank/rough-work/cover pages with no questions.`,
+    `RULES:`,
+    `1. Set pdfPage to the exact integer page number shown in the header above each image.`,
+    `2. Summarize/transcribe each English question stem and four options A–D cleanly (if bilingual English + Tamil, keep ONLY English in questionText and options A–D).`,
+    `3. Omit option (E) "Answer not known" from options A–D, but INCLUDE option (E) inside [y0, y1] vertical crop bounds.`,
+    `4. Read the printed black checkmark (✓) beside option (A)/(B)/(C)/(D) carefully and set pdfTick (A, B, C, or D; "" if unclear).`,
+    `5. Estimate y0 (0.0 top..1.0 bottom with ~0.014 margin above Q#) and y1 (bottom of option E with ~0.014 margin below) on that page.`,
+    `6. Classify against TNPSC Code 400 EEE syllabus: inSyllabus=true (with unitNumber 1..10) OR inSyllabus=false (unitNumber=0, short unmatchedCategory label).`,
     SYLLABUS_PROMPT
   ].join('\n');
+  input.push({ type: 'text', text: prompt });
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  let lastErr = null;
+  for (let i = 0; i < MODELS.length * 2; i++) {
+    const model = MODELS[(modelIdx + i) % MODELS.length];
     try {
-      const res = await ai.interactions.create({
-        model: MODEL,
-        input: [
-          { type: 'image', mime_type: 'image/jpeg', data: b64 },
-          { type: 'text', text: prompt }
-        ],
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: SCHEMA
-        },
-        store: false
-      });
+      const res = await Promise.race([
+        ai.interactions.create({
+          model,
+          input,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: SCHEMA
+          },
+          store: false
+        }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Gemini request timeout (55s)')), 55000))
+      ]);
       const raw = res?.output_text || res?.outputs?.[0]?.text || '';
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed?.questions) ? parsed.questions : [];
+      modelIdx = (modelIdx + i + 1) % MODELS.length;
+      return { ok: true, model, questions: Array.isArray(parsed?.questions) ? parsed.questions : [] };
     } catch (err) {
-      if (attempt === 1) {
-        console.warn(`  [WARN] ${paper.slug} p.${pageNum} failed: ${err?.message || err}`);
-        return [];
+      lastErr = err;
+      const msg = String(err?.message || err);
+      console.warn(`    retry(${model}): ${msg.slice(0, 120)}`);
+      if (/copyright|recitation/i.test(msg)) {
+        // Don't waste 4 retries on the same batch if recitation trips; split below
+        break;
       }
-      await new Promise(r => setTimeout(r, 800));
+      if (/per day/i.test(msg)) {
+        modelIdx = (modelIdx + i + 1) % MODELS.length;
+        await new Promise((r) => setTimeout(r, 500));
+      } else if (/429|rate limit/i.test(msg)) {
+        modelIdx = (modelIdx + i + 1) % MODELS.length;
+        await new Promise((r) => setTimeout(r, 12000));
+      } else {
+        await new Promise((r) => setTimeout(r, 1500));
+      }
     }
   }
-  return [];
+  if (/copyright|recitation/i.test(String(lastErr?.message || '')) && pageNums.length > 1) {
+    const mid = Math.ceil(pageNums.length / 2);
+    const left = await extractBatch(paper, pdfPath, pageNums.slice(0, mid));
+    const right = await extractBatch(paper, pdfPath, pageNums.slice(mid));
+    const combined = [...(left.questions || []), ...(right.questions || [])];
+    return { ok: left.ok || right.ok, model: left.model || right.model || 'split', questions: combined, error: left.error || right.error };
+  }
+  return { ok: false, error: String(lastErr?.message || lastErr || 'Batch failed'), questions: [] };
 }
 
 function loadExisting() {
-  if (!fs.existsSync(OUT_FILE)) return { generatedAt: null, scannedPages: {}, papers: {}, questions: [] };
+  if (!fs.existsSync(OUT_FILE)) return { generatedAt: null, scannedPages: {}, papers: {}, unmatchedPapers: {}, questions: [] };
   try {
     return JSON.parse(fs.readFileSync(OUT_FILE, 'utf8'));
   } catch {
-    return { generatedAt: null, scannedPages: {}, papers: {}, questions: [] };
+    return { generatedAt: null, scannedPages: {}, papers: {}, unmatchedPapers: {}, questions: [] };
   }
 }
 
@@ -193,17 +285,6 @@ function saveStore(store) {
   store.generatedAt = new Date().toISOString();
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
   fs.writeFileSync(OUT_FILE, JSON.stringify(store));
-}
-
-async function runPool(items, concurrency, worker) {
-  let idx = 0;
-  const runners = Array.from({ length: concurrency }, async () => {
-    while (idx < items.length) {
-      const i = idx++;
-      await worker(items[i]);
-    }
-  });
-  await Promise.all(runners);
 }
 
 async function main() {
@@ -214,14 +295,10 @@ async function main() {
     console.error('Unknown paper slug:', paperSlug);
     process.exit(1);
   }
+  const pdfPath = await ensureLocalPdf(paper);
   const fromPage = Number(args[1] || paper.startPage);
   const toPage = Number(args[2] || paper.endPage);
-  const concurrency = Math.max(1, Math.min(6, Number(args[3] || 4)));
-
-  if (!fs.existsSync(paper.localPdf)) {
-    console.error('Local PDF missing:', paper.localPdf);
-    process.exit(1);
-  }
+  const batchSize = Math.max(1, Math.min(6, Number(args[3] || 4)));
 
   const store = loadExisting();
   if (!store.scannedPages) store.scannedPages = {};
@@ -233,22 +310,29 @@ async function main() {
     if (!doneSet.has(p)) todo.push(p);
   }
 
-  console.log(`Extracting ${paper.shortLabel} pages ${fromPage}..${toPage} (${todo.length} remaining, concurrency=${concurrency})`);
+  console.log(`Batch extracting ${paper.shortLabel} (${todo.length} pages left, batchSize=${batchSize})`);
 
   const qByKey = new Map();
   for (const q of store.questions || []) {
     qByKey.set(`${q.paperSlug}:${q.questionNumber}:${q.pdfPage}`, q);
   }
 
-  let processed = 0;
-  await runPool(todo, concurrency, async (pageNum) => {
-    const rawQs = await extractPage(paper, pageNum);
-    let keptMatched = 0;
-    let keptUnmatched = 0;
-    for (const rq of rawQs) {
+  for (let i = 0; i < todo.length; i += batchSize) {
+    const batch = todo.slice(i, i + batchSize);
+    const res = await extractBatch(paper, pdfPath, batch);
+    if (!res.ok) {
+      console.warn(`  [STOP/WARN] ${paper.slug} pages [${batch.join(',')}] failed: ${res.error}`);
+      continue;
+    }
+
+    let keptM = 0;
+    let keptU = 0;
+    for (const rq of res.questions) {
+      const pageNum = Number(rq?.pdfPage || 0);
       const qNum = Number(rq?.qNum || 0);
       const text = String(rq?.questionText || '').trim();
-      if (!qNum || text.length < 6) continue;
+      if (!batch.includes(pageNum) || !qNum || text.length < 6) continue;
+
       const inSyl = Boolean(rq?.inSyllabus);
       const tick = ['A', 'B', 'C', 'D'].includes(String(rq?.pdfTick || '').toUpperCase())
         ? String(rq.pdfTick).toUpperCase()
@@ -290,34 +374,29 @@ async function main() {
         hasDiagram: Boolean(rq?.hasDiagram),
         explanation: String(rq?.explanation || '').trim()
       });
-      if (inSyl) keptMatched++;
-      else keptUnmatched++;
+      if (inSyl) keptM++;
+      else keptU++;
     }
-    doneSet.add(pageNum);
-    processed++;
-    console.log(`  [${processed}/${todo.length}] ${paper.slug} p.${pageNum}: found ${rawQs.length}, matched ${keptMatched}, unmatched ${keptUnmatched}`);
-    if (processed % 5 === 0 || processed === todo.length) {
-      store.scannedPages[paper.slug] = [...doneSet].sort((a, b) => a - b);
-      store.questions = [...qByKey.values()].sort((a, b) => {
-        if (a.paperSlug !== b.paperSlug) return a.paperSlug.localeCompare(b.paperSlug);
-        return a.questionNumber - b.questionNumber;
-      });
-      const stats = {};
-      const unmatchedStats = {};
-      for (const q of store.questions) {
-        if (q.inSyllabus === false) {
-          unmatchedStats[q.paperSlug] = (unmatchedStats[q.paperSlug] || 0) + 1;
-        } else {
-          stats[q.paperSlug] = (stats[q.paperSlug] || 0) + 1;
-        }
-      }
-      store.papers = stats;
-      store.unmatchedPapers = unmatchedStats;
-      saveStore(store);
-    }
-  });
 
-  console.log('DONE! Total extra syllabus-matched questions:', store.questions.length, store.papers);
+    for (const pg of batch) doneSet.add(pg);
+    store.scannedPages[paper.slug] = [...doneSet].sort((a, b) => a - b);
+    store.questions = [...qByKey.values()].sort((a, b) =>
+      a.paperSlug !== b.paperSlug ? a.paperSlug.localeCompare(b.paperSlug) : a.questionNumber - b.questionNumber
+    );
+    const stats = {};
+    const unmatchedStats = {};
+    for (const q of store.questions) {
+      if (q.inSyllabus === false) unmatchedStats[q.paperSlug] = (unmatchedStats[q.paperSlug] || 0) + 1;
+      else stats[q.paperSlug] = (stats[q.paperSlug] || 0) + 1;
+    }
+    store.papers = stats;
+    store.unmatchedPapers = unmatchedStats;
+    saveStore(store);
+
+    console.log(`  [${Math.min(i + batchSize, todo.length)}/${todo.length}] (${res.model}) pages [${batch.join(',')}] -> +${keptM} matched, +${keptU} unmatched (total=${store.questions.length})`);
+  }
+
+  console.log('DONE:', { total: store.questions.length, matched: store.papers, unmatched: store.unmatchedPapers });
 }
 
 main().catch((err) => {

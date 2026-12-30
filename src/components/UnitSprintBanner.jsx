@@ -2,33 +2,34 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CalendarClock,
+  CalendarPlus,
   CheckCircle2,
   Circle,
   Clock,
+  Flame,
   Play,
-  RotateCcw,
   Timer
 } from 'lucide-react';
 import {
   DEFAULT_UNIT_SPRINT_DAYS,
   computeUnitSprintStatus,
+  extendUnitSprintDays,
   formatMinutesReadable,
   getUnitSubTabDefinitions,
   loadStudyMonitor,
-  resetUnitSprint,
   startCountdownSession,
   startUnitSprint,
   toggleUnitSprintSubTab
 } from '../utils/studyMonitor';
 import { recordStudyHeartbeat } from '../utils/studyNotifications';
 
-export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, onSwitchTab }) {
+export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, unitMeta = null, onSwitchTab }) {
   const num = Number(unitNumber);
   const [tick, setTick] = useState(0);
-  const [daysInput, setDaysInput] = useState(DEFAULT_UNIT_SPRINT_DAYS[num] || 3);
+  const [daysInput, setDaysInput] = useState(DEFAULT_UNIT_SPRINT_DAYS[num] || 4);
 
   useEffect(() => {
-    setDaysInput(DEFAULT_UNIT_SPRINT_DAYS[num] || 3);
+    setDaysInput(DEFAULT_UNIT_SPRINT_DAYS[num] || 4);
   }, [num]);
 
   useEffect(() => {
@@ -44,9 +45,9 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, onS
   const sprint = useMemo(() => {
     const mon = loadStudyMonitor();
     const raw = mon.unitSprints?.[num];
-    return raw ? computeUnitSprintStatus(raw) : null;
+    return raw ? computeUnitSprintStatus(raw, Date.now(), unitMeta) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [num, tick]);
+  }, [num, tick, unitMeta]);
 
   const defs = useMemo(() => getUnitSubTabDefinitions(num), [num]);
 
@@ -55,13 +56,18 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, onS
     startUnitSprint(num, daysInput);
   };
 
+  const handleExtendDays = (addDays) => {
+    recordStudyHeartbeat();
+    extendUnitSprintDays(num, addDays);
+  };
+
   const handleStartSubTab = (tab) => {
     recordStudyHeartbeat();
     if (!sprint) startUnitSprint(num, daysInput);
     startCountdownSession({
       id: `unit_${num}_${tab.id}`,
       title: `Unit ${unitRoman}: ${tab.label}`,
-      subtitle: 'Complete this sub-tab inside your fixed sprint deadline',
+      subtitle: 'Complete this sub-tab inside your sprint deadline',
       targetMinutes: Math.min(60, Math.max(20, Math.round(tab.estMinutes / 2))),
       route: tab.route,
       unitNumber: num,
@@ -72,15 +78,15 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, onS
 
   if (!sprint) {
     return (
-      <section className="usprint-card is-idle" aria-label={`Start Unit ${unitRoman} Fixed-Day Sprint`}>
+      <section className="usprint-card is-idle" aria-label={`Start Unit ${unitRoman} 4-Day Sprint`}>
         <div className="usprint-idle-row">
           <div className="usprint-idle-copy">
             <div className="usprint-eyebrow">
-              <Timer size={13} /> FIXED-DEADLINE UNIT SPRINT
+              <Timer size={13} /> 4-DAY UNIT SPRINT · LOCKS PROGRESS ON START
             </div>
-            <h3>Finish ALL {defs.length} Sub-Tabs in Unit {unitRoman} on a Fixed Schedule</h3>
+            <h3>Start Unit {unitRoman} ({daysInput}-Day Target Across All {defs.length} Sub-Tabs)</h3>
             <p>
-              Once you click <strong>Start Sprint</strong>, days are locked—if you fall behind, daily study hours automatically increase so you finish <em>all notes &amp; questions</em> without adding extra days.
+              Once started, this unit stays in <strong>live Progress mode</strong> showing Studied %, Remaining %, Days Left, and <em>Study Fast</em> alerts (plus an Extend Days option if you need extra days after 4 days).
             </p>
           </div>
           <div className="usprint-start-ctrl">
@@ -91,12 +97,12 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, onS
                 min={1}
                 max={14}
                 value={daysInput}
-                onChange={(e) => setDaysInput(Math.max(1, Math.min(14, Number(e.target.value || 1))))}
+                onChange={(e) => setDaysInput(Math.max(1, Math.min(14, Number(e.target.value || 4))))}
                 className="usprint-days-input"
               />
             </label>
             <button type="button" className="btn btn-primary" onClick={handleStartSprint}>
-              <Play size={15} /> Start {daysInput}-Day Sprint
+              <Play size={15} /> Start {daysInput}-Day Unit
             </button>
           </div>
         </div>
@@ -107,45 +113,88 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, onS
   return (
     <section
       className={`usprint-card is-${sprint.urgency}`}
-      aria-label={`Unit ${unitRoman} Fixed-Day Sprint Progress`}
+      aria-label={`Unit ${unitRoman} Sprint Progress`}
     >
       <div className="usprint-head">
         <div>
           <div className="usprint-eyebrow">
             {sprint.urgency === 'critical' ? <AlertTriangle size={13} /> : <CalendarClock size={13} />}
             <span>
-              DAY {sprint.currentDayNum} OF {sprint.totalDays} · {sprint.remainingDaysLabel.toUpperCase()} · {sprint.statusLabel.toUpperCase()}
+              DAY {sprint.currentDayNum} OF {sprint.totalDays}
+              {sprint.extendedDays > 0 ? ` (+${sprint.extendedDays}D EXTENDED)` : ''} · {sprint.remainingDaysLabel.toUpperCase()} · {sprint.statusLabel.toUpperCase()}
             </span>
           </div>
           <h3>
-            Unit {unitRoman} Sprint ({unitTitle}) — {sprint.subTabsDone}/{sprint.subTabsTotal} Sub-Tabs Done
+            Unit {unitRoman} Progress ({unitTitle}) — {sprint.studyPct}% Studied · {sprint.remainingPct}% Remaining
           </h3>
           <p className="usprint-msg">{sprint.compressionMessage}</p>
         </div>
 
         <div className="usprint-pace-box">
           <div className="usprint-pace-num">
-            {formatMinutesReadable(sprint.requiredMinutesPerDay)}
-            <span>/day</span>
+            {sprint.isCompleted ? '100%' : formatMinutesReadable(sprint.requiredMinutesPerDay)}
+            {!sprint.isCompleted && <span>/day</span>}
           </div>
           <div className="usprint-pace-sub">
-            {sprint.extraMinutesPerDay > 0
-              ? `Up from ${formatMinutesReadable(sprint.baseMinutesPerDay)}/day (no extra days)`
+            {sprint.isCompleted
+              ? `${sprint.subTabsDone}/${sprint.subTabsTotal} sub-tabs done`
+              : sprint.extraMinutesPerDay > 0
+              ? `Push up from ${formatMinutesReadable(sprint.baseMinutesPerDay)}/day`
               : `Planned: ${formatMinutesReadable(sprint.baseMinutesPerDay)}/day`}
           </div>
-          <button
-            type="button"
-            className="usprint-reset-btn"
-            onClick={() => resetUnitSprint(num)}
-            title="Reset sprint"
-          >
-            <RotateCcw size={12} /> Reset
-          </button>
         </div>
       </div>
 
-      <div className="usprint-bar-wrap">
-        <div className="usprint-bar-fill" style={{ width: `${sprint.completionPct}%` }} />
+      {/* 4-Metric Live Progress Strip */}
+      <div className="usprint-stats-strip">
+        <div className="usprint-stat-pill">
+          <span>Studied</span>
+          <strong className="text-success">{sprint.studyPct}%</strong>
+        </div>
+        <div className="usprint-stat-pill">
+          <span>Remaining</span>
+          <strong className={sprint.remainingPct > 0 ? 'text-danger' : 'text-success'}>{sprint.remainingPct}%</strong>
+        </div>
+        <div className="usprint-stat-pill">
+          <span>Time Left</span>
+          <strong>{sprint.remainingDaysLabel}</strong>
+        </div>
+        <div className="usprint-stat-pill">
+          <span>Sub-Tabs</span>
+          <strong>{sprint.subTabsDone}/{sprint.subTabsTotal} Done</strong>
+        </div>
+      </div>
+
+      {/* Study Fast Push Alert & Extension Option */}
+      {(sprint.needsStudyFast || sprint.canExtend || !sprint.isCompleted) && (
+        <div className={`usprint-fast-bar ${sprint.needsStudyFast ? 'is-urgent' : ''}`}>
+          <div className="usprint-fast-copy">
+            <Flame size={15} />
+            <span>
+              <strong>{sprint.needsStudyFast ? 'Study Fast!' : 'Stay On Pace:'}</strong> {sprint.studyFastMessage}
+            </span>
+          </div>
+          {!sprint.isCompleted && (
+            <div className="usprint-extend-actions">
+              <span className="usprint-extend-label">
+                <CalendarPlus size={13} /> {sprint.isOverdue || sprint.remainingDaysExact <= 1.5 ? 'Not completed? Extend:' : 'Extend days:'}
+              </span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleExtendDays(1)}>
+                +1 Day
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleExtendDays(2)}>
+                +2 Days
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleExtendDays(4)}>
+                +4 Days
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="usprint-bar-wrap" title={`${sprint.studyPct}% Studied · ${sprint.remainingPct}% Remaining`}>
+        <div className="usprint-bar-fill" style={{ width: `${sprint.studyPct}%` }} />
       </div>
 
       <div className="usprint-tabs-grid">
@@ -171,7 +220,7 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, onS
               className="btn btn-sm btn-secondary usprint-sub-start"
               onClick={() => handleStartSubTab(tab)}
             >
-              <Play size={12} /> {tab.done ? 'Revise' : 'Start'}
+              <Play size={12} /> {tab.done ? 'Revise' : 'Study'}
             </button>
           </div>
         ))}

@@ -925,13 +925,13 @@ export async function fetchAndParseDriveAttendance(accessToken, file) {
 
   // PDF text extraction (using existing pdfjs-dist!)
   if (mime === PDF_MIME || nameLow.endsWith('.pdf')) {
-    const pdfjsLib = await import('pdfjs-dist');
-    const workerMod = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default;
     const res = await fetch(`${DRIVE_API}/files/${id}?alt=media&supportsAllDrives=true`, { headers });
     if (!res.ok) throw createErr(res.status, `Could not download PDF (${res.status})`);
     const buf = await res.arrayBuffer();
-    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    const pdfjsLib = await import('pdfjs-dist');
+    const { configurePdfJs, getPdfDocumentOptions } = await import('./pdfjsConfig');
+    configurePdfJs(pdfjsLib);
+    const doc = await pdfjsLib.getDocument(getPdfDocumentOptions({ data: new Uint8Array(buf) })).promise;
     const maxPages = Math.min(doc.numPages || 1, 15);
     const lines = [];
     for (let p = 1; p <= maxPages; p++) {

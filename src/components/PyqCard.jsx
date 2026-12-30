@@ -12,7 +12,8 @@ export default function PyqCard({
   indexLabel,
   onStatusChange,
   interactive = true,
-  hideAnswerInitially = true
+  hideAnswerInitially = true,
+  defaultShowCrop = false
 }) {
   const [selected, setSelected] = useState(pyq.latestAttempt?.selected_option || null);
   const [result, setResult] = useState(
@@ -197,7 +198,7 @@ export default function PyqCard({
         {pyq.sources?.length > 0 && (
           <PyqPdfCropBlock
             source={pyq.sources[0]}
-            autoOpen={Boolean(pyq.hasDiagram)}
+            autoOpen={Boolean(defaultShowCrop || pyq.hasDiagram)}
             label="Original PDF Question & Answer Crop"
             onOpenFullPage={openFullPageViewer}
           />
@@ -290,6 +291,15 @@ export default function PyqCard({
               <strong>Technical Explanation:</strong>
               <MathText text={pyq.explanation} />
             </div>
+          )}
+          {pyq.sources?.length > 0 && (
+            <PyqPdfCropBlock
+              source={pyq.sources[0]}
+              autoOpen={true}
+              variant="answer"
+              label="Original Scanned Question with Official ✓ Tick Answer"
+              onOpenFullPage={openFullPageViewer}
+            />
           )}
         </div>
       )}

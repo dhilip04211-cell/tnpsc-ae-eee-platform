@@ -21,7 +21,7 @@ export const PYQ_DRIVE_PAPERS = [
     paperCode: '400',
     isNew: false,
     sizeLabel: '963 KB',
-    defaultPages: 60,
+    defaultPages: 62,
     layout: 'single-en',
     extractedIntoMainBank: true
   },
@@ -36,7 +36,7 @@ export const PYQ_DRIVE_PAPERS = [
     paperCode: '400',
     isNew: false,
     sizeLabel: '8.2 MB',
-    defaultPages: 64,
+    defaultPages: 62,
     layout: 'single-en',
     extractedIntoMainBank: true
   },
@@ -83,9 +83,9 @@ export const PYQ_DRIVE_PAPERS = [
     paperCode: '400',
     isNew: true,
     sizeLabel: '87.6 MB',
-    defaultPages: 64,
+    defaultPages: 59,
     layout: 'single-en',
-    notes: 'Large scanned booklet (87.6 MB). Instant Drive page/crop viewer linked.'
+    notes: 'Extracted into Syllabus Matched/Unmatched bank with exact inline crop & full-page viewer.'
   },
   {
     slug: 'ceee-2024',
@@ -143,9 +143,9 @@ export const PYQ_DRIVE_PAPERS = [
     paperCode: '446',
     isNew: true,
     sizeLabel: '14 MB',
-    defaultPages: 82,
+    defaultPages: 87,
     layout: 'single-bi',
-    notes: 'Diploma EEE scanned booklet (Code 446). Instant Drive page/crop viewer linked.'
+    notes: 'Diploma EEE scanned booklet (Code 446). Extracted with inline crop & full-page viewer.'
   },
   {
     slug: 'dip-447-2026',
@@ -158,9 +158,9 @@ export const PYQ_DRIVE_PAPERS = [
     paperCode: '447',
     isNew: true,
     sizeLabel: '56 MB',
-    defaultPages: 90,
+    defaultPages: 71,
     layout: 'single-bi',
-    notes: 'Combined EEE/ECE Diploma booklet (56 MB). Instant Drive page/crop viewer linked.'
+    notes: 'Combined EEE/ECE Diploma booklet (56 MB). EEE matched & ECE unmatched extracted cleanly.'
   }
 ];
 

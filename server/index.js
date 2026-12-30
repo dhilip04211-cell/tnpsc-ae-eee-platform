@@ -30,7 +30,11 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
   '.mjs': 'application/javascript; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.wav': 'audio/wav'
+  '.wav': 'audio/wav',
+  '.wasm': 'application/wasm',
+  '.bcmap': 'application/octet-stream',
+  '.icc': 'application/octet-stream',
+  '.pfb': 'application/octet-stream'
 };
 
 function sendJson(res, status, data) {
@@ -1594,21 +1598,35 @@ function handleSubmitAttempt(db, attemptId, userUid, body, res) {
 }
 
 function serveStaticFile(reqPath, res) {
-  // Check public/assets or public/diagrams first
   const cleanPath = decodeURIComponent(reqPath.split('?')[0]);
-  if (cleanPath.startsWith('/diagrams/') || cleanPath.startsWith('/assets/')) {
-    const filePath = path.join(PUBLIC_DIR, cleanPath.replace(/^\//, ''));
-    if (filePath.startsWith(PUBLIC_DIR) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-      const ext = path.extname(filePath).toLowerCase();
-      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
-      fs.createReadStream(filePath).pipe(res);
+  const isStaticAssetPath =
+    cleanPath.startsWith('/diagrams/') ||
+    cleanPath.startsWith('/assets/') ||
+    cleanPath.startsWith('/data/') ||
+    cleanPath.startsWith('/pdfjs/');
+
+  if (isStaticAssetPath) {
+    const publicFile = path.join(PUBLIC_DIR, cleanPath.replace(/^\//, ''));
+    if (publicFile.startsWith(PUBLIC_DIR) && fs.existsSync(publicFile) && fs.statSync(publicFile).isFile()) {
+      const ext = path.extname(publicFile).toLowerCase();
+      const headers = { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' };
+      if (cleanPath === '/data/tnpsc-extra-pyqs.json' || cleanPath === '/data/bundle.json') {
+        headers['Cache-Control'] = 'no-cache';
+      }
+      res.writeHead(200, headers);
+      fs.createReadStream(publicFile).pipe(res);
       return true;
     }
   }
 
   if (fs.existsSync(DIST_DIR)) {
     let target = path.join(DIST_DIR, cleanPath === '/' ? 'index.html' : cleanPath.replace(/^\//, ''));
-    if (!target.startsWith(DIST_DIR) || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
+    const existsInDist = target.startsWith(DIST_DIR) && fs.existsSync(target) && !fs.statSync(target).isDirectory();
+    if (!existsInDist) {
+      // Never serve index.html for missing /data/, /pdfjs/, /assets/, /diagrams/, or explicit asset extensions
+      if (isStaticAssetPath || /\.[a-z0-9]{1,8}$/i.test(cleanPath)) {
+        return false;
+      }
       target = path.join(DIST_DIR, 'index.html');
     }
     if (fs.existsSync(target)) {
@@ -1617,6 +1635,8 @@ function serveStaticFile(reqPath, res) {
       const headers = { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' };
       if (base === 'sw.js' || base === 'registerSW.js' || base === 'manifest.webmanifest' || base === 'index.html') {
         headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+      } else if (cleanPath === '/data/tnpsc-extra-pyqs.json' || cleanPath === '/data/bundle.json') {
+        headers['Cache-Control'] = 'no-cache';
       }
       res.writeHead(200, headers);
       fs.createReadStream(target).pipe(res);
@@ -1777,6 +1797,7 @@ const server = http.createServer(async (req, res) => {
             rootDir: ROOT_DIR,
             paper: urlObj.searchParams.get('paper') || urlObj.searchParams.get('year') || 'sub-400-2024',
             page: urlObj.searchParams.get('page'),
+            q: urlObj.searchParams.get('q'),
             y0: urlObj.searchParams.get('y0'),
             y1: urlObj.searchParams.get('y1')
           });
@@ -1962,8 +1983,23 @@ const server = http.createServer(async (req, res) => {
 
     if (serveStaticFile(pathname, res)) return;
 
-    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('TNPSC AE EEE Platform API Server running. Run `npm run build` to serve production UI or run Vite dev server.');
+    if (
+      pathname.startsWith('/data/') ||
+      pathname.startsWith('/pdfjs/') ||
+      pathname.startsWith('/diagrams/') ||
+      pathname.startsWith('/assets/')
+    ) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not found');
+      return;
+    }
+
+    res.writeHead(503, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Retry-After': '2'
+    });
+    res.end(`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="2"><title>Loading App…</title><style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center}p{opacity:.8;font-size:.95rem}</style></head><body><div><h2>Building TNPSC AE EEE Platform…</h2><p>Refreshing automatically in a moment.</p></div></body></html>`);
   } catch (err) {
     console.error(err);
     sendJson(res, 500, { error: err.message || 'Internal Server Error' });

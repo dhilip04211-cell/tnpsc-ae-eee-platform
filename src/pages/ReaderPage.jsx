@@ -510,7 +510,8 @@ export default function ReaderPage() {
           }
           setBlobUrl(url);
 
-          const task = pdfjsLib.getDocument({ data: new Uint8Array(rawBuf) });
+          const { getPdfDocumentOptions } = await import('../utils/pdfjsConfig');
+          const task = pdfjsLib.getDocument(getPdfDocumentOptions({ data: new Uint8Array(rawBuf) }));
           const doc = await task.promise;
           if (cancelled) {
             doc.destroy();

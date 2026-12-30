@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   PlayCircle,
   CheckCircle2,
@@ -14,21 +14,29 @@ import {
   FolderOpen,
   Database,
   Flame,
-  Calendar
+  Calendar,
+  Play,
+  CalendarPlus,
+  Zap
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { computeGoalStats, setDailyTarget, setExamDate, buildCountdownStudyPlan } from '../utils/studyGoals';
 import { getMistakeSummary } from '../utils/mistakeNotebook';
+import { computeUnitSprintStatus, extendUnitSprintDays, loadStudyMonitor, startUnitSprint } from '../utils/studyMonitor';
+import { recordStudyHeartbeat } from '../utils/studyNotifications';
 import SmartDailyPlannerCard from '../components/SmartDailyPlannerCard';
 import OfficeAttendanceStudyCard from '../components/OfficeAttendanceStudyCard';
 import MorningWakeupCard from '../components/MorningWakeupCard';
 
 export default function DashboardPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [goalTick, setGoalTick] = useState(0);
+  const [sprintTick, setSprintTick] = useState(0);
   const workspace = useGoogleWorkspace();
 
   useEffect(() => {
@@ -45,13 +53,30 @@ export default function DashboardPage() {
           if (active) setLoading(false);
         });
     };
+    const bumpSprint = () => setSprintTick((t) => t + 1);
     load();
     window.addEventListener('ae-eee-account-switched', load);
+    window.addEventListener('ae-eee-syllabus-changed', load);
+    window.addEventListener('ae-eee-monitor-updated', bumpSprint);
     return () => {
       active = false;
       window.removeEventListener('ae-eee-account-switched', load);
+      window.removeEventListener('ae-eee-syllabus-changed', load);
+      window.removeEventListener('ae-eee-monitor-updated', bumpSprint);
     };
   }, []);
+
+  useEffect(() => {
+    if (!loading && data && location.hash) {
+      const targetId = location.hash.slice(1);
+      const timer = setTimeout(() => {
+        const el = document.getElementById(targetId);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [loading, data, location.hash, location.search]);
 
   if (loading) return <div className="loading-state">Loading dashboard metrics and syllabus progress...</div>;
   if (error) return <div className="error-state">Error loading dashboard: {error}</div>;
@@ -110,7 +135,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="hero-progress-card">
+        <Link to="/monitor?tab=progress" className="hero-progress-card is-link">
           <div className="progress-ring-header">
             <span>Overall Syllabus Completion</span>
             <strong>{overview.completionPct}%</strong>
@@ -123,22 +148,22 @@ export default function DashboardPage() {
             <span><strong>{overview.remainingTopics}</strong> Remaining</span>
             <span><strong>{overview.totalTopics}</strong> Total Topics</span>
           </div>
-        </div>
+        </Link>
       </section>
 
       {/* Morning 5-Min Wake-Up Drill */}
       <MorningWakeupCard />
 
       {/* Daily Study Goal & Streak Card */}
-      <section className="goal-streak-card" data-goal-tick={goalTick}>
+      <section id="goal-streak" className="goal-streak-card" data-goal-tick={goalTick}>
         <div className="goal-streak-left">
-          <div className={`goal-streak-badge ${goalStats.streak > 0 ? 'lit' : ''}`}>
+          <Link to="/pyq-bank?status=unattempted" className={`goal-streak-badge is-link ${goalStats.streak > 0 ? 'lit' : ''}`}>
             <Flame size={20} />
             <div>
               <div className="goal-streak-num">{goalStats.streak} Day{goalStats.streak === 1 ? '' : 's'}</div>
               <div className="goal-streak-sub">Study Streak</div>
             </div>
-          </div>
+          </Link>
           <div className="goal-progress-wrap">
             <div className="goal-progress-top">
               <span>
@@ -167,10 +192,10 @@ export default function DashboardPage() {
         <div className="goal-streak-right">
           <div className="goal-week-bars" aria-label="Last 7 days activity">
             {goalStats.last7.map((d) => (
-              <div key={d.date} className="goal-day-col" title={`${d.date}: ${d.answered} Qs`}>
+              <Link key={d.date} to="/monitor?tab=progress" className="goal-day-col" title={`${d.date}: ${d.answered} Qs`}>
                 <div className={`goal-day-dot ${d.goalMet ? 'met' : d.answered > 0 ? 'part' : ''}`} />
                 <span>{d.label}</span>
-              </div>
+              </Link>
             ))}
           </div>
           <Link to="/revision?tab=mistakes&focus=1" className="btn btn-sm btn-secondary">
@@ -218,6 +243,9 @@ export default function DashboardPage() {
                 aria-label="Target exam date"
               />
             </label>
+            <Link to="/monitor?tab=extras" className="btn btn-secondary btn-sm">
+              45-Day Plan <ArrowRight size={13} />
+            </Link>
           </div>
         </div>
 
@@ -254,49 +282,49 @@ export default function DashboardPage() {
         onExamDateChange={handleExamDateChange}
       />
 
-      {/* Primary KPI Grid */}
+      {/* Primary KPI Grid — all linked to their live destinations */}
       <section className="kpi-grid">
-        <div className="kpi-card">
+        <a href="#units-section" className="kpi-card is-link">
           <div className="kpi-icon bg-blue"><Layers size={20} /></div>
           <div>
             <div className="kpi-label">Official Syllabus</div>
             <div className="kpi-value">{overview.totalUnits} Units • {overview.totalSyllabusQuestions} Qs</div>
-            <div className="kpi-sub">{overview.totalTopics} structured topic pages</div>
+            <div className="kpi-sub">{overview.totalTopics} structured topic pages →</div>
           </div>
-        </div>
+        </a>
 
-        <div className="kpi-card">
+        <Link to={continueTopic ? `/topic/${continueTopic.slug}` : '/revision?tab=topics'} className="kpi-card is-link">
           <div className="kpi-icon bg-green"><CheckCircle2 size={20} /></div>
           <div>
             <div className="kpi-label">Topic Completion</div>
             <div className="kpi-value">{overview.completedTopics} / {overview.totalTopics}</div>
-            <div className="kpi-sub">{overview.remainingTopics} topics remaining</div>
+            <div className="kpi-sub">{overview.remainingTopics} topics remaining →</div>
           </div>
-        </div>
+        </Link>
 
-        <div className="kpi-card">
+        <Link to="/pyq-bank" className="kpi-card is-link">
           <div className="kpi-icon bg-indigo"><FileQuestion size={20} /></div>
           <div>
             <div className="kpi-label">Verified PYQs Available</div>
             <div className="kpi-value">{overview.totalPaperOccurrences} Papers Qs</div>
             <div className="kpi-sub">
-              {overview.pyqByYear.map(y => `${y.year}: ${y.count}`).join(' • ')} ({overview.totalUniquePyqs} unique)
+              {overview.pyqByYear.map(y => `${y.year}: ${y.count}`).join(' • ')} ({overview.totalUniquePyqs} unique) →
             </div>
           </div>
-        </div>
+        </Link>
 
-        <div className="kpi-card">
+        <Link to="/practice" className="kpi-card is-link">
           <div className="kpi-icon bg-amber"><Target size={20} /></div>
           <div>
-            <div className="kpi-label">Practice Attempted & Accuracy</div>
+            <div className="kpi-label">Practice Attempted &amp; Accuracy</div>
             <div className="kpi-value">
               {overview.totalAttempted} Qs • {overview.overallAccuracy !== null ? `${overview.overallAccuracy}%` : '—'}
             </div>
             <div className="kpi-sub">
-              {overview.totalCorrect} correct • +{overview.totalPracticeBank} generated Qs
+              {overview.totalCorrect} correct • +{overview.totalPracticeBank} generated Qs →
             </div>
           </div>
-        </div>
+        </Link>
       </section>
 
       {/* Google Drive Library & Firebase Backup Banner */}
@@ -335,8 +363,8 @@ export default function DashboardPage() {
         {/* Strong & Weak Units */}
         <div className="panel-card">
           <div className="panel-header">
-            <h3><TrendingUp size={18} /> Strong & Weak Units</h3>
-            <span className="muted-text">Based on question accuracy</span>
+            <h3><TrendingUp size={18} /> Strong &amp; Weak Units</h3>
+            <Link to="/monitor?tab=target150" className="btn-link">150+ Blueprint <ArrowRight size={13} /></Link>
           </div>
           {strongUnits.length === 0 && weakUnits.length === 0 ? (
             <div className="empty-mini">
@@ -403,10 +431,10 @@ export default function DashboardPage() {
         </div>
 
         {/* Daily Study Progress */}
-        <div className="panel-card">
+        <div id="daily-progress" className="panel-card">
           <div className="panel-header">
             <h3><BookOpen size={18} /> Daily Study Progress</h3>
-            <span className="muted-text">Last 14 active days</span>
+            <Link to="/monitor?tab=progress" className="btn-link">Full Analytics <ArrowRight size={13} /></Link>
           </div>
           {dailyProgress.length === 0 ? (
             <div className="empty-mini">
@@ -418,13 +446,18 @@ export default function DashboardPage() {
                 const pct = Math.max(8, Math.round(((d.questions_answered || 0) / maxDailyQ) * 100));
                 const acc = d.questions_answered > 0 ? Math.round((d.correct_answers / d.questions_answered) * 100) : 0;
                 return (
-                  <div key={d.study_date} className="daily-bar-col" title={`${d.study_date}: ${d.questions_answered} Qs (${acc}% acc), ${d.topics_studied} topics completed`}>
+                  <Link
+                    key={d.study_date}
+                    to="/monitor?tab=progress"
+                    className="daily-bar-col"
+                    title={`${d.study_date}: ${d.questions_answered} Qs (${acc}% acc), ${d.topics_studied} topics completed`}
+                  >
                     <div className="daily-bar-count">{d.questions_answered}</div>
                     <div className="daily-bar-track">
                       <div className="daily-bar-fill" style={{ height: `${pct}%` }} />
                     </div>
                     <div className="daily-bar-date">{d.study_date.slice(5)}</div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>
@@ -432,47 +465,121 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* 10 Separate Unit Cards */}
-      <section className="units-section">
+      {/* 10 Separate Unit Cards — Persistent Start -> Progress + Days Left + Study Fast + Extend */}
+      <section id="units-section" className="units-section" data-sprint-tick={sprintTick}>
         <div className="section-header-row">
           <div>
             <h2>Official Code 400 Syllabus — 10 Units (200 Questions)</h2>
-            <p className="muted-text">Select any unit to explore its full official syllabus, individual topic learning pages, and mapped PYQs.</p>
+            <p className="muted-text">
+              Start any 4-day unit sprint—once started it stays open as live Progress with remaining days, study/remaining %, Study Fast pushes, and day extensions if incomplete.
+            </p>
           </div>
+          <Link to="/monitor?section=sprints" className="btn btn-secondary btn-sm">
+            View All Active Sprints <ArrowRight size={13} />
+          </Link>
         </div>
 
         <div className="unit-cards-grid">
-          {units.map(u => (
-            <Link key={u.unitNumber} to={`/unit/${u.unitNumber}`} className="unit-card">
-              <div className="unit-card-top">
-                <span className="unit-badge">Unit {u.romanNumeral}</span>
-                <span className="weight-badge">{u.questionWeightage} Questions</span>
-              </div>
-              <h3 className="unit-card-title">{u.title}</h3>
+          {units.map(u => {
+            const mon = loadStudyMonitor();
+            const rawSp = mon.unitSprints?.[u.unitNumber];
+            const sp = rawSp ? computeUnitSprintStatus(rawSp, Date.now(), u) : null;
+            return (
+              <article
+                key={u.unitNumber}
+                className={`unit-card ${sp ? `has-sprint is-${sp.urgency}` : ''}`}
+              >
+                <Link to={`/unit/${u.unitNumber}`} className="unit-card-main-link">
+                  <div className="unit-card-top">
+                    <span className="unit-badge">Unit {u.romanNumeral}</span>
+                    <span className="weight-badge">{u.questionWeightage} Questions</span>
+                  </div>
+                  <h3 className="unit-card-title">{u.title}</h3>
 
-              <div className="unit-card-stats">
-                <span><strong>{u.completedTopics}/{u.totalTopics}</strong> Topics</span>
-                <span><strong>{u.mappedPyqCount}</strong> PYQs</span>
-                <span><strong>{u.practiceCount}</strong> Practice</span>
-              </div>
+                  <div className="unit-card-stats">
+                    <span><strong>{u.completedTopics}/{u.totalTopics}</strong> Topics</span>
+                    <span><strong>{u.mappedPyqCount}</strong> PYQs</span>
+                    <span><strong>{u.practiceCount}</strong> Practice</span>
+                  </div>
 
-              <div className="unit-progress-row">
-                <div className="progress-bar-sm">
-                  <div className="progress-bar-fill" style={{ width: `${u.completionPct}%` }} />
-                </div>
-                <span className="unit-pct">{u.completionPct}%</span>
-              </div>
+                  <div className="unit-progress-row">
+                    <div className="progress-bar-sm">
+                      <div className="progress-bar-fill" style={{ width: `${sp ? sp.studyPct : u.completionPct}%` }} />
+                    </div>
+                    <span className="unit-pct">{sp ? `${sp.studyPct}%` : `${u.completionPct}%`}</span>
+                  </div>
+                </Link>
 
-              <div className="unit-card-footer">
-                <span>
-                  {u.accuracyPct !== null ? `Accuracy: ${u.accuracyPct}%` : 'Not attempted yet'}
-                </span>
-                <span className="open-unit-link">
-                  Open Unit <ArrowRight size={14} />
-                </span>
-              </div>
-            </Link>
-          ))}
+                {sp ? (
+                  <div className="unit-sprint-footer-box">
+                    <div className="unit-sprint-meta-line">
+                      <span className={`unit-sprint-badge is-${sp.urgency}`}>
+                        Studied {sp.studyPct}% · Left {sp.remainingPct}%
+                      </span>
+                      <span className="unit-sprint-days">
+                        {sp.remainingDaysLabel}
+                      </span>
+                    </div>
+                    {sp.needsStudyFast && (
+                      <div className="unit-sprint-fast-hint">
+                        <Zap size={12} /> <strong>Study Fast!</strong> {sp.studyFastMessage}
+                      </div>
+                    )}
+                    <div className="unit-card-footer unit-sprint-actions-row">
+                      {!sp.isCompleted && (sp.canExtend || sp.isOverdue || sp.remainingDaysExact <= 2) ? (
+                        <div className="unit-extend-btns">
+                          <span className="unit-ext-lbl"><CalendarPlus size={12} /> Extend:</span>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              recordStudyHeartbeat();
+                              extendUnitSprintDays(u.unitNumber, 1);
+                            }}
+                          >
+                            +1d
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              recordStudyHeartbeat();
+                              extendUnitSprintDays(u.unitNumber, 2);
+                            }}
+                          >
+                            +2d
+                          </button>
+                        </div>
+                      ) : (
+                        <span>
+                          {u.accuracyPct !== null ? `Accuracy: ${u.accuracyPct}%` : `${sp.subTabsDone}/${sp.subTabsTotal} sub-tabs`}
+                        </span>
+                      )}
+                      <Link to={sp.nextTab?.route || `/unit/${u.unitNumber}`} className="open-unit-link">
+                        {sp.isCompleted ? 'Revise Unit' : 'Continue Study'} <ArrowRight size={14} />
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="unit-card-footer">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        recordStudyHeartbeat();
+                        startUnitSprint(u.unitNumber, 4);
+                      }}
+                    >
+                      <Play size={13} /> Start 4-Day Unit
+                    </button>
+                    <Link to={`/unit/${u.unitNumber}`} className="open-unit-link">
+                      Open Unit <ArrowRight size={14} />
+                    </Link>
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       </section>
 
@@ -481,7 +588,9 @@ export default function DashboardPage() {
         <div className="panel-card trend-chart-card">
           <div className="panel-header">
             <h3><TrendingUp size={18} /> Mock Exam Score Trend</h3>
-            <span className="muted-text">{submittedTrend.length} submitted test{submittedTrend.length === 1 ? '' : 's'}</span>
+            <Link to="/practice" className="btn-link">
+              {submittedTrend.length} test{submittedTrend.length === 1 ? '' : 's'} · Practice <ArrowRight size={13} />
+            </Link>
           </div>
           {submittedTrend.length === 0 ? (
             <div className="trend-empty">
@@ -500,7 +609,7 @@ export default function DashboardPage() {
               const x = submittedTrend.length === 1 ? padL + chartW / 2 : padL + (idx / (submittedTrend.length - 1)) * chartW;
               const val = Math.max(0, Math.min(100, Number(m.accuracy_pct || 0)));
               const y = padT + (1 - val / 100) * chartH;
-              return { x, y, val, label: `#${idx + 1}`, title: m.title, score: `${m.score}/${m.total_questions}` };
+              return { id: m.id, x, y, val, label: `#${idx + 1}`, title: m.title, score: `${m.score}/${m.total_questions}` };
             });
             const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
             const areaPath = pts.length > 1
@@ -523,9 +632,13 @@ export default function DashboardPage() {
                   {areaPath && <path d={areaPath} fill="var(--primary)" opacity="0.12" />}
                   {pts.length > 1 && <path d={linePath} fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
                   {pts.map((p, i) => (
-                    <g key={i}>
-                      <circle cx={p.x} cy={p.y} r="5" fill="var(--primary)" stroke="var(--surface)" strokeWidth="2">
-                        <title>{`${p.title}: ${p.score} (${p.val}%)`}</title>
+                    <g
+                      key={i}
+                      style={{ cursor: p.id ? 'pointer' : 'default' }}
+                      onClick={() => p.id && navigate(`/exam/${p.id}`)}
+                    >
+                      <circle cx={p.x} cy={p.y} r="5.5" fill="var(--primary)" stroke="var(--surface)" strokeWidth="2">
+                        <title>{`${p.title}: ${p.score} (${p.val}%) — Click to view analysis`}</title>
                       </circle>
                       <text x={p.x} y={p.y - 9} textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--text)">{Math.round(p.val)}%</text>
                       <text x={p.x} y={h - 10} textAnchor="middle" fontSize="10" fill="var(--text-muted)">{p.label}</text>
@@ -540,7 +653,9 @@ export default function DashboardPage() {
         <div className="panel-card trend-chart-card">
           <div className="panel-header">
             <h3><Target size={18} /> Unit Accuracy History</h3>
-            <span className="muted-text">{unitAccuracyRows.length}/10 units attempted</span>
+            <Link to="/monitor?tab=target150" className="btn-link">
+              {unitAccuracyRows.length}/10 units · Blueprint <ArrowRight size={13} />
+            </Link>
           </div>
           {unitAccuracyRows.length === 0 ? (
             <div className="trend-empty">

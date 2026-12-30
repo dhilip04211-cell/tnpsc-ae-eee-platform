@@ -8119,7 +8119,11 @@ body {
   cursor: zoom-in;
 }
 .yct-crop-img-btn.loading {
-  height: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
   overflow: hidden;
 }
 .yct-crop-img {
@@ -16134,3 +16138,265 @@ body,
   gap: 6px;
   margin-top: auto;
 }
+
+/* 200-Q Paper Card Tally Pills */
+.extra-paper-tally-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.extra-tally-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.08);
+  color: #15803d;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.extra-tally-btn:hover,
+.extra-tally-btn.active {
+  background: #16a34a;
+  color: #fff;
+  border-color: #16a34a;
+}
+
+.extra-tally-btn.is-unmatched {
+  border-color: rgba(217, 119, 6, 0.4);
+  background: rgba(217, 119, 6, 0.1);
+  color: #b45309;
+}
+
+.extra-tally-btn.is-unmatched:hover,
+.extra-tally-btn.is-unmatched.active {
+  background: #d97706;
+  color: #fff;
+  border-color: #d97706;
+}
+
+/* Linked Dashboard & Monitor Interactive Cards */
+.kpi-card.is-link,
+.hero-progress-card.is-link,
+.goal-streak-badge.is-link,
+.goal-day-col,
+.daily-bar-col,
+.mon-ladder-step.is-link,
+.mon-gauge-link,
+.mon-week-col.is-link {
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kpi-card.is-link:hover,
+.hero-progress-card.is-link:hover,
+.mon-ladder-step.is-link:hover {
+  border-color: var(--primary);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.mon-gauge-link {
+  display: inline-flex;
+  border-radius: 14px;
+  padding: 6px;
+}
+
+.mon-gauge-link:hover {
+  background: var(--surface-alt);
+  transform: translateY(-2px);
+}
+
+.mon-week-col.is-link:hover .mon-week-bar {
+  filter: brightness(1.1);
+}
+
+/* Persistent Unit Card 4-Day Sprint Progress & Extend Strip */
+.unit-card-main-link {
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.unit-card.has-sprint.is-critical {
+  border-color: rgba(220, 38, 38, 0.55);
+}
+
+.unit-card.has-sprint.is-tight {
+  border-color: rgba(217, 119, 6, 0.55);
+}
+
+.unit-card.has-sprint.is-completed {
+  border-color: rgba(22, 163, 74, 0.55);
+}
+
+.unit-sprint-footer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.unit-sprint-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+
+.unit-sprint-badge {
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.unit-sprint-badge.is-critical {
+  background: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+}
+
+.unit-sprint-badge.is-tight {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.unit-sprint-badge.is-completed {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.unit-sprint-days {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.unit-sprint-fast-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.unit-sprint-fast-hint svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.unit-sprint-actions-row {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.unit-extend-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.unit-ext-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* UnitSprintBanner 4-Stat Progress Strip & Study-Fast + Extend Bar */
+.usprint-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.usprint-stat-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.usprint-stat-pill span {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.usprint-stat-pill strong {
+  font-size: 0.96rem;
+}
+
+.usprint-fast-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  font-size: 0.8rem;
+}
+
+.usprint-fast-bar.is-urgent {
+  border-color: rgba(220, 38, 38, 0.45);
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+}
+
+.usprint-fast-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.usprint-extend-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.usprint-extend-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .usprint-stats-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+

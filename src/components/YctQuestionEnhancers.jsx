@@ -516,7 +516,6 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
                     );
                   }
                 }}
-                loading="lazy"
               />
             </button>
           ) : null}

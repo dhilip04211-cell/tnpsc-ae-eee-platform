@@ -18,14 +18,15 @@ import {
   Sparkles,
   Activity,
   GraduationCap,
-  Play
+  Play,
+  TrendingUp
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import YctPracticePanel from '../components/YctPracticePanel';
 import YctNotesPanel from '../components/YctNotesPanel';
 import UnitSprintBanner from '../components/UnitSprintBanner';
-import { startCountdownSession } from '../utils/studyMonitor';
+import { computeUnitSprintStatus, loadStudyMonitor, startCountdownSession, startUnitSprint } from '../utils/studyMonitor';
 import { recordStudyHeartbeat } from '../utils/studyNotifications';
 
 const UnitCheatSheetPanel = lazy(() => import('../components/UnitCheatSheetPanel'));
@@ -64,6 +65,17 @@ export default function UnitPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [sprintTick, setSprintTick] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setSprintTick((t) => t + 1);
+    window.addEventListener('ae-eee-monitor-updated', bump);
+    window.addEventListener('ae-eee-account-switched', bump);
+    return () => {
+      window.removeEventListener('ae-eee-monitor-updated', bump);
+      window.removeEventListener('ae-eee-account-switched', bump);
+    };
+  }, []);
 
   const switchTab = (tab, topicSlug = '') => {
     const next = new URLSearchParams(searchParams);
@@ -137,6 +149,10 @@ export default function UnitPage() {
   );
   const yctTotal = yctUnit?.totalQuestions || 0;
 
+  const unitSprintRaw = loadStudyMonitor().unitSprints?.[Number(unit.unitNumber)];
+  const unitSprint = unitSprintRaw ? computeUnitSprintStatus(unitSprintRaw, Date.now(), unit) : null;
+  void sprintTick;
+
   return (
     <div className="unit-page">
       <div className="unit-header-card">
@@ -147,6 +163,28 @@ export default function UnitPage() {
           </div>
           <div className="unit-header-actions">
             <span className="weight-pill-lg">{unit.questionWeightage} Questions Weightage</span>
+            {unitSprint ? (
+              <button
+                type="button"
+                className={`btn btn-sm ${unitSprint.needsStudyFast ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => document.getElementById('unit-sprint-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                title={unitSprint.studyFastMessage}
+              >
+                <TrendingUp size={15} />
+                Progress: {unitSprint.studyPct}% · {unitSprint.remainingPct}% left ({unitSprint.remainingDaysLabel})
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  recordStudyHeartbeat();
+                  startUnitSprint(unit.unitNumber, 4);
+                }}
+              >
+                <Play size={15} /> Start 4-Day Unit
+              </button>
+            )}
             {hasAnimatedVideos && (
               <Link to={`/unit/${unit.unitNumber}/animated-videos`} className="btn btn-video-cta">
                 <Film size={17} /> Animated Videos
@@ -183,13 +221,16 @@ export default function UnitPage() {
         </div>
       </div>
 
-      {/* Fixed-Deadline Unit Sprint (auto-compresses daily minutes, never extends days!) */}
-      <UnitSprintBanner
-        unitNumber={unit.unitNumber}
-        unitRoman={unit.romanNumeral}
-        unitTitle={unit.title}
-        onSwitchTab={(tab) => switchTab(tab)}
-      />
+      {/* Persistent 4-Day Unit Sprint (Shows live Progress, Study Fast alerts & Extend option) */}
+      <div id="unit-sprint-anchor">
+        <UnitSprintBanner
+          unitNumber={unit.unitNumber}
+          unitRoman={unit.romanNumeral}
+          unitTitle={unit.title}
+          unitMeta={unit}
+          onSwitchTab={(tab) => switchTab(tab)}
+        />
+      </div>
 
       {/* Unit Subnav Switcher (Syllabus Topics | YCT Questions | Animated Videos on Unit V) */}
       <div className="unit-subnav-bar" role="tablist" aria-label={`Unit ${unit.romanNumeral} menus`}>

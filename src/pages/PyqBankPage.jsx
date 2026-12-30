@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Search, Shuffle, AlertCircle, Bookmark, Filter, ChevronLeft, ChevronRight, FolderOpen, Layers } from 'lucide-react';
+import { Search, Shuffle, AlertCircle, Bookmark, Filter, ChevronLeft, ChevronRight, FolderOpen, Layers, Eye } from 'lucide-react';
 import { api } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import PyqCard from '../components/PyqCard';
@@ -18,12 +18,33 @@ export default function PyqBankPage() {
   const [status, setStatus] = useState(searchParams.get('status') || 'all');
   const [verification, setVerification] = useState('all');
   const [q, setQ] = useState('');
+  const [showAllCrops, setShowAllCrops] = useState(false);
   const [page, setPage] = useState(1);
 
   const [topicsIndex, setTopicsIndex] = useState([]);
   const [units, setUnits] = useState([]);
   const [result, setResult] = useState({ total: 0, page: 1, totalPages: 1, items: [] });
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setActiveTab(searchParams.get('tab') === 'drive' ? 'drive' : 'core');
+    const yParam = searchParams.get('year');
+    const uParam = searchParams.get('unit');
+    const tParam = searchParams.get('topicId');
+    const sParam = searchParams.get('status');
+    const vParam = searchParams.get('verification');
+    if (yParam) setYear(yParam);
+    else setYear('all');
+    if (uParam) setUnit(uParam);
+    else setUnit('all');
+    if (tParam) setTopicId(tParam);
+    else setTopicId('all');
+    if (sParam) setStatus(sParam);
+    else setStatus('all');
+    if (vParam) setVerification(vParam);
+    else setVerification('all');
+    setPage(1);
+  }, [searchParams]);
 
   useEffect(() => {
     api.getUnits().then(d => setUnits(d.units || [])).catch(() => {});
@@ -118,7 +139,7 @@ export default function PyqBankPage() {
             setSearchParams({ tab: 'drive' });
           }}
         >
-          <FolderOpen size={15} /> 7 New Drive PYQs (Syllabus-Matched)
+          <FolderOpen size={15} /> 7 Drive PYQs (7 × 200 = 1,400 Qs · Matched &amp; Unmatched)
         </button>
       </div>
 
@@ -139,6 +160,13 @@ export default function PyqBankPage() {
             />
           </div>
           <button type="submit" className="btn btn-primary">Search</button>
+          <button
+            type="button"
+            className={`btn btn-sm ${showAllCrops ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setShowAllCrops((s) => !s)}
+          >
+            <Eye size={14} /> {showAllCrops ? 'Auto-Crop: All Open' : 'Show All Original Crops'}
+          </button>
         </form>
 
         <div className="filters-grid">
@@ -227,6 +255,7 @@ export default function PyqBankPage() {
               key={item.id}
               pyq={item}
               indexLabel={`#${(result.page - 1) * 15 + idx + 1}`}
+              defaultShowCrop={showAllCrops}
               onStatusChange={() => fetchPyqs(page)}
             />
           ))}

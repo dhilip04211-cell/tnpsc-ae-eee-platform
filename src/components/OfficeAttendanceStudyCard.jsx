@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Briefcase,
   CalendarDays,
@@ -76,8 +76,11 @@ export default function OfficeAttendanceStudyCard({ units = [], examDate = '', o
   const navigate = useNavigate();
   const { showToast } = useToast();
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const validViews = ['today', 'reminders', 'schedule', 'calendar', 'holidays', 'units'];
+  const rawAttView = searchParams.get('attView');
   const [attendance, setAttendance] = useState(() => loadOfficeAttendance());
-  const [view, setView] = useState('today'); // today | schedule | calendar | units
+  const [view, setView] = useState(() => (validViews.includes(rawAttView) ? rawAttView : 'today'));
   const [showSettings, setShowSettings] = useState(false);
   const [manualFolderInput, setManualFolderInput] = useState('');
   const [showFolderInput, setShowFolderInput] = useState(false);
@@ -90,6 +93,21 @@ export default function OfficeAttendanceStudyCard({ units = [], examDate = '', o
     const d = new Date();
     return { year: d.getFullYear(), month0: d.getMonth() };
   });
+
+  useEffect(() => {
+    const v = searchParams.get('attView');
+    if (v && validViews.includes(v)) {
+      setView(v);
+    }
+  }, [searchParams]);
+
+  const selectView = (nextView) => {
+    setView(nextView);
+    const next = new URLSearchParams(searchParams);
+    if (nextView === 'today') next.delete('attView');
+    else next.set('attView', nextView);
+    setSearchParams(next, { replace: true });
+  };
 
   // Auto-carry unfinished study slots from yesterday + reload on account/notification updates
   const [notifTick, setNotifTick] = useState(0);
@@ -262,7 +280,7 @@ export default function OfficeAttendanceStudyCard({ units = [], examDate = '', o
   const visibleSchedule = showAllDays ? plan.schedule : plan.schedule.slice(0, 14);
 
   return (
-    <section className="att-card" aria-label="Office Attendance and Exam-Date Study Plan">
+    <section id="office-planner" className="att-card" aria-label="Office Attendance and Exam-Date Study Plan">
       <div className="att-head">
         <div className="att-head-left">
           <div className="att-eyebrow">
@@ -565,42 +583,42 @@ export default function OfficeAttendanceStudyCard({ units = [], examDate = '', o
         <button
           type="button"
           className={`att-tab ${view === 'today' ? 'active' : ''}`}
-          onClick={() => setView('today')}
+          onClick={() => selectView('today')}
         >
           <Clock size={14} /> Today&apos;s Timetable
         </button>
         <button
           type="button"
           className={`att-tab ${view === 'reminders' ? 'active' : ''}`}
-          onClick={() => setView('reminders')}
+          onClick={() => selectView('reminders')}
         >
           <Bell size={14} /> Reminders &amp; 25 PYQs
         </button>
         <button
           type="button"
           className={`att-tab ${view === 'schedule' ? 'active' : ''}`}
-          onClick={() => setView('schedule')}
+          onClick={() => selectView('schedule')}
         >
           <ListChecks size={14} /> Exam-Date Plan ({plan.schedule.length}d)
         </button>
         <button
           type="button"
           className={`att-tab ${view === 'calendar' ? 'active' : ''}`}
-          onClick={() => setView('calendar')}
+          onClick={() => selectView('calendar')}
         >
           <CalendarDays size={14} /> Attendance Calendar
         </button>
         <button
           type="button"
           className={`att-tab ${view === 'holidays' ? 'active' : ''}`}
-          onClick={() => setView('holidays')}
+          onClick={() => selectView('holidays')}
         >
           <Sun size={14} /> 2027 Holidays ({TN_COURT_HOLIDAYS_2027.length})
         </button>
         <button
           type="button"
           className={`att-tab ${view === 'units' ? 'active' : ''}`}
-          onClick={() => setView('units')}
+          onClick={() => selectView('units')}
         >
           <BarChart3 size={14} /> Unit Hour Split
         </button>

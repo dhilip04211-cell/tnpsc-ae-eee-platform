@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { Cloud, Crop, Download, ExternalLink, Maximize2, Upload, X } from 'lucide-react';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
+import { configurePdfJs, getPdfDocumentOptions } from '../utils/pdfjsConfig';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+configurePdfJs(pdfjsLib);
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 
@@ -193,7 +193,7 @@ export default function PyqOriginalCropModal({ source, onClose }) {
         throw new Error(`Google Drive returned HTTP ${res.status}. Try reconnecting Google Drive.`);
       }
       const buf = await res.arrayBuffer();
-      const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+      const doc = await pdfjsLib.getDocument(getPdfDocumentOptions({ data: new Uint8Array(buf), verbosity: 0 })).promise;
       loadedPyqPdfs.set(yearKey, doc);
       setHasPdf(true);
       await renderPage(doc, viewMode);
@@ -225,7 +225,7 @@ export default function PyqOriginalCropModal({ source, onClose }) {
     setStatusMsg('Opening local PDF...');
     try {
       const buf = await file.arrayBuffer();
-      const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+      const doc = await pdfjsLib.getDocument(getPdfDocumentOptions({ data: new Uint8Array(buf), verbosity: 0 })).promise;
       loadedPyqPdfs.set(yearKey, doc);
       setHasPdf(true);
       await renderPage(doc, viewMode);

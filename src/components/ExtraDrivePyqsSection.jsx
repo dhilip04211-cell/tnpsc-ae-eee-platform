@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -24,11 +25,14 @@ import MathText from './MathText';
 const PAGE_SIZE = 15;
 
 export default function ExtraDrivePyqsSection({ units = [] }) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState({ generatedAt: null, papers: {}, unmatchedPapers: {}, questions: [] });
   const [loading, setLoading] = useState(true);
-  const [matchTab, setMatchTab] = useState('matched'); // 'matched' | 'unmatched'
-  const [paperFilter, setPaperFilter] = useState('all');
-  const [unitFilter, setUnitFilter] = useState('all');
+  const [loadError, setLoadError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
+  const [matchTab, setMatchTab] = useState(() => (searchParams.get('match') === 'unmatched' ? 'unmatched' : 'matched'));
+  const [paperFilter, setPaperFilter] = useState(() => searchParams.get('paper') || 'all');
+  const [unitFilter, setUnitFilter] = useState(() => searchParams.get('unit') || 'all');
   const [q, setQ] = useState('');
   const [showAllCrops, setShowAllCrops] = useState(false);
   const [page, setPage] = useState(1);
@@ -37,29 +41,79 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
   const [pdfModal, setPdfModal] = useState(null);
 
   useEffect(() => {
+    const m = searchParams.get('match') === 'unmatched' ? 'unmatched' : 'matched';
+    const p = searchParams.get('paper') || 'all';
+    const u = searchParams.get('unit') || 'all';
+    setMatchTab(m);
+    setPaperFilter(p);
+    setUnitFilter(m === 'unmatched' ? 'all' : u);
+    setPage(1);
+  }, [searchParams]);
+
+  const updateDriveParams = ({ match = matchTab, paper = paperFilter, unit = unitFilter } = {}) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', 'drive');
+    if (match === 'unmatched') next.set('match', 'unmatched');
+    else next.delete('match');
+    if (paper && paper !== 'all') next.set('paper', paper);
+    else next.delete('paper');
+    if (match === 'matched' && unit && unit !== 'all') next.set('unit', unit);
+    else next.delete('unit');
+    setSearchParams(next, { replace: true });
+  };
+
+  useEffect(() => {
     let active = true;
-    const url = isApiAvailable() ? `${getApiBase()}/pyq/extra` : '/data/tnpsc-extra-pyqs.json';
-    fetch(url, { cache: 'no-cache' })
-      .then((r) => (r.ok ? r.json() : fetch('/data/tnpsc-extra-pyqs.json').then((r2) => r2.json())))
-      .then((json) => {
-        if (!active) return;
+    setLoading(true);
+    setLoadError('');
+
+    const fetchJsonSafe = async (targetUrl, cacheMode = 'no-cache') => {
+      const r = await fetch(targetUrl, { cache: cacheMode });
+      if (!r.ok) return null;
+      const ct = (r.headers.get('content-type') || '').toLowerCase();
+      const txt = await r.text();
+      if (!ct.includes('application/json') && !txt.trim().startsWith('{')) {
+        return null;
+      }
+      try {
+        return JSON.parse(txt);
+      } catch {
+        return null;
+      }
+    };
+
+    (async () => {
+      let json = null;
+      if (isApiAvailable()) {
+        json = await fetchJsonSafe(`${getApiBase()}/pyq/extra`, 'no-store').catch(() => null);
+      }
+      if (!json || !Array.isArray(json.questions) || json.questions.length === 0) {
+        json = await fetchJsonSafe('/data/tnpsc-extra-pyqs.json', 'no-cache').catch(() => null);
+      }
+      if (!json || !Array.isArray(json.questions) || json.questions.length === 0) {
+        json = await fetchJsonSafe(`/data/tnpsc-extra-pyqs.json?v=${Date.now()}`, 'reload').catch(() => null);
+      }
+      if (!active) return;
+      if (json && Array.isArray(json.questions) && json.questions.length > 0) {
         setData({
-          generatedAt: json?.generatedAt || null,
-          papers: json?.papers || {},
-          unmatchedPapers: json?.unmatchedPapers || {},
-          questions: Array.isArray(json?.questions) ? json.questions : []
+          generatedAt: json.generatedAt || null,
+          papers: json.papers && !Array.isArray(json.papers) ? json.papers : {},
+          unmatchedPapers:
+            json.unmatchedPapers && !Array.isArray(json.unmatchedPapers) ? json.unmatchedPapers : {},
+          questions: json.questions
         });
-      })
-      .catch(() => {
-        if (active) setData({ generatedAt: null, papers: {}, unmatchedPapers: {}, questions: [] });
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      } else {
+        setData({ generatedAt: null, papers: {}, unmatchedPapers: {}, questions: [] });
+        setLoadError('Could not load extracted Drive PYQ bank. Check your connection and tap Retry.');
+      }
+    })().finally(() => {
+      if (active) setLoading(false);
+    });
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadTick]);
 
   const matchedAll = useMemo(
     () => data.questions.filter((item) => item.inSyllabus !== false),
@@ -69,6 +123,24 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
     () => data.questions.filter((item) => item.inSyllabus === false),
     [data.questions]
   );
+
+  const paperCounts = useMemo(() => {
+    const matched = {};
+    const unmatched = {};
+    for (const item of data.questions) {
+      const slug = item.paperSlug;
+      if (!slug) continue;
+      if (item.inSyllabus === false) {
+        unmatched[slug] = (unmatched[slug] || 0) + 1;
+      } else {
+        matched[slug] = (matched[slug] || 0) + 1;
+      }
+    }
+    return {
+      matched: Object.keys(matched).length ? matched : data.papers || {},
+      unmatched: Object.keys(unmatched).length ? unmatched : data.unmatchedPapers || {}
+    };
+  }, [data.questions, data.papers, data.unmatchedPapers]);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -125,9 +197,9 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
       <div className="extra-pyq-library">
         <div className="extra-pyq-lib-head">
           <div>
-            <h2>7 New Official TNPSC Drive Booklets</h2>
+            <h2>7 Official TNPSC Drive Booklets — Complete 200-Q Tally</h2>
             <p className="muted-text">
-              Syllabus-matched EEE questions extracted with exact cropped original question + official ✓ tick answer visible underneath.
+              Every booklet accounts for all 200 questions ({matchedAll.length} syllabus matched + {unmatchedAll.length} syllabus unmatched = <strong>{matchedAll.length + unmatchedAll.length} / {PYQ_NEW_PAPERS.length * 200}</strong> Qs verified) with original crops &amp; official ✓ tick answers.
             </p>
           </div>
           <a
@@ -142,27 +214,51 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
 
         <div className="extra-paper-grid">
           {PYQ_NEW_PAPERS.map((p) => {
-            const matchedCount = Number(data.papers?.[p.slug] || 0);
-            const unmatchedCount = Number(data.unmatchedPapers?.[p.slug] || 0);
+            const matchedCount = Number(paperCounts.matched?.[p.slug] || 0);
+            const unmatchedCount = Number(paperCounts.unmatched?.[p.slug] || 0);
             const totalPaperCount = matchedCount + unmatchedCount;
             const active = paperFilter === p.slug;
+            const isTallied = totalPaperCount === 200;
             return (
               <div key={p.slug} className={`extra-paper-card ${active ? 'active' : ''}`}>
                 <div className="extra-paper-top">
                   <span className="badge badge-blue">{p.category}</span>
-                  <span className="extra-paper-size">{p.sizeLabel}</span>
+                  <span className={`badge ${isTallied ? 'badge-green' : 'badge-amber'}`}>
+                    {totalPaperCount}/200 Qs {isTallied ? '✓' : ''}
+                  </span>
                 </div>
                 <strong>{p.title}</strong>
                 <div className="extra-paper-meta">
                   <span>{p.defaultPages} pages</span>
                   <span>•</span>
-                  {totalPaperCount > 0 ? (
-                    <span className="extra-paper-count">
-                      {matchedCount} matched{unmatchedCount > 0 ? ` · ${unmatchedCount} unmatched` : ''}
-                    </span>
-                  ) : (
-                    <span className="muted-text">Original viewer ready</span>
-                  )}
+                  <span>{p.sizeLabel}</span>
+                </div>
+                <div className="extra-paper-tally-row">
+                  <button
+                    type="button"
+                    className={`extra-tally-btn ${active && matchTab === 'matched' ? 'active' : ''}`}
+                    onClick={() => {
+                      setMatchTab('matched');
+                      setPaperFilter(p.slug);
+                      setPage(1);
+                      updateDriveParams({ match: 'matched', paper: p.slug });
+                    }}
+                  >
+                    <CheckCircle2 size={12} /> Matched: {matchedCount}
+                  </button>
+                  <button
+                    type="button"
+                    className={`extra-tally-btn is-unmatched ${active && matchTab === 'unmatched' ? 'active' : ''}`}
+                    onClick={() => {
+                      setMatchTab('unmatched');
+                      setPaperFilter(p.slug);
+                      setUnitFilter('all');
+                      setPage(1);
+                      updateDriveParams({ match: 'unmatched', paper: p.slug, unit: 'all' });
+                    }}
+                  >
+                    <XCircle size={12} /> Unmatched: {unmatchedCount}
+                  </button>
                 </div>
                 <div className="extra-paper-actions">
                   {totalPaperCount > 0 && (
@@ -170,11 +266,13 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                       type="button"
                       className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
                       onClick={() => {
-                        setPaperFilter(active ? 'all' : p.slug);
+                        const nextPaper = active ? 'all' : p.slug;
+                        setPaperFilter(nextPaper);
                         setPage(1);
+                        updateDriveParams({ paper: nextPaper });
                       }}
                     >
-                      {active ? 'Showing Qs' : `View ${totalPaperCount} Qs`}
+                      {active ? 'All Papers' : `Filter (${totalPaperCount})`}
                     </button>
                   )}
                   <button
@@ -182,7 +280,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                     className="btn btn-secondary btn-sm"
                     onClick={() => openPaperViewer(p, 1)}
                   >
-                    <FileImage size={13} /> Open PDF Viewer
+                    <FileImage size={13} /> Open PDF
                   </button>
                   <a
                     href={getPyqDriveViewUrl(p.driveFileId)}
@@ -210,6 +308,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
           onClick={() => {
             setMatchTab('matched');
             setPage(1);
+            updateDriveParams({ match: 'matched' });
           }}
         >
           <CheckCircle2 size={15} /> Syllabus Matched ({matchedAll.length})
@@ -223,6 +322,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
             setMatchTab('unmatched');
             setUnitFilter('all');
             setPage(1);
+            updateDriveParams({ match: 'unmatched', unit: 'all' });
           }}
         >
           <XCircle size={15} /> Syllabus Unmatched ({unmatchedAll.length})
@@ -261,6 +361,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
               onChange={(e) => {
                 setPaperFilter(e.target.value);
                 setPage(1);
+                updateDriveParams({ paper: e.target.value });
               }}
             >
               <option value="all">
@@ -268,11 +369,11 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
               </option>
               {PYQ_NEW_PAPERS.filter((p) =>
                 matchTab === 'unmatched'
-                  ? (data.unmatchedPapers?.[p.slug] || 0) > 0
-                  : (data.papers?.[p.slug] || 0) > 0
+                  ? (paperCounts.unmatched?.[p.slug] || 0) > 0
+                  : (paperCounts.matched?.[p.slug] || 0) > 0
               ).map((p) => (
                 <option key={p.slug} value={p.slug}>
-                  {p.shortLabel} ({matchTab === 'unmatched' ? data.unmatchedPapers[p.slug] : data.papers[p.slug]} Qs)
+                  {p.shortLabel} ({matchTab === 'unmatched' ? paperCounts.unmatched[p.slug] : paperCounts.matched[p.slug]} Qs)
                 </option>
               ))}
             </select>
@@ -286,6 +387,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                 onChange={(e) => {
                   setUnitFilter(e.target.value);
                   setPage(1);
+                  updateDriveParams({ unit: e.target.value });
                 }}
               >
                 <option value="all">All 10 Units</option>
@@ -309,6 +411,18 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
 
       {loading ? (
         <div className="loading-state">Loading extracted syllabus-matched PYQs...</div>
+      ) : loadError ? (
+        <div className="empty-state">
+          <p>{loadError}</p>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            style={{ marginTop: 10 }}
+            onClick={() => setReloadTick((t) => t + 1)}
+          >
+            Retry Loading 1,400 Drive PYQs
+          </button>
+        </div>
       ) : pageItems.length === 0 ? (
         <div className="empty-state">
           No extracted questions matched your filter. Click any booklet card above to open the full original PDF viewer.
