@@ -9,6 +9,11 @@ import { getYctPdfStatus, renderYctPage, renderYctCrop } from './yctPdf.js';
 import { listPyqPapersStatus, renderPyqPage, renderPyqCrop } from './pyqPdf.js';
 import { verifyFirebaseIdToken, getAccountBackup, saveAccountBackup } from './accountBackup.js';
 import { pickYctRefsForUnits, hydrateYctQuestion } from './yctPool.js';
+import {
+  pickExtraPyqRefsForPaper,
+  pickExtraPyqRefsForUnits,
+  hydrateExtraPyqQuestion
+} from './extraPyqPool.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
@@ -1052,7 +1057,9 @@ function buildQuestionRefsForMode(db, body, userUid = '') {
     year,
     unitNumbers = [],
     count = 25,
-    sourceMix = 'mixed' // 'pyq_only' | 'generated_only' | 'mixed' | 'yct_only' | 'all_with_yct'
+    sourceMix = 'mixed', // 'pyq_only' | 'generated_only' | 'mixed' | 'yct_only' | 'all_with_yct' | 'extra_pyq_only' | 'all_pyq_combined' | 'all_with_extra_pyq' | 'all_with_yct_and_extra'
+    paperSlug = '',
+    matchScope = 'matched'
   } = body;
 
   const refs = [];
@@ -1062,18 +1069,47 @@ function buildQuestionRefsForMode(db, body, userUid = '') {
     }
   };
 
+  if (mode === 'drive_pyq' && paperSlug) {
+    const driveRefs = pickExtraPyqRefsForPaper({
+      rootDir: ROOT_DIR,
+      paperSlug: String(paperSlug),
+      matchScope: ['matched', 'unmatched', 'all'].includes(matchScope) ? matchScope : 'all'
+    });
+    for (const dr of driveRefs) addRef('extra_pyq', dr.id);
+    const scopeLabel =
+      matchScope === 'matched'
+        ? 'Matched'
+        : matchScope === 'unmatched'
+          ? 'Unmatched'
+          : 'All Questions';
+    return {
+      title: `TNPSC Drive PYQ Paper (${paperSlug} · ${scopeLabel} · ${refs.length} Qs)`,
+      durationSeconds: Math.max(15, refs.length) * 54,
+      refs
+    };
+  }
+
   if (mode === 'full_mock') {
     const units = db.prepare(`SELECT id, unit_number, question_weightage FROM units ORDER BY unit_number`).all();
     for (const u of units) {
       const target = u.question_weightage;
       const unitStartLen = refs.length;
-      const pyqTarget = (sourceMix === 'generated_only' || sourceMix === 'yct_only')
+      const useExtra = ['extra_pyq_only', 'all_pyq_combined', 'all_with_extra_pyq', 'all_with_yct_and_extra'].includes(sourceMix);
+      const useCore = !['generated_only', 'yct_only', 'extra_pyq_only'].includes(sourceMix);
+      const useYct = ['all_with_yct', 'yct_only', 'all_with_yct_and_extra'].includes(sourceMix);
+      const useGen = !['pyq_only', 'yct_only', 'extra_pyq_only', 'all_pyq_combined'].includes(sourceMix);
+
+      const pyqTarget = !useCore
         ? 0
         : sourceMix === 'pyq_only'
           ? target
-          : sourceMix === 'all_with_yct'
-            ? Math.ceil(target * 0.45)
-            : Math.ceil(target * 0.7);
+          : sourceMix === 'all_pyq_combined'
+            ? Math.ceil(target * 0.4)
+            : sourceMix === 'all_with_yct' || sourceMix === 'all_with_yct_and_extra'
+              ? Math.ceil(target * 0.35)
+              : sourceMix === 'all_with_extra_pyq'
+                ? Math.ceil(target * 0.35)
+                : Math.ceil(target * 0.7);
       if (pyqTarget > 0) {
         const pyqs = db.prepare(`
           SELECT DISTINCT pq.id
@@ -1089,8 +1125,27 @@ function buildQuestionRefsForMode(db, body, userUid = '') {
         }
       }
 
-      if (sourceMix === 'all_with_yct' || sourceMix === 'yct_only') {
-        const yctNeed = sourceMix === 'yct_only' ? target : Math.max(0, Math.ceil(target * 0.35));
+      if (useExtra && refs.length - unitStartLen < target) {
+        const extraNeed =
+          sourceMix === 'extra_pyq_only'
+            ? target
+            : sourceMix === 'all_pyq_combined'
+              ? target - (refs.length - unitStartLen)
+              : Math.max(1, Math.ceil(target * 0.35));
+        const extraRefs = pickExtraPyqRefsForUnits({
+          rootDir: ROOT_DIR,
+          unitNumbers: [u.unit_number],
+          targetCount: extraNeed,
+          matchScope: 'matched'
+        });
+        for (const er of extraRefs) {
+          if (refs.length - unitStartLen >= target) break;
+          addRef('extra_pyq', er.id);
+        }
+      }
+
+      if (useYct && refs.length - unitStartLen < target) {
+        const yctNeed = sourceMix === 'yct_only' ? target : Math.max(0, Math.ceil(target * 0.3));
         const yctRefs = pickYctRefsForUnits({ rootDir: ROOT_DIR, unitNumbers: [u.unit_number], targetCount: yctNeed });
         for (const yr of yctRefs) {
           if (refs.length - unitStartLen >= target) break;
@@ -1098,7 +1153,7 @@ function buildQuestionRefsForMode(db, body, userUid = '') {
         }
       }
 
-      if (sourceMix !== 'pyq_only' && sourceMix !== 'yct_only' && refs.length - unitStartLen < target) {
+      if (useGen && refs.length - unitStartLen < target) {
         const gen = db.prepare(`
           SELECT id FROM practice_questions WHERE unit_id = ? ORDER BY RANDOM() LIMIT ?
         `).all(u.id, target);
@@ -1108,8 +1163,8 @@ function buildQuestionRefsForMode(db, body, userUid = '') {
         }
       }
 
-      // Top up with remaining PYQs (or YCT) for this unit if still short of target
-      if (sourceMix !== 'generated_only' && sourceMix !== 'yct_only' && refs.length - unitStartLen < target) {
+      // Top up with remaining Core PYQs / Drive PYQs / YCT for this unit if still short of target
+      if (useCore && refs.length - unitStartLen < target) {
         const extra = db.prepare(`
           SELECT DISTINCT pq.id FROM pyq_questions pq
           JOIN question_topic_mapping qtm ON qtm.pyq_id = pq.id
@@ -1121,7 +1176,19 @@ function buildQuestionRefsForMode(db, body, userUid = '') {
           addRef('pyq', p.id);
         }
       }
-      if (refs.length - unitStartLen < target && (sourceMix === 'all_with_yct' || sourceMix === 'yct_only')) {
+      if (useExtra && refs.length - unitStartLen < target) {
+        const moreExtra = pickExtraPyqRefsForUnits({
+          rootDir: ROOT_DIR,
+          unitNumbers: [u.unit_number],
+          targetCount: target,
+          matchScope: 'matched'
+        });
+        for (const er of moreExtra) {
+          if (refs.length - unitStartLen >= target) break;
+          addRef('extra_pyq', er.id);
+        }
+      }
+      if (useYct && refs.length - unitStartLen < target) {
         const yctExtra = pickYctRefsForUnits({ rootDir: ROOT_DIR, unitNumbers: [u.unit_number], targetCount: target });
         for (const yr of yctExtra) {
           if (refs.length - unitStartLen >= target) break;
@@ -1229,25 +1296,69 @@ function buildQuestionRefsForMode(db, body, userUid = '') {
   if (sourceMix === 'yct_only') {
     const yctRefs = pickYctRefsForUnits({ rootDir: ROOT_DIR, unitNumbers: selectedUnitNums, targetCount });
     for (const yr of yctRefs) addRef('yct', yr.id, { topicSlug: yr.topicSlug, unitNumber: yr.unitNumber });
+  } else if (sourceMix === 'extra_pyq_only') {
+    const extraRefs = pickExtraPyqRefsForUnits({
+      rootDir: ROOT_DIR,
+      unitNumbers: selectedUnitNums,
+      targetCount,
+      matchScope: ['matched', 'unmatched', 'all'].includes(matchScope) ? matchScope : 'matched'
+    });
+    for (const er of extraRefs) addRef('extra_pyq', er.id);
   } else {
+    const useExtra = ['all_pyq_combined', 'all_with_extra_pyq', 'all_with_yct_and_extra'].includes(sourceMix);
+    const useYct = ['all_with_yct', 'all_with_yct_and_extra'].includes(sourceMix);
+    const useGen = !['pyq_only', 'all_pyq_combined'].includes(sourceMix);
+
     if (sourceMix !== 'generated_only') {
-      const pyqCap = sourceMix === 'all_with_yct' ? Math.ceil(targetCount * 0.45) : targetCount;
+      const pyqCap =
+        sourceMix === 'all_pyq_combined'
+          ? Math.ceil(targetCount * 0.4)
+          : sourceMix === 'all_with_extra_pyq'
+            ? Math.ceil(targetCount * 0.35)
+            : sourceMix === 'all_with_yct' || sourceMix === 'all_with_yct_and_extra'
+              ? Math.ceil(targetCount * 0.35)
+              : targetCount;
       const pyqs = db.prepare(`${pyqSql} ORDER BY RANDOM() LIMIT ?`).all(...pyqParams, pyqCap);
       for (const p of pyqs) addRef('pyq', p.id);
     }
-    if (sourceMix === 'all_with_yct' && refs.length < targetCount) {
-      const yctNeed = Math.max(1, Math.ceil(targetCount * 0.4));
+    if (useExtra && refs.length < targetCount) {
+      const extraNeed =
+        sourceMix === 'all_pyq_combined'
+          ? targetCount - refs.length
+          : Math.max(1, Math.ceil(targetCount * 0.35));
+      const extraRefs = pickExtraPyqRefsForUnits({
+        rootDir: ROOT_DIR,
+        unitNumbers: selectedUnitNums,
+        targetCount: extraNeed,
+        matchScope: 'matched'
+      });
+      for (const er of extraRefs) {
+        if (refs.length >= targetCount) break;
+        addRef('extra_pyq', er.id);
+      }
+    }
+    if (useYct && refs.length < targetCount) {
+      const yctNeed = Math.max(1, Math.ceil(targetCount * 0.3));
       const yctRefs = pickYctRefsForUnits({ rootDir: ROOT_DIR, unitNumbers: selectedUnitNums, targetCount: yctNeed });
       for (const yr of yctRefs) {
         if (refs.length >= targetCount) break;
         addRef('yct', yr.id, { topicSlug: yr.topicSlug, unitNumber: yr.unitNumber });
       }
     }
-    if (sourceMix !== 'pyq_only' && refs.length < targetCount) {
+    if (useGen && refs.length < targetCount) {
       const gen = db.prepare(`${pracSql} ORDER BY RANDOM() LIMIT ?`).all(...pracParams, targetCount - refs.length);
       for (const g of gen) addRef('practice', g.id);
     }
-    if (sourceMix === 'all_with_yct' && refs.length < targetCount) {
+    if (useExtra && refs.length < targetCount) {
+      const extraTop = pickExtraPyqRefsForUnits({
+        rootDir: ROOT_DIR,
+        unitNumbers: selectedUnitNums,
+        targetCount: targetCount - refs.length,
+        matchScope: 'matched'
+      });
+      for (const er of extraTop) addRef('extra_pyq', er.id);
+    }
+    if (useYct && refs.length < targetCount) {
       const yctTop = pickYctRefsForUnits({ rootDir: ROOT_DIR, unitNumbers: selectedUnitNums, targetCount: targetCount - refs.length });
       for (const yr of yctTop) addRef('yct', yr.id, { topicSlug: yr.topicSlug, unitNumber: yr.unitNumber });
     }
@@ -1281,6 +1392,9 @@ function buildQuestionRefsForMode(db, body, userUid = '') {
 function hydrateQuestionForExam(db, ref, includeSolutions) {
   if (ref.kind === 'yct') {
     return hydrateYctQuestion(ROOT_DIR, ref, includeSolutions);
+  }
+  if (ref.kind === 'extra_pyq') {
+    return hydrateExtraPyqQuestion(ROOT_DIR, ref, includeSolutions);
   }
   if (ref.kind === 'pyq') {
     const q = db.prepare(`SELECT * FROM pyq_questions WHERE id = ?`).get(ref.id);

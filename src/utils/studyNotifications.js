@@ -89,6 +89,7 @@ export function saveNotifState(next) {
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('ae-eee-notif-updated', { detail: { at: Date.now() } }));
+    window.dispatchEvent(new CustomEvent('ae-eee-state-changed', { detail: { kind: 'study_notif', at: Date.now() } }));
   }
   return clean;
 }

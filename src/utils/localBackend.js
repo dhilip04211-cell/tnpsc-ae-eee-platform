@@ -1,6 +1,8 @@
 import { emitSyllabusStateChanged } from './studyStore';
+import { recordExtraPyqAttempt } from './extraPyqProgress';
 
 const STORAGE_KEY = 'tnpsc_ae_eee_local_state_v1';
+const ROMAN_UNITS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 let bundlePromise = null;
 
@@ -59,12 +61,16 @@ function shuffle(arr) {
 
 async function getBundle() {
   if (!bundlePromise) {
-    bundlePromise = fetch('/data/bundle.json')
-      .then(async (res) => {
+    bundlePromise = Promise.all([
+      fetch('/data/bundle.json').then(async (res) => {
         if (!res.ok) throw new Error(`Failed to load study dataset (${res.status})`);
-        const raw = await res.json();
-        return buildIndex(raw);
-      })
+        return res.json();
+      }),
+      fetch('/data/tnpsc-extra-pyqs.json')
+        .then(async (res) => (res.ok ? res.json() : { questions: [] }))
+        .catch(() => ({ questions: [] }))
+    ])
+      .then(([raw, extraRaw]) => buildIndex(raw, Array.isArray(extraRaw?.questions) ? extraRaw.questions : []))
       .catch((err) => {
         bundlePromise = null;
         throw err;
@@ -73,7 +79,7 @@ async function getBundle() {
   return bundlePromise;
 }
 
-function buildIndex(raw) {
+function buildIndex(raw, extraPyqList = []) {
   const unitById = new Map(raw.units.map(u => [u.id, u]));
   const unitByNum = new Map(raw.units.map(u => [u.unit_number, u]));
   const topicById = new Map(raw.topics.map(t => [t.id, t]));
@@ -82,6 +88,7 @@ function buildIndex(raw) {
   const expByTopicId = new Map(raw.explanations.map(e => [e.topic_id, e]));
   const pyqById = new Map(raw.pyqQuestions.map(q => [q.id, q]));
   const practiceById = new Map(raw.practiceQuestions.map(q => [q.id, q]));
+  const extraPyqById = new Map(extraPyqList.map(q => [String(q.id), q]));
 
   const subtopicsByTopic = new Map();
   for (const s of raw.subtopics) {
@@ -123,6 +130,8 @@ function buildIndex(raw) {
 
   return {
     ...raw,
+    extraPyqList,
+    extraPyqById,
     unitById,
     unitByNum,
     topicById,
@@ -307,6 +316,51 @@ function hydrateQuestionForExam(bundle, ref, includeSolutions) {
       base.correctOption = q.verified_answer;
       base.verificationStatus = q.verification_status;
       base.explanation = q.explanation;
+    }
+    return base;
+  }
+
+  if (ref.kind === 'extra_pyq') {
+    const q = bundle.extraPyqById?.get(String(ref.id));
+    if (!q) return null;
+    const unitNum = q.inSyllabus === false ? null : Number(q.unitNumber || 0) || null;
+    const roman = unitNum ? ROMAN_UNITS[unitNum] || '' : '';
+    const base = {
+      key: `extra_pyq-${q.id}`,
+      kind: 'extra_pyq',
+      id: String(q.id),
+      sourceLabel: `${q.paperLabel || 'Drive PYQ'}${q.inSyllabus === false ? ' (Unmatched)' : ''}`,
+      questionText: String(q.questionText || ''),
+      hasDiagram: Boolean(q.hasDiagram),
+      diagramDescription: '',
+      diagramImagePath: '',
+      options: q.options || {},
+      sources: [
+        {
+          exam_year: q.examYear || q.paperLabel,
+          paper_code: q.paperCode || '',
+          question_number: q.questionNumber,
+          pdf_page: q.pdfPage,
+          paperSlug: q.paperSlug,
+          driveFileId: q.driveFileId
+        }
+      ],
+      mappings: unitNum
+        ? [
+            {
+              unit_id: unitNum,
+              unit_number: unitNum,
+              roman_numeral: roman,
+              topic_id: 0,
+              topic_title: q.paperLabel || `Unit ${roman}`
+            }
+          ]
+        : []
+    };
+    if (includeSolutions) {
+      base.correctOption = String(q.verifiedAnswer || q.pdfTick || '').toUpperCase() || null;
+      base.verificationStatus = q.verificationStatus || 'verified';
+      base.explanation = String(q.explanation || '');
     }
     return base;
   }
@@ -1165,33 +1219,102 @@ export const localBackend = {
       year,
       unitNumbers = [],
       count = 25,
-      sourceMix = 'mixed'
+      sourceMix = 'mixed',
+      paperSlug = '',
+      matchScope = 'matched'
     } = config;
 
     const refs = [];
     const addRef = (kind, id) => {
-      if (!refs.some(r => r.kind === kind && r.id === id)) refs.push({ kind, id });
+      if (!refs.some(r => r.kind === kind && String(r.id) === String(id))) refs.push({ kind, id });
+    };
+
+    const pickExtraForUnits = (uNums, need, scope = 'matched') => {
+      const allowed = uNums.length > 0 ? new Set(uNums.map(Number)) : null;
+      const pool = (bundle.extraPyqList || []).filter((q) => {
+        if (scope === 'matched' && q.inSyllabus === false) return false;
+        if (scope === 'unmatched' && q.inSyllabus !== false) return false;
+        if (scope !== 'unmatched' && allowed && !allowed.has(Number(q.unitNumber))) return false;
+        return Boolean((q.verifiedAnswer || q.pdfTick) && q.options && Object.keys(q.options).length >= 2);
+      });
+      return shuffle(pool).slice(0, need).map((q) => String(q.id));
     };
 
     let title = 'Practice Test';
     let durationSeconds = 1200;
 
-    if (mode === 'full_mock') {
+    if (mode === 'drive_pyq' && paperSlug) {
+      const scope = ['matched', 'unmatched', 'all'].includes(matchScope) ? matchScope : 'all';
+      const driveItems = (bundle.extraPyqList || [])
+        .filter((q) => {
+          if (q.paperSlug !== String(paperSlug)) return false;
+          if (scope === 'matched' && q.inSyllabus === false) return false;
+          if (scope === 'unmatched' && q.inSyllabus !== false) return false;
+          return Boolean(q.options && Object.keys(q.options).length >= 2);
+        })
+        .sort((a, b) => Number(a.questionNumber || 0) - Number(b.questionNumber || 0));
+      driveItems.forEach(q => addRef('extra_pyq', String(q.id)));
+      const scopeLabel = scope === 'matched' ? 'Matched' : scope === 'unmatched' ? 'Unmatched' : 'All Questions';
+      title = `TNPSC Drive PYQ Paper (${paperSlug} · ${scopeLabel} · ${refs.length} Qs)`;
+      durationSeconds = Math.max(15, refs.length) * 54;
+    } else if (mode === 'full_mock') {
+      const useExtra = ['extra_pyq_only', 'all_pyq_combined', 'all_with_extra_pyq', 'all_with_yct_and_extra'].includes(sourceMix);
+      const useCore = !['generated_only', 'yct_only', 'extra_pyq_only'].includes(sourceMix);
+      const useGen = !['pyq_only', 'yct_only', 'extra_pyq_only', 'all_pyq_combined'].includes(sourceMix);
+
       for (const u of bundle.units) {
         const target = u.question_weightage;
-        const unitPyqs = shuffle(
-          bundle.pyqQuestions.filter(pq => {
-            if (!pq.verified_answer) return false;
-            return (bundle.mappingsByPyq.get(pq.id) || []).some(m => m.unit_id === u.id && m.is_primary === 1);
-          })
-        ).slice(0, target);
-        unitPyqs.forEach(p => addRef('pyq', p.id));
+        const unitStartLen = refs.length;
+        const pyqTarget = !useCore
+          ? 0
+          : sourceMix === 'pyq_only'
+            ? target
+            : sourceMix === 'all_pyq_combined'
+              ? Math.ceil(target * 0.4)
+              : ['all_with_extra_pyq', 'all_with_yct_and_extra', 'all_with_yct'].includes(sourceMix)
+                ? Math.ceil(target * 0.35)
+                : Math.ceil(target * 0.7);
 
-        const remaining = target - unitPyqs.length;
-        if (remaining > 0) {
+        if (pyqTarget > 0) {
+          shuffle(
+            bundle.pyqQuestions.filter(pq => {
+              if (!pq.verified_answer) return false;
+              return (bundle.mappingsByPyq.get(pq.id) || []).some(m => m.unit_id === u.id && m.is_primary === 1);
+            })
+          ).slice(0, pyqTarget).forEach(p => {
+            if (refs.length - unitStartLen < target) addRef('pyq', p.id);
+          });
+        }
+
+        if (useExtra && refs.length - unitStartLen < target) {
+          const extraNeed =
+            sourceMix === 'extra_pyq_only'
+              ? target
+              : sourceMix === 'all_pyq_combined'
+                ? target - (refs.length - unitStartLen)
+                : Math.max(1, Math.ceil(target * 0.35));
+          pickExtraForUnits([u.unit_number], extraNeed, 'matched').forEach(eid => {
+            if (refs.length - unitStartLen < target) addRef('extra_pyq', eid);
+          });
+        }
+
+        if (useGen && refs.length - unitStartLen < target) {
           shuffle(bundle.practiceQuestions.filter(g => g.unit_id === u.id))
-            .slice(0, remaining)
+            .slice(0, target - (refs.length - unitStartLen))
             .forEach(g => addRef('practice', g.id));
+        }
+
+        if (useCore && refs.length - unitStartLen < target) {
+          shuffle(
+            bundle.pyqQuestions.filter(pq => {
+              if (!pq.verified_answer) return false;
+              return (bundle.mappingsByPyq.get(pq.id) || []).some(m => m.unit_id === u.id);
+            })
+          ).slice(0, target - (refs.length - unitStartLen)).forEach(p => addRef('pyq', p.id));
+        }
+        if (useExtra && refs.length - unitStartLen < target) {
+          pickExtraForUnits([u.unit_number], target - (refs.length - unitStartLen), 'matched')
+            .forEach(eid => addRef('extra_pyq', eid));
         }
       }
       refs.splice(200);
@@ -1238,6 +1361,12 @@ export const localBackend = {
           : mode === 'mixed' && Array.isArray(unitNumbers) && unitNumbers.length > 0
             ? unitNumbers.map(n => bundle.unitByNum.get(Number(n))?.id).filter(Boolean)
             : [];
+      const selectedUnitNums =
+        mode === 'unit' && unitNumber
+          ? [Number(unitNumber)]
+          : mode === 'mixed' && Array.isArray(unitNumbers) && unitNumbers.length > 0
+            ? unitNumbers.map(Number)
+            : [];
 
       let pyqPool = bundle.pyqQuestions.filter(pq => Boolean(pq.verified_answer));
       let pracPool = [...bundle.practiceQuestions];
@@ -1256,11 +1385,39 @@ export const localBackend = {
         pracPool = pracPool.filter(g => idSet.has(g.unit_id));
       }
 
-      if (sourceMix !== 'generated_only') {
-        shuffle(pyqPool).slice(0, targetCount).forEach(p => addRef('pyq', p.id));
-      }
-      if (sourceMix !== 'pyq_only' && refs.length < targetCount) {
-        shuffle(pracPool).slice(0, targetCount - refs.length).forEach(g => addRef('practice', g.id));
+      if (sourceMix === 'extra_pyq_only') {
+        pickExtraForUnits(selectedUnitNums, targetCount, 'matched').forEach(eid => addRef('extra_pyq', eid));
+      } else {
+        const useExtra = ['all_pyq_combined', 'all_with_extra_pyq', 'all_with_yct_and_extra'].includes(sourceMix);
+        const useGen = !['pyq_only', 'all_pyq_combined'].includes(sourceMix);
+
+        if (sourceMix !== 'generated_only') {
+          const coreCap =
+            sourceMix === 'all_pyq_combined'
+              ? Math.ceil(targetCount * 0.45)
+              : sourceMix === 'all_with_extra_pyq'
+                ? Math.ceil(targetCount * 0.4)
+                : sourceMix === 'all_with_yct_and_extra'
+                  ? Math.ceil(targetCount * 0.35)
+                  : targetCount;
+          shuffle(pyqPool).slice(0, coreCap).forEach(p => addRef('pyq', p.id));
+        }
+
+        if (useExtra && refs.length < targetCount) {
+          const extraNeed =
+            sourceMix === 'all_pyq_combined'
+              ? targetCount - refs.length
+              : Math.max(1, Math.ceil(targetCount * 0.4));
+          pickExtraForUnits(selectedUnitNums, extraNeed, 'matched').forEach(eid => addRef('extra_pyq', eid));
+        }
+
+        if (useGen && refs.length < targetCount) {
+          shuffle(pracPool).slice(0, targetCount - refs.length).forEach(g => addRef('practice', g.id));
+        }
+
+        if (useExtra && refs.length < targetCount) {
+          pickExtraForUnits(selectedUnitNums, targetCount - refs.length, 'matched').forEach(eid => addRef('extra_pyq', eid));
+        }
       }
 
       if (mode === 'subtopic' && subtopicId && refs.length < 5) {
@@ -1457,6 +1614,10 @@ export const localBackend = {
           unitStats.get(pm.unit_id).incorrect += 1;
           topicStats.get(pm.topic_id).incorrect += 1;
         }
+      }
+
+      if (q.kind === 'extra_pyq') {
+        recordExtraPyqAttempt(String(q.id), selected, Boolean(isCorrect));
       }
 
       state.attempts.push({

@@ -16,6 +16,7 @@ import {
 import { api } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import YctPracticePanel from '../components/YctPracticePanel';
+import { PYQ_NEW_PAPERS } from '../data/pyqDrivePapers';
 
 export default function PracticePage() {
   const navigate = useNavigate();
@@ -33,7 +34,8 @@ export default function PracticePage() {
   const [selectedUnit, setSelectedUnit] = useState('1');
   const [selectedTopic, setSelectedTopic] = useState('');
   const [selectedSubtopic, setSelectedSubtopic] = useState('');
-  const [selectedYear, setSelectedYear] = useState('2024');
+  const [selectedYear, setSelectedYear] = useState('core:2024');
+  const [driveMatchScope, setDriveMatchScope] = useState('matched');
   const [mixedUnits, setMixedUnits] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   const [questionCount, setQuestionCount] = useState(25);
   const [sourceMix, setSourceMix] = useState('mixed');
@@ -110,10 +112,14 @@ export default function PracticePage() {
             <label>
               <span>Question Source Pool:</span>
               <select value={sourceMix} onChange={e => setSourceMix(e.target.value)}>
-                <option value="mixed">Original PYQs + Generated Practice (Labelled)</option>
-                <option value="all_with_yct">PYQs + Generated + YCT Vol-I &amp; II (15,662 Qs)</option>
+                <option value="mixed">Core PYQs + Generated Practice (Labelled)</option>
+                <option value="all_pyq_combined">All 10 PYQ Papers Combined (Core 600 + 7 Drive Matched)</option>
+                <option value="extra_pyq_only">7 Drive PYQs Only (Matched · 1,268 Qs)</option>
+                <option value="all_with_extra_pyq">Core PYQs + 7 Drive PYQs + Generated Practice</option>
+                <option value="all_with_yct_and_extra">Everything (Core + 7 Drive + Generated + YCT)</option>
+                <option value="all_with_yct">Core PYQs + Generated + YCT Vol-I &amp; II (15,662 Qs)</option>
                 <option value="yct_only">YCT Vol-I &amp; II Questions Only</option>
-                <option value="pyq_only">Original PYQs Only (2024–2026)</option>
+                <option value="pyq_only">Core Original PYQs Only (2024–2026)</option>
                 <option value="generated_only">Generated Syllabus Questions Only</option>
               </select>
             </label>
@@ -200,23 +206,49 @@ export default function PracticePage() {
           </div>
         </div>
 
-        {/* 4. Year-wise PYQ Practice */}
+        {/* 4. Official PYQ Paper (Core 3 + 7 Drive Papers) */}
         <div className="mode-card">
           <div className="mode-icon bg-indigo"><Calendar size={20} /></div>
           <div className="mode-body">
-            <h3>4. Year-Wise Original PYQ Paper</h3>
-            <p>Attempt a complete official 200-question paper under timed CBT exam conditions.</p>
-            <div className="mode-controls">
+            <h3>4. Complete Official PYQ Paper (10 Papers)</h3>
+            <p>Attempt any of the 3 Core Code 400 papers or 7 Drive PYQ booklets under timed CBT exam conditions.</p>
+            <div className="mode-controls" style={{ flexWrap: 'wrap' }}>
               <select value={selectedYear} onChange={e => setSelectedYear(e.target.value)}>
-                <option value="2024">2024 Code 400 Paper</option>
-                <option value="2025">2025 Code 400 Paper</option>
-                <option value="2026">2026 Code 400 Paper</option>
+                <optgroup label="Core Code 400 (3 Papers)">
+                  <option value="core:2024">2024 Code 400 Paper (200 Qs)</option>
+                  <option value="core:2025">2025 Code 400 Paper (200 Qs)</option>
+                  <option value="core:2026">2026 Code 400 Paper (200 Qs)</option>
+                </optgroup>
+                <optgroup label="7 Drive PYQ Papers">
+                  {PYQ_NEW_PAPERS.map(p => (
+                    <option key={p.slug} value={`drive:${p.slug}`}>
+                      {p.shortLabel} ({p.paperCode})
+                    </option>
+                  ))}
+                </optgroup>
               </select>
+              {selectedYear.startsWith('drive:') && (
+                <select value={driveMatchScope} onChange={e => setDriveMatchScope(e.target.value)}>
+                  <option value="matched">Syllabus Matched Only</option>
+                  <option value="all">All 200 Qs</option>
+                </select>
+              )}
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 disabled={launching}
-                onClick={() => startTest({ mode: 'year_pyq', year: Number(selectedYear) })}
+                onClick={() => {
+                  if (selectedYear.startsWith('drive:')) {
+                    startTest({
+                      mode: 'drive_pyq',
+                      paperSlug: selectedYear.slice(6),
+                      matchScope: driveMatchScope
+                    });
+                  } else {
+                    const yr = Number(selectedYear.replace('core:', ''));
+                    startTest({ mode: 'year_pyq', year: yr });
+                  }
+                }}
               >
                 Start Paper
               </button>
@@ -371,6 +403,62 @@ export default function PracticePage() {
           </div>
         </div>
       </div>
+
+      {/* Quick Launch: 7 Drive PYQ Papers */}
+      <section className="panel-card mt-24">
+        <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <h3><Calendar size={18} /> 7 Drive PYQ Papers — Direct Mock Tests</h3>
+            <p className="muted-text" style={{ margin: '4px 0 0' }}>
+              Launch any booklet individually or use the Question Source Pool dropdown above to mix them with Core 600 PYQs.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <select value={driveMatchScope} onChange={e => setDriveMatchScope(e.target.value)} aria-label="Drive paper question filter">
+              <option value="matched">Matched Only</option>
+              <option value="all">All 200 Qs</option>
+            </select>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={launching}
+              onClick={() => startTest({ mode: 'mixed', unitNumbers: mixedUnits, count: questionCount, sourceMix: 'all_pyq_combined' })}
+            >
+              <Shuffle size={14} /> Mix All 10 PYQ Papers ({questionCount} Qs)
+            </button>
+          </div>
+        </div>
+        <div className="drive-mock-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12, marginTop: 12 }}>
+          {PYQ_NEW_PAPERS.map((paper) => (
+            <div
+              key={paper.slug}
+              style={{
+                border: '1px solid var(--border-color, #e2e8f0)',
+                borderRadius: 10,
+                padding: 12,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 8,
+                background: 'var(--card-bg, #fff)'
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>{paper.shortLabel}</div>
+                <div className="muted-text" style={{ fontSize: 12, marginTop: 2 }}>{paper.category}</div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={launching}
+                onClick={() => startTest({ mode: 'drive_pyq', paperSlug: paper.slug, matchScope: driveMatchScope })}
+              >
+                <Play size={13} /> Start ({driveMatchScope === 'matched' ? 'Matched' : 'All'})
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* History */}
       <section className="panel-card mt-24">

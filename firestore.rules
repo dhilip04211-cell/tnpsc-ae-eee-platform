@@ -41,6 +41,7 @@ service cloud.firestore {
       return stats is map
         && stats.keys().hasOnly([
           'yctDone',
+          'extraPyqDone',
           'yctNotesRead',
           'videosWatched',
           'mistakesCount',
@@ -58,6 +59,7 @@ service cloud.firestore {
           'updatedAt',
           'workspaceStore',
           'syllabusLocalState',
+          'extraPyqProgress',
           'yctProgress',
           'yctNotesProgress',
           'videoProgress',
@@ -101,7 +103,7 @@ service cloud.firestore {
         && docData.version is number
         && docData.version >= 1
         && docData.version <= 100
-        && docData.backupType in ['manual', 'auto_daily']
+        && docData.backupType in ['manual', 'auto_daily', 'live']
         && isDateKey(docData.backupDateKey)
         && isOptionalDateKey(docData.autoBackupDateKey)
         && docData.autoBackupEnabled is bool

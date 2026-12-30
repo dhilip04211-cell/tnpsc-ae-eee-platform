@@ -6,6 +6,7 @@ import {
 } from './studyStore';
 
 export const YCT_PROGRESS_KEY = 'ae_eee_yct1_progress_v1';
+export const EXTRA_PYQ_PROGRESS_KEY = 'ae_eee_extra_pyq_progress_v1';
 export const YCT_NOTES_KEY = 'ae_eee_yct_notes_v1';
 export const VIDEO_PROGRESS_KEY = 'ae_eee_unit5_videos_v1';
 export const EXTRA_VIDEO_PROGRESS_KEY = 'ae_eee_extra_videos_v1';
@@ -15,6 +16,7 @@ export const SMART_PLAN_KEY = 'ae_eee_smart_plan_v1';
 export const NOTIF_BACKUP_KEY = 'ae_eee_study_notif_v1';
 export const MONITOR_BACKUP_KEY = 'ae_eee_study_monitor_v1';
 export const STUDY_EXTRAS_BACKUP_KEY = 'ae_eee_study_extras_v1';
+export const AU_LINKS_BM_KEY = 'ae_eee_au_links_bm_v1';
 export const THEME_KEY = 'ae_theme';
 
 const ACTIVE_UID_KEY = 'ae_eee_active_uid_v1';
@@ -67,6 +69,7 @@ export function emitAccountSwitched(uid = '') {
 export function snapshotAllStudyData(workspaceStoreOverride = null) {
   const workspaceStore = workspaceStoreOverride || readJson(WORKSPACE_STORE_KEY, createDefaultWorkspaceStore());
   const syllabusLocalState = readJson(SYLLABUS_LOCAL_KEY, null);
+  const extraPyqProgress = readJson(EXTRA_PYQ_PROGRESS_KEY, { attempts: {}, bookmarks: {}, revision: {} });
   const yctProgress = readJson(YCT_PROGRESS_KEY, { answers: {}, bookmarks: {} });
   const yctNotesProgress = readJson(YCT_NOTES_KEY, { readPages: {}, bookmarks: {} });
   const videoProgress = readJson(VIDEO_PROGRESS_KEY, {
@@ -85,6 +88,7 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
   const studyNotif = readJson(NOTIF_BACKUP_KEY, null);
   const studyMonitor = readJson(MONITOR_BACKUP_KEY, null);
   const studyExtras = readJson(STUDY_EXTRAS_BACKUP_KEY, null);
+  const auLinkBookmarks = readJson(AU_LINKS_BM_KEY, null);
   let theme = 'light';
   try {
     theme = localStorage.getItem(THEME_KEY) || 'light';
@@ -98,6 +102,11 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
       ...(workspaceStore || {})
     },
     syllabusLocalState,
+    extraPyqProgress: {
+      attempts: extraPyqProgress?.attempts || {},
+      bookmarks: extraPyqProgress?.bookmarks || {},
+      revision: extraPyqProgress?.revision || {}
+    },
     yctProgress: {
       answers: yctProgress?.answers || {},
       bookmarks: yctProgress?.bookmarks || {}
@@ -133,7 +142,8 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
         : {}),
       ...(studyNotif && typeof studyNotif === 'object' ? { notifications: studyNotif } : {}),
       ...(studyMonitor && typeof studyMonitor === 'object' ? { studyMonitor } : {}),
-      ...(studyExtras && typeof studyExtras === 'object' ? { studyExtras } : {})
+      ...(studyExtras && typeof studyExtras === 'object' ? { studyExtras } : {}),
+      ...(auLinkBookmarks && typeof auLinkBookmarks === 'object' ? { auLinkBookmarks } : {})
     },
     theme: theme === 'dark' ? 'dark' : 'light'
   };
@@ -141,6 +151,8 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
 
 export function hasAnyStudyData(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') return false;
+  const extraPyqDone = Object.keys(snapshot.extraPyqProgress?.attempts || {}).length;
+  const extraPyqBm = Object.keys(snapshot.extraPyqProgress?.bookmarks || {}).length;
   const yctAns = Object.keys(snapshot.yctProgress?.answers || {}).length;
   const yctBm = Object.keys(snapshot.yctProgress?.bookmarks || {}).length;
   const notesRead = Object.keys(snapshot.yctNotesProgress?.readPages || {}).length;
@@ -154,8 +166,15 @@ export function hasAnyStudyData(snapshot) {
   const driveReads = Object.keys(snapshot.workspaceStore?.readingProgress || {}).length;
   const driveNotes = (snapshot.workspaceStore?.notes || []).length;
   const driveBm = (snapshot.workspaceStore?.driveBookmarks || []).length;
+  const auBm = Object.keys(snapshot.smartPlan?.auLinkBookmarks || {}).length;
+  const traps = (snapshot.smartPlan?.studyExtras?.traps || []).length;
+  const postMortems = Object.keys(snapshot.smartPlan?.studyExtras?.mockPostMortems || {}).length;
+  const sessions = (snapshot.smartPlan?.studyMonitor?.completedSessions || []).length;
+  const planDays = Object.keys(snapshot.smartPlan?.completedByDate || {}).length;
   return (
-    yctAns +
+    extraPyqDone +
+      extraPyqBm +
+      yctAns +
       yctBm +
       notesRead +
       notesBm +
@@ -167,7 +186,12 @@ export function hasAnyStudyData(snapshot) {
       sylProgress +
       driveReads +
       driveNotes +
-      driveBm >
+      driveBm +
+      auBm +
+      traps +
+      postMortems +
+      sessions +
+      planDays >
     0
   );
 }
@@ -220,6 +244,11 @@ export function applyStudySnapshot(snapshot, uid = '') {
   } else {
     localStorage.removeItem(SYLLABUS_LOCAL_KEY);
   }
+  writeJson(EXTRA_PYQ_PROGRESS_KEY, {
+    attempts: safe.extraPyqProgress?.attempts || {},
+    bookmarks: safe.extraPyqProgress?.bookmarks || {},
+    revision: safe.extraPyqProgress?.revision || {}
+  });
   writeJson(YCT_PROGRESS_KEY, {
     answers: safe.yctProgress?.answers || {},
     bookmarks: safe.yctProgress?.bookmarks || {}
@@ -264,6 +293,9 @@ export function applyStudySnapshot(snapshot, uid = '') {
     if (safe.smartPlan.studyExtras && typeof safe.smartPlan.studyExtras === 'object') {
       writeJson(STUDY_EXTRAS_BACKUP_KEY, safe.smartPlan.studyExtras);
     }
+    if (safe.smartPlan.auLinkBookmarks && typeof safe.smartPlan.auLinkBookmarks === 'object') {
+      writeJson(AU_LINKS_BM_KEY, safe.smartPlan.auLinkBookmarks);
+    }
   }
   if (safe.theme === 'dark' || safe.theme === 'light') {
     try {
@@ -283,6 +315,7 @@ export function applyStudySnapshot(snapshot, uid = '') {
 export function clearActiveStudyKeys() {
   writeJson(WORKSPACE_STORE_KEY, createDefaultWorkspaceStore());
   localStorage.removeItem(SYLLABUS_LOCAL_KEY);
+  localStorage.removeItem(EXTRA_PYQ_PROGRESS_KEY);
   localStorage.removeItem(YCT_PROGRESS_KEY);
   localStorage.removeItem(YCT_NOTES_KEY);
   localStorage.removeItem(VIDEO_PROGRESS_KEY);
@@ -293,6 +326,7 @@ export function clearActiveStudyKeys() {
   localStorage.removeItem(NOTIF_BACKUP_KEY);
   localStorage.removeItem(MONITOR_BACKUP_KEY);
   localStorage.removeItem(STUDY_EXTRAS_BACKUP_KEY);
+  localStorage.removeItem(AU_LINKS_BM_KEY);
   setActiveAccountUid('');
   emitSyllabusStateChanged('restore');
   emitAccountSwitched('');

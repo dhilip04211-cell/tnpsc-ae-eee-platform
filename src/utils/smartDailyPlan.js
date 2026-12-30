@@ -2,6 +2,7 @@ import { SMART_PLAN_KEY } from './accountStorage';
 import { getLocalDateKey } from './studyGoals';
 import { getMistakeSummary } from './mistakeNotebook';
 import { getNoteDeepLink } from './yctNotesMap';
+import { emitSyllabusStateChanged } from './studyStore';
 
 const DURATION_PRESETS = {
   15: { label: '15 min Quick', mistakes: 4, drill: 6, formulas: 3, notes: 2 },
@@ -15,6 +16,7 @@ export function loadSmartPlanState() {
     const parsed = raw ? JSON.parse(raw) : null;
     const durationMin = [15, 20, 30].includes(Number(parsed?.durationMin)) ? Number(parsed.durationMin) : 20;
     return {
+      ...(parsed && typeof parsed === 'object' ? parsed : {}),
       durationMin,
       completedByDate: parsed?.completedByDate && typeof parsed.completedByDate === 'object' ? parsed.completedByDate : {}
     };
@@ -25,10 +27,17 @@ export function loadSmartPlanState() {
 
 function saveSmartPlanState(state) {
   try {
-    localStorage.setItem(SMART_PLAN_KEY, JSON.stringify(state));
+    const prevRaw = localStorage.getItem(SMART_PLAN_KEY);
+    const prev = prevRaw ? JSON.parse(prevRaw) : {};
+    const merged = {
+      ...(prev && typeof prev === 'object' ? prev : {}),
+      ...state
+    };
+    localStorage.setItem(SMART_PLAN_KEY, JSON.stringify(merged));
   } catch {
     // ignore storage errors
   }
+  emitSyllabusStateChanged('smart_plan');
 }
 
 export function setSmartPlanDuration(durationMin) {

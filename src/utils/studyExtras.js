@@ -55,6 +55,7 @@ const DEFAULT_EXTRAS = {
 export function emitStudyExtrasUpdated() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('ae-eee-extras-updated', { detail: { at: Date.now() } }));
+    window.dispatchEvent(new CustomEvent('ae-eee-state-changed', { detail: { kind: 'study_extras', at: Date.now() } }));
   }
 }
 

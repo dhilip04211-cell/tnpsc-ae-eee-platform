@@ -65,6 +65,7 @@ function pruneDateMap(m = {}, keepDays = 21) {
 export function emitMonitorUpdated() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('ae-eee-monitor-updated', { detail: { at: Date.now() } }));
+    window.dispatchEvent(new CustomEvent('ae-eee-state-changed', { detail: { kind: 'study_monitor', at: Date.now() } }));
   }
 }
 

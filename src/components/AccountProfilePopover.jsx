@@ -76,11 +76,11 @@ export default function AccountProfilePopover() {
     setBusyAction('backup');
     setStatusMsg('');
     try {
-      const res = await ws.backupToFirebase({ isAutoDaily: false });
+      const res = await ws.backupToFirebase({ isLiveSync: false });
       const kb = Math.max(1, Math.round((res?.sizeBytes || 0) / 1024));
-      setStatusMsg(`Whole app backed up to Firebase (${kb} KB).`);
+      setStatusMsg(`Synced live to Firebase (${kb} KB).`);
     } catch (err) {
-      setStatusMsg(err?.message || 'Backup could not complete right now.');
+      setStatusMsg(err?.message || 'Sync could not complete right now.');
     } finally {
       setBusyAction('');
     }
@@ -150,7 +150,7 @@ export default function AccountProfilePopover() {
   const statusTone =
     ws.syncStatus === 'syncing'
       ? 'syncing'
-      : ws.backedUpToday
+      : ws.syncStatus === 'live' || ws.syncStatus === 'synced'
         ? 'synced'
         : ws.syncStatus === 'error'
           ? 'warn'
@@ -201,26 +201,28 @@ export default function AccountProfilePopover() {
           <div className="acct-sync-grid">
             <div className="acct-sync-box">
               <span className="acct-sync-label">
-                {ws.backedUpToday ? (
+                {ws.syncStatus === 'live' || ws.syncStatus === 'synced' ? (
                   <CheckCircle2 size={13} className="text-success" />
                 ) : (
                   <Cloud size={13} className="text-primary" />
                 )}
-                Firebase Backup
+                Last Live Sync
               </span>
               <strong>{formatRelTime(ws.lastBackupAt)}</strong>
             </div>
             <div className="acct-sync-box">
               <span className="acct-sync-label">
                 <CalendarCheck size={13} className="text-primary" />
-                Daily Auto
+                Multi-Device
               </span>
               <strong>
                 {!ws.autoBackupEnabled
                   ? 'Paused'
-                  : ws.backedUpToday
-                    ? 'Done Today'
-                    : 'Pending'}
+                  : !ws.isOnline
+                    ? 'Offline'
+                    : ws.syncStatus === 'syncing'
+                      ? 'Syncing…'
+                      : 'Live'}
               </strong>
             </div>
           </div>
@@ -228,7 +230,7 @@ export default function AccountProfilePopover() {
           <div className="acct-warn-note" style={{ background: 'var(--surface-alt)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}>
             <Database size={14} className="text-primary" />
             <span>
-              Auto backup runs once per day. Tap below anytime to back up the whole app immediately.
+              Live sync is enabled: progress from all devices logged into this Google account merges automatically in real time without erasing either device.
             </span>
           </div>
 
@@ -246,7 +248,16 @@ export default function AccountProfilePopover() {
               ) : (
                 <RefreshCw size={15} />
               )}
-              <span>{ws.isOnline ? 'Backup Whole App Now' : 'Offline — Connect to Backup'}</span>
+              <span>{ws.isOnline ? 'Sync All Devices Now' : 'Offline — Queued for Live Sync'}</span>
+            </button>
+
+            <button
+              type="button"
+              className="acct-action-btn"
+              onClick={ws.toggleAutoBackup}
+            >
+              <Cloud size={15} />
+              <span>{ws.autoBackupEnabled ? 'Pause Live Sync' : 'Resume Live Sync'}</span>
             </button>
 
             <button

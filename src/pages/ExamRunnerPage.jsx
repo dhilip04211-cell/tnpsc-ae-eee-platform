@@ -460,14 +460,14 @@ export default function ExamRunnerPage() {
               const sel = answers[q.key];
               const isCorrect = sel && q.correctOption === sel;
               const spentSec = qTimes[q.key] || 0;
-              const unitNum = q.mappings?.[0]?.unit_number || 1;
-              const noteLink = getNoteDeepLink({ unitNumber: unitNum });
+              const unitNum = q.mappings?.[0]?.unit_number || null;
+              const noteLink = unitNum ? getNoteDeepLink({ unitNumber: unitNum }) : null;
               return (
                 <div key={q.key} className="pyq-card">
                   <div className="pyq-card-header">
                     <div className="pyq-meta-left">
                       <span className="q-index-pill">Q{questions.indexOf(q) + 1}</span>
-                      <span className={`badge ${q.kind === 'pyq' ? 'badge-blue' : q.kind === 'yct' ? 'badge-amber' : 'badge-purple'}`}>
+                      <span className={`badge ${q.kind === 'pyq' || q.kind === 'extra_pyq' ? 'badge-blue' : q.kind === 'yct' ? 'badge-amber' : 'badge-purple'}`}>
                         {q.sourceLabel}
                       </span>
                       {spentSec > 0 && (
@@ -512,9 +512,11 @@ export default function ExamRunnerPage() {
                   <div className="pyq-solution-box">
                     <div className="solution-head-row">
                       <strong>Correct Answer: Option ({q.correctOption || 'Unverified'})</strong>
-                      <Link to={noteLink} className="btn btn-sm btn-secondary">
-                        <FileText size={13} /> Read Concept (Unit {unitNum} Notes)
-                      </Link>
+                      {noteLink && (
+                        <Link to={noteLink} className="btn btn-sm btn-secondary">
+                          <FileText size={13} /> Read Concept (Unit {unitNum} Notes)
+                        </Link>
+                      )}
                     </div>
                     <MathText text={q.explanation} />
                   </div>
@@ -633,7 +635,7 @@ export default function ExamRunnerPage() {
         <div className="cbt-question-pane">
           <div className="cbt-q-header">
             <span className="q-index-pill">Question {currentIdx + 1}</span>
-            <span className={`badge ${q.kind === 'pyq' ? 'badge-blue' : q.kind === 'yct' ? 'badge-amber' : 'badge-purple'}`}>
+            <span className={`badge ${q.kind === 'pyq' || q.kind === 'extra_pyq' ? 'badge-blue' : q.kind === 'yct' ? 'badge-amber' : 'badge-purple'}`}>
               {q.sourceLabel}
             </span>
             {q.sources?.[0] && (

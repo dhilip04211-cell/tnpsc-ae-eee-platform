@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   ExternalLink,
@@ -7,6 +7,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { ANNA_UNIVERSITY_POWER_LINKS } from '../data/powerSystemLabData';
+import { emitSyllabusStateChanged } from '../utils/studyStore';
 
 const BM_KEY = 'ae_eee_au_links_bm_v1';
 
@@ -24,6 +25,16 @@ export default function AnnaUniversityLinksPanel({ onOpenPowerLab }) {
   const [search, setSearch] = useState('');
   const [bookmarks, setBookmarks] = useState(() => loadBookmarks());
 
+  useEffect(() => {
+    const sync = () => setBookmarks(loadBookmarks());
+    window.addEventListener('ae-eee-account-switched', sync);
+    window.addEventListener('ae-eee-state-changed', sync);
+    return () => {
+      window.removeEventListener('ae-eee-account-switched', sync);
+      window.removeEventListener('ae-eee-state-changed', sync);
+    };
+  }, []);
+
   const toggleBm = (id) => {
     setBookmarks((prev) => {
       const next = { ...prev };
@@ -34,6 +45,7 @@ export default function AnnaUniversityLinksPanel({ onOpenPowerLab }) {
       } catch {
         // ignore storage quota
       }
+      emitSyllabusStateChanged('au_links');
       return next;
     });
   };

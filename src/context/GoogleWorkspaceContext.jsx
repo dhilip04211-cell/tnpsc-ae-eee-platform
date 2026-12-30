@@ -37,10 +37,10 @@ import {
 import {
   testConnection,
   getLocalDayKey,
-  getLocalAutoBackupDay,
   getLocalAutoBackupEnabled,
   setLocalAutoBackupEnabled,
   fetchFirebaseBackup,
+  subscribeFirebaseBackup,
   saveFirebaseBackup,
   buildBackupStats
 } from '../utils/firebaseBackup';
@@ -75,7 +75,7 @@ function normalizeFirebaseErrorMessage(err) {
     lower.includes('could not reach cloud firestore') ||
     lower.includes('backend didn\'t respond')
   ) {
-    return 'Cloud Firestore is temporarily unreachable. Your study progress is saved locally and will auto-backup once today when connected.';
+    return 'Cloud Firestore is temporarily unreachable. Your progress is saved locally and will sync live when connected.';
   }
   return raw;
 }
@@ -109,11 +109,15 @@ export function GoogleWorkspaceProvider({ children }) {
   const userRef = useRef(user);
   const storeRef = useRef(store);
   const tokenRef = useRef(accessToken);
-  const autoBackupInFlightRef = useRef(false);
   const autoBackupEnabledRef = useRef(true);
   const autoBackupDateKeyRef = useRef('');
   const suppressNextSyncRef = useRef(false);
+  const applyingRemoteRef = useRef(false);
   const hydratingUidRef = useRef('');
+  const liveSyncTimerRef = useRef(null);
+  const dirtyPendingRef = useRef(false);
+  const lastRemoteSigRef = useRef('');
+  const liveSyncInFlightRef = useRef(false);
 
   useEffect(() => {
     userRef.current = user;
@@ -187,90 +191,126 @@ export function GoogleWorkspaceProvider({ children }) {
     return false;
   }, []);
 
+  const computeSnapshotSig = useCallback((snap) => {
+    try {
+      const ws = snap?.workspaceStore || {};
+      const slim = {
+        wsNotes: ws.notes || [],
+        wsRead: ws.readingProgress || {},
+        wsBm: ws.driveBookmarks || [],
+        wsRev: ws.driveRevision || [],
+        syl: snap?.syllabusLocalState || null,
+        extPyq: snap?.extraPyqProgress || {},
+        yct: snap?.yctProgress || {},
+        yctN: snap?.yctNotesProgress || {},
+        vid: snap?.videoProgress || {},
+        evid: snap?.extraVideoProgress || {},
+        mis: snap?.mistakes || {},
+        goals: snap?.goals || {},
+        plan: snap?.smartPlan || {},
+        theme: snap?.theme || 'light'
+      };
+      return JSON.stringify(slim);
+    } catch {
+      return '';
+    }
+  }, []);
+
   /**
-   * Manual whole-app backup to Firebase Firestore — allowed anytime, unlimited times per day.
+   * Whole-app sync to Firebase Firestore — supports live real-time sync and manual force sync.
    */
   const backupToFirebase = useCallback(
-    async ({ isAutoDaily = false } = {}) => {
+    async ({ isLiveSync = false } = {}) => {
       const currentUser = userRef.current;
       if (!currentUser?.uid) {
-        throw new Error('Please sign in with Google to back up to Firebase.');
+        throw new Error('Please sign in with Google to sync with Firebase.');
       }
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        const msg = 'You are offline. Your changes are saved locally; reconnect to back up to Firebase.';
+        dirtyPendingRef.current = true;
+        const msg = 'You are offline. Changes are saved locally and will sync live when connected.';
+        setSyncStatus('local_saved');
         setSyncError(msg);
+        if (isLiveSync) return null;
         throw new Error(msg);
       }
 
       const snapshot = snapshotAllStudyData(storeRef.current);
       saveAccountVault(currentUser.uid, snapshot);
 
+      const sig = computeSnapshotSig(snapshot);
+      if (isLiveSync && sig && sig === lastRemoteSigRef.current) {
+        dirtyPendingRef.current = false;
+        setSyncStatus('live');
+        return null;
+      }
+
+      if (isLiveSync && liveSyncInFlightRef.current) {
+        dirtyPendingRef.current = true;
+        return null;
+      }
+
+      liveSyncInFlightRef.current = true;
       setSyncStatus('syncing');
       setSyncError('');
       try {
         const result = await saveFirebaseBackup({
           uid: currentUser.uid,
           snapshot,
-          backupType: isAutoDaily ? 'auto_daily' : 'manual',
+          backupType: isLiveSync ? 'live' : 'manual',
           autoBackupEnabled: autoBackupEnabledRef.current,
           existingAutoBackupDateKey: autoBackupDateKeyRef.current
         });
 
+        dirtyPendingRef.current = false;
+        lastRemoteSigRef.current = sig;
         setLastBackupAt(result.updatedAt);
         setLastBackupType(result.backupType);
         setLastBackupDateKey(result.backupDateKey);
         setAutoBackupDateKey(result.autoBackupDateKey);
         autoBackupDateKeyRef.current = result.autoBackupDateKey;
         setLastBackupStats(result.stats);
+        suppressNextSyncRef.current = true;
         updateStore((prev) => ({ ...prev, lastSyncedAt: result.updatedAt }));
-        setSyncStatus('synced');
+        setSyncStatus(autoBackupEnabledRef.current ? 'live' : 'synced');
         return result;
       } catch (err) {
+        dirtyPendingRef.current = true;
         const friendly = normalizeFirebaseErrorMessage(err);
         setSyncStatus('error');
         setSyncError(friendly);
-        throw new Error(friendly);
+        if (!isLiveSync) throw new Error(friendly);
+        return null;
+      } finally {
+        liveSyncInFlightRef.current = false;
       }
     },
-    [updateStore]
+    [computeSnapshotSig, updateStore]
   );
 
   /**
-   * Automatic once-per-day backup check.
-   * Runs strictly at most ONE time per local day (YYYY-MM-DD), even across reloads/edits.
+   * Schedules a debounced live push to Firebase Firestore (2s debounce to batch rapid edits).
    */
-  const maybeRunDailyAutoBackup = useCallback(
-    async (authedUser, remoteMeta = null) => {
-      if (!authedUser?.uid) return false;
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
-      if (autoBackupInFlightRef.current) return false;
-
-      const enabled =
-        remoteMeta?.autoBackupEnabled !== undefined
-          ? remoteMeta.autoBackupEnabled !== false
-          : getLocalAutoBackupEnabled(authedUser.uid);
-      if (!enabled) return false;
-
-      const todayKey = getLocalDayKey();
-      const localDay = getLocalAutoBackupDay(authedUser.uid);
-      const remoteAutoDay = remoteMeta?.autoBackupDateKey || autoBackupDateKeyRef.current || '';
-      const remoteLastDay = remoteMeta?.backupDateKey || '';
-
-      // Enforce strict once-per-day cap: skip if ANY auto (or full) backup already happened today
-      if (localDay === todayKey || remoteAutoDay === todayKey || remoteLastDay === todayKey) {
-        return false;
+  const scheduleLiveSync = useCallback(
+    (delayMs = 2000) => {
+      const currentUser = userRef.current;
+      if (!currentUser?.uid) return;
+      if (!autoBackupEnabledRef.current) {
+        dirtyPendingRef.current = true;
+        setSyncStatus('local_saved');
+        return;
       }
-
-      autoBackupInFlightRef.current = true;
-      try {
-        await backupToFirebase({ isAutoDaily: true });
-        return true;
-      } catch {
-        // Silent retry next time the user opens the app online or hits manual backup
-        return false;
-      } finally {
-        autoBackupInFlightRef.current = false;
+      dirtyPendingRef.current = true;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setSyncStatus('local_saved');
+        return;
       }
+      if (liveSyncTimerRef.current) clearTimeout(liveSyncTimerRef.current);
+      liveSyncTimerRef.current = setTimeout(() => {
+        liveSyncTimerRef.current = null;
+        if (userRef.current?.uid && autoBackupEnabledRef.current) {
+          backupToFirebase({ isLiveSync: true }).catch(() => {});
+        }
+      }, delayMs);
     },
     [backupToFirebase]
   );
@@ -331,7 +371,7 @@ export function GoogleWorkspaceProvider({ children }) {
 
         if (remote) {
           setLastBackupAt(remote.updatedAt);
-          setLastBackupType(remote.backupType || 'manual');
+          setLastBackupType(remote.backupType || 'live');
           setLastBackupDateKey(remote.backupDateKey || '');
           setAutoBackupDateKey(remote.autoBackupDateKey || '');
           autoBackupDateKeyRef.current = remote.autoBackupDateKey || '';
@@ -342,30 +382,37 @@ export function GoogleWorkspaceProvider({ children }) {
 
           const currentSnap = snapshotAllStudyData(storeRef.current);
           const mergedSnap = mergeStudySnapshots(currentSnap, remote.snapshot);
-          applySnapshotAndState(mergedSnap, authedUser.uid);
-          saveAccountVault(authedUser.uid, mergedSnap);
+          const remoteSig = computeSnapshotSig(remote.snapshot);
+          const mergedSig = computeSnapshotSig(mergedSnap);
+          lastRemoteSigRef.current = remoteSig;
 
-          const todayKey = getLocalDayKey();
-          if (remote.backupDateKey === todayKey || remote.autoBackupDateKey === todayKey) {
-            setSyncStatus('synced');
+          applyingRemoteRef.current = true;
+          try {
+            applySnapshotAndState(mergedSnap, authedUser.uid);
+          } finally {
+            applyingRemoteRef.current = false;
+          }
+          saveAccountVault(authedUser.uid, mergedSnap);
+          setLastBackupStats(buildBackupStats(mergedSnap));
+
+          // If this device has extra unique activity that cloud didn't have, push merged state live!
+          if (mergedSig && mergedSig !== remoteSig && autoBackupEnabledRef.current) {
+            scheduleLiveSync(1200);
           } else {
-            setSyncStatus('local_saved');
-            await maybeRunDailyAutoBackup(authedUser, remote);
+            setSyncStatus(autoBackupEnabledRef.current ? 'live' : 'synced');
           }
         } else {
-          // Brand-new account in Firebase: run first daily automatic backup once!
+          // Brand-new account in Firebase: push initial local state live once
           setSyncStatus('local_saved');
-          await maybeRunDailyAutoBackup(authedUser, {
-            autoBackupEnabled: enabledPref,
-            autoBackupDateKey: '',
-            backupDateKey: ''
-          });
+          if (hasAnyStudyData(snapshotAllStudyData(storeRef.current)) && enabledPref) {
+            scheduleLiveSync(1200);
+          }
         }
       } finally {
         hydratingUidRef.current = '';
       }
     },
-    [applySnapshotAndState, maybeRunDailyAutoBackup]
+    [applySnapshotAndState, computeSnapshotSig, scheduleLiveSync]
   );
 
   /**
@@ -412,20 +459,72 @@ export function GoogleWorkspaceProvider({ children }) {
       const next = !prev;
       autoBackupEnabledRef.current = next;
       if (currentUser?.uid) setLocalAutoBackupEnabled(currentUser.uid, next);
+      if (next && dirtyPendingRef.current) {
+        scheduleLiveSync(800);
+      } else if (next) {
+        setSyncStatus('live');
+      } else {
+        setSyncStatus('local_saved');
+      }
       return next;
     });
-  }, []);
+  }, [scheduleLiveSync]);
 
-  // Track online/offline transitions and trigger today's once-per-day auto backup if pending
+  // Real-time live multi-device listener via Firestore onSnapshot (merges remote changes non-destructively)
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!uid || !autoBackupEnabled) return undefined;
+    const unsubscribe = subscribeFirebaseBackup(
+      uid,
+      (remote) => {
+        if (!remote || !remote.snapshot) return;
+        const remoteSig = computeSnapshotSig(remote.snapshot);
+        if (remoteSig && remoteSig === lastRemoteSigRef.current) return;
+
+        lastRemoteSigRef.current = remoteSig;
+        const currentSnap = snapshotAllStudyData(storeRef.current);
+        const mergedSnap = mergeStudySnapshots(currentSnap, remote.snapshot);
+
+        applyingRemoteRef.current = true;
+        try {
+          applySnapshotAndState(mergedSnap, uid);
+        } finally {
+          applyingRemoteRef.current = false;
+        }
+        saveAccountVault(uid, mergedSnap);
+        setLastBackupAt(remote.updatedAt);
+        setLastBackupType(remote.backupType || 'live');
+        setLastBackupDateKey(remote.backupDateKey || '');
+        setAutoBackupDateKey(remote.autoBackupDateKey || '');
+        autoBackupDateKeyRef.current = remote.autoBackupDateKey || '';
+        setLastBackupStats(buildBackupStats(mergedSnap));
+        setSyncStatus('live');
+      },
+      (err) => {
+        if (err?.code === 'OFFLINE') {
+          setSyncStatus('local_saved');
+        } else {
+          setSyncError(normalizeFirebaseErrorMessage(err));
+          setSyncStatus('error');
+        }
+      }
+    );
+    return () => {
+      unsubscribe?.();
+    };
+  }, [user?.uid, autoBackupEnabled, applySnapshotAndState, computeSnapshotSig]);
+
+  // Track online/offline transitions and flush pending live sync immediately when reconnected
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      if (userRef.current?.uid) {
-        maybeRunDailyAutoBackup(userRef.current);
+      if (userRef.current?.uid && autoBackupEnabledRef.current && dirtyPendingRef.current) {
+        backupToFirebase({ isLiveSync: true }).catch(() => {});
       }
     };
     const handleOffline = () => {
       setIsOnline(false);
+      setSyncStatus('local_saved');
     };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -433,27 +532,32 @@ export function GoogleWorkspaceProvider({ children }) {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [maybeRunDailyAutoBackup]);
+  }, [backupToFirebase]);
 
-  // Save ALL local study edits immediately into this user's isolated local vault.
-  // Cloud Firestore only runs once per day automatically or immediately on manual click.
+  // Save ALL local study edits immediately into this user's isolated local vault AND live-sync to Firebase (debounced).
   useEffect(() => {
     const onStateChanged = (event) => {
-      if (event?.detail?.fromRestore) return;
-      if (suppressNextSyncRef.current && event?.detail?.kind === 'restore') {
+      if (event?.detail?.fromRestore || applyingRemoteRef.current) return;
+      if (suppressNextSyncRef.current || event?.detail?.kind === 'restore') {
         suppressNextSyncRef.current = false;
         return;
       }
-      suppressNextSyncRef.current = false;
       const currentUser = userRef.current;
       if (!currentUser?.uid) return;
       const snap = snapshotAllStudyData(storeRef.current);
       saveAccountVault(currentUser.uid, snap);
-      setLastBackupStats((prev) => prev || buildBackupStats(snap));
+      setLastBackupStats(buildBackupStats(snap));
+      scheduleLiveSync(2000);
     };
     window.addEventListener('ae-eee-state-changed', onStateChanged);
-    return () => window.removeEventListener('ae-eee-state-changed', onStateChanged);
-  }, []);
+    return () => {
+      window.removeEventListener('ae-eee-state-changed', onStateChanged);
+      if (liveSyncTimerRef.current) {
+        clearTimeout(liveSyncTimerRef.current);
+        liveSyncTimerRef.current = null;
+      }
+    };
+  }, [scheduleLiveSync]);
 
   // Persistent Firebase Auth session listener (stays signed in until explicit logout)
   useEffect(() => {
@@ -604,8 +708,9 @@ export function GoogleWorkspaceProvider({ children }) {
   const persistLocalVaultNow = useCallback(() => {
     if (userRef.current?.uid) {
       saveAccountVault(userRef.current.uid, snapshotAllStudyData(storeRef.current));
+      scheduleLiveSync(2000);
     }
-  }, []);
+  }, [scheduleLiveSync]);
 
   const recordReadProgress = useCallback(
     (file, patch = {}) => {

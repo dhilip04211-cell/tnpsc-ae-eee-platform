@@ -32,6 +32,8 @@ export default function PyqCard({
   const [submitting, setSubmitting] = useState(false);
   const [pdfModal, setPdfModal] = useState(null);
 
+  const effectiveShowSolution = showSolution;
+
   const openFullPageViewer = (srcOrPayload) => {
     if (srcOrPayload?.paperSlug && srcOrPayload?.viewUrl) {
       setPdfModal(srcOrPayload);
@@ -199,7 +201,7 @@ export default function PyqCard({
           <PyqPdfCropBlock
             source={pyq.sources[0]}
             autoOpen={Boolean(defaultShowCrop || pyq.hasDiagram)}
-            label="Original PDF Question & Answer Crop"
+            label="Original Scanned Question Crop"
             onOpenFullPage={openFullPageViewer}
           />
         )}
@@ -210,8 +212,8 @@ export default function PyqCard({
           const text = pyq.options?.[key];
           if (!text) return null;
           const isSelected = selected === key;
-          const isVerified = showSolution && pyq.verifiedAnswer === key;
-          const isWrongSelected = showSolution && isSelected && pyq.verifiedAnswer && pyq.verifiedAnswer !== key;
+          const isVerified = effectiveShowSolution && pyq.verifiedAnswer === key;
+          const isWrongSelected = effectiveShowSolution && isSelected && pyq.verifiedAnswer && pyq.verifiedAnswer !== key;
 
           let cls = 'option-btn';
           if (isVerified) cls += ' option-correct';
@@ -252,11 +254,11 @@ export default function PyqCard({
           className="btn-link"
           onClick={() => setShowSolution(s => !s)}
         >
-          {showSolution ? 'Hide Answer & Explanation' : 'View Answer & Explanation'}
+          {effectiveShowSolution ? 'Hide Answer & Explanation' : 'View Answer & Explanation'}
         </button>
       </div>
 
-      {showSolution && (
+      {effectiveShowSolution && (
         <div className="pyq-solution-box">
           <div className="solution-header">
             <div>
@@ -265,11 +267,6 @@ export default function PyqCard({
                 <span className="answer-pill">Option ({pyq.verifiedAnswer})</span>
               ) : (
                 <span className="badge badge-gray">Unverified (Not Guessed)</span>
-              )}
-              {pyq.sources?.some(s => s.pdf_tick && s.pdf_tick !== pyq.verifiedAnswer) && (
-                <span className="tick-mismatch-note">
-                  {' '}• Note: PDF scan tick was ({pyq.sources.find(s => s.pdf_tick)?.pdf_tick}), which differs from verified answer.
-                </span>
               )}
             </div>
             {result && (
@@ -297,7 +294,7 @@ export default function PyqCard({
               source={pyq.sources[0]}
               autoOpen={true}
               variant="answer"
-              label="Original Scanned Question with Official ✓ Tick Answer"
+              label="Original Scanned Question Crop"
               onOpenFullPage={openFullPageViewer}
             />
           )}

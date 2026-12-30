@@ -2,6 +2,7 @@ import {
   doc,
   getDoc,
   getDocFromServer,
+  onSnapshot,
   setDoc,
   updateDoc,
   serverTimestamp
@@ -162,6 +163,7 @@ export function sanitizeForFirestore(val) {
 export function buildBackupStats(snapshot) {
   return {
     yctDone: Object.keys(snapshot?.yctProgress?.answers || {}).length,
+    extraPyqDone: Object.keys(snapshot?.extraPyqProgress?.attempts || {}).length,
     yctNotesRead: Object.keys(snapshot?.yctNotesProgress?.readPages || {}).length,
     videosWatched:
       Object.keys(snapshot?.videoProgress?.watchedScenes || {}).length +
@@ -171,6 +173,8 @@ export function buildBackupStats(snapshot) {
     bookmarks:
       Object.keys(snapshot?.yctProgress?.bookmarks || {}).length +
       Object.keys(snapshot?.yctNotesProgress?.bookmarks || {}).length +
+      Object.keys(snapshot?.extraPyqProgress?.bookmarks || {}).length +
+      Object.keys(snapshot?.smartPlan?.auLinkBookmarks || {}).length +
       (snapshot?.workspaceStore?.driveBookmarks || []).length +
       (snapshot?.syllabusLocalState?.bookmarks || []).length,
     attempts: (snapshot?.syllabusLocalState?.attempts || []).length,
@@ -249,22 +253,67 @@ export async function fetchFirebaseBackup(uid, { includeCatalog = true } = {}) {
 }
 
 /**
- * Writes the whole-app backup snapshot to Firebase Firestore.
- * - `manual`: works anytime, unlimited times per day.
- * - `auto_daily`: caller enforces at most once per local day (records `autoBackupDateKey`).
+ * Subscribes in real time to the user's cloud sync document for live multi-device updates.
+ * Skips local pending writes so we never echo-loop our own changes.
+ */
+export function subscribeFirebaseBackup(uid, onUpdate, onError) {
+  if (!uid) return () => {};
+  const backupPath = `users/${uid}/backups/latest`;
+  const backupRef = doc(db, 'users', uid, 'backups', 'latest');
+  return onSnapshot(
+    backupRef,
+    (snap) => {
+      if (snap.metadata?.hasPendingWrites) return;
+      if (!snap.exists()) {
+        onUpdate?.(null);
+        return;
+      }
+      const raw = snap.data();
+      onUpdate?.({
+        exists: true,
+        ownerId: raw.ownerId,
+        version: raw.version || 3,
+        backupType: raw.backupType || 'live',
+        backupDateKey: raw.backupDateKey || '',
+        autoBackupDateKey: raw.autoBackupDateKey || '',
+        autoBackupEnabled: raw.autoBackupEnabled !== false,
+        stats: raw.stats || {},
+        createdAt: toIsoString(raw.createdAt),
+        updatedAt: toIsoString(raw.updatedAt) || raw.data?.updatedAt || null,
+        snapshot: raw.data && typeof raw.data === 'object' ? { ...raw.data } : null
+      });
+    },
+    (error) => {
+      if (isOfflineOrUnavailableError(error)) {
+        onError?.(createOfflineError(error));
+        return;
+      }
+      try {
+        handleFirestoreError(error, OperationType.GET, backupPath);
+      } catch (wrapped) {
+        onError?.(wrapped);
+      }
+    }
+  );
+}
+
+/**
+ * Writes the whole-app study snapshot to Firebase Firestore.
+ * Supports `live` (debounced real-time multi-device sync) and `manual`.
  */
 export async function saveFirebaseBackup({
   uid,
   snapshot,
-  backupType = 'manual',
+  backupType = 'live',
   autoBackupEnabled = true,
   existingAutoBackupDateKey = ''
 }) {
   if (!uid || !snapshot) {
-    throw new Error('Sign in with Google before backing up to Firebase.');
+    throw new Error('Sign in with Google before syncing to Firebase.');
   }
   const todayKey = getLocalDayKey();
-  const safeBackupType = backupType === 'auto_daily' ? 'auto_daily' : 'manual';
+  const safeBackupType =
+    backupType === 'manual' ? 'manual' : backupType === 'auto_daily' ? 'auto_daily' : 'live';
   const nextAutoDay =
     safeBackupType === 'auto_daily' ? todayKey : existingAutoBackupDateKey || getLocalAutoBackupDay(uid) || '';
 
@@ -285,8 +334,9 @@ export async function saveFirebaseBackup({
     updatedAt: new Date().toISOString(),
     workspaceStore: slimWs,
     syllabusLocalState: snapshot.syllabusLocalState || null,
+    extraPyqProgress: snapshot.extraPyqProgress || { attempts: {}, bookmarks: {}, revision: {} },
     yctProgress: snapshot.yctProgress || { answers: {}, bookmarks: {} },
-    yctNotesProgress: snapshot.yctNotesProgress || { readPages: {}, bookmarks: {} },
+    yctNotesProgress: snapshot.yctNotesProgress || { readPages: {}, bookmarks: {}, cheatMastery: {} },
     videoProgress: snapshot.videoProgress || {
       watchedScenes: {},
       completedLessons: {},
@@ -304,6 +354,18 @@ export async function saveFirebaseBackup({
       completedByDate: snapshot.smartPlan?.completedByDate || {},
       ...(snapshot.smartPlan?.officeAttendance && typeof snapshot.smartPlan.officeAttendance === 'object'
         ? { officeAttendance: snapshot.smartPlan.officeAttendance }
+        : {}),
+      ...(snapshot.smartPlan?.notifications && typeof snapshot.smartPlan.notifications === 'object'
+        ? { notifications: snapshot.smartPlan.notifications }
+        : {}),
+      ...(snapshot.smartPlan?.studyMonitor && typeof snapshot.smartPlan.studyMonitor === 'object'
+        ? { studyMonitor: snapshot.smartPlan.studyMonitor }
+        : {}),
+      ...(snapshot.smartPlan?.studyExtras && typeof snapshot.smartPlan.studyExtras === 'object'
+        ? { studyExtras: snapshot.smartPlan.studyExtras }
+        : {}),
+      ...(snapshot.smartPlan?.auLinkBookmarks && typeof snapshot.smartPlan.auLinkBookmarks === 'object'
+        ? { auLinkBookmarks: snapshot.smartPlan.auLinkBookmarks }
         : {})
     },
     theme: snapshot.theme === 'dark' ? 'dark' : 'light'

@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Bookmark, ExternalLink, GraduationCap, Search, Sparkles } from 'lucide-react';
 import { UNIT_AU_LINKS } from '../data/unitAuLinksData';
+import { emitSyllabusStateChanged } from '../utils/studyStore';
 
 const BM_KEY = 'ae_eee_au_links_bm_v1';
 
@@ -19,6 +20,16 @@ export default function UnitAuLinksPanel({ unitNumber, unitRoman, unitTitle, onO
   const [search, setSearch] = useState('');
   const [bookmarks, setBookmarks] = useState(() => loadBookmarks());
 
+  useEffect(() => {
+    const sync = () => setBookmarks(loadBookmarks());
+    window.addEventListener('ae-eee-account-switched', sync);
+    window.addEventListener('ae-eee-state-changed', sync);
+    return () => {
+      window.removeEventListener('ae-eee-account-switched', sync);
+      window.removeEventListener('ae-eee-state-changed', sync);
+    };
+  }, []);
+
   const toggleBm = (id) => {
     setBookmarks((prev) => {
       const next = { ...prev };
@@ -29,6 +40,7 @@ export default function UnitAuLinksPanel({ unitNumber, unitRoman, unitTitle, onO
       } catch {
         // ignore storage errors
       }
+      emitSyllabusStateChanged('au_links');
       return next;
     });
   };

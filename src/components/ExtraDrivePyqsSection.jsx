@@ -1,18 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
+  Bookmark,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Crop,
   ExternalLink,
   Eye,
   FileImage,
   FileText,
+  Filter,
   FolderOpen,
+  RotateCcw,
   Search,
-  XCircle,
-  Play,
-  BookOpen
+  XCircle
 } from 'lucide-react';
 import {
   PYQ_DRIVE_FOLDER_URL,
@@ -22,28 +24,50 @@ import {
 } from '../data/pyqDrivePapers';
 import { PyqPdfCropBlock, PyqPdfPageModal } from './PyqPdfEnhancers';
 import { getApiBase, isApiAvailable } from '../utils/runtimeEnv';
-import { api } from '../utils/api';
+import {
+  loadExtraPyqProgress,
+  recordExtraPyqAttempt,
+  toggleExtraPyqBookmark,
+  toggleExtraPyqRevision
+} from '../utils/extraPyqProgress';
+import { recordMistake } from '../utils/mistakeNotebook';
 import MathText from './MathText';
 
 const PAGE_SIZE = 15;
 
 export default function ExtraDrivePyqsSection({ units = [] }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
+
   const [data, setData] = useState({ generatedAt: null, papers: {}, unmatchedPapers: {}, questions: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
+
   const [matchTab, setMatchTab] = useState(() => (searchParams.get('match') === 'unmatched' ? 'unmatched' : 'matched'));
   const [paperFilter, setPaperFilter] = useState(() => searchParams.get('paper') || 'all');
   const [unitFilter, setUnitFilter] = useState(() => searchParams.get('unit') || 'all');
-  const [interactionMode, setInteractionMode] = useState('study'); // 'study' or 'test'
+  const [statusFilter, setStatusFilter] = useState('all'); // all | unattempted | attempted | correct | incorrect | bookmarked | revision
+  const [verificationFilter, setVerificationFilter] = useState('all'); // all | verified
+
+  const [searchInput, setSearchInput] = useState('');
   const [q, setQ] = useState('');
   const [showAllCrops, setShowAllCrops] = useState(false);
   const [page, setPage] = useState(1);
-  const [selectedAnswers, setSelectedAnswers] = useState({});
+
+  const [progress, setProgress] = useState(() => loadExtraPyqProgress());
   const [revealed, setRevealed] = useState({});
   const [pdfModal, setPdfModal] = useState(null);
+
+  // Reload persisted progress if Firebase live sync updates localStorage from another device
+  useEffect(() => {
+    const syncLocal = () => setProgress(loadExtraPyqProgress());
+    window.addEventListener('ae-eee-state-changed', syncLocal);
+    window.addEventListener('ae-eee-account-switched', syncLocal);
+    return () => {
+      window.removeEventListener('ae-eee-state-changed', syncLocal);
+      window.removeEventListener('ae-eee-account-switched', syncLocal);
+    };
+  }, []);
 
   useEffect(() => {
     const m = searchParams.get('match') === 'unmatched' ? 'unmatched' : 'matched';
@@ -135,11 +159,8 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
     for (const item of data.questions) {
       const slug = item.paperSlug;
       if (!slug) continue;
-      if (item.inSyllabus === false) {
-        unmatched[slug] = (unmatched[slug] || 0) + 1;
-      } else {
-        matched[slug] = (matched[slug] || 0) + 1;
-      }
+      if (item.inSyllabus === false) unmatched[slug] = (unmatched[slug] || 0) + 1;
+      else matched[slug] = (matched[slug] || 0) + 1;
     }
     return {
       matched: Object.keys(matched).length ? matched : data.papers || {},
@@ -155,17 +176,32 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
       if (matchTab === 'matched' && unitFilter !== 'all' && String(item.unitNumber) !== String(unitFilter)) {
         return false;
       }
+      if (verificationFilter === 'verified' && item.verificationStatus !== 'verified') {
+        return false;
+      }
+
+      const att = progress.attempts?.[item.id];
+      const isBm = Boolean(progress.bookmarks?.[item.id]);
+      const isRev = Boolean(progress.revision?.[item.id]);
+      if (statusFilter === 'attempted' && !att) return false;
+      if (statusFilter === 'unattempted' && att) return false;
+      if (statusFilter === 'correct' && !(att && att.isCorrect)) return false;
+      if (statusFilter === 'incorrect' && !(att && !att.isCorrect)) return false;
+      if (statusFilter === 'bookmarked' && !isBm) return false;
+      if (statusFilter === 'revision' && !isRev) return false;
+
       if (query) {
+        const qNumMatch = /^\d+$/.test(query) && String(item.questionNumber) === query;
         const hay = `${item.questionNumber} ${item.questionText} ${item.options?.A || ''} ${
           item.options?.B || ''
         } ${item.options?.C || ''} ${item.options?.D || ''} ${item.paperLabel} ${
           item.unmatchedCategory || ''
         }`.toLowerCase();
-        if (!hay.includes(query)) return false;
+        if (!qNumMatch && !hay.includes(query)) return false;
       }
       return true;
     });
-  }, [matchTab, matchedAll, unmatchedAll, paperFilter, unitFilter, q]);
+  }, [matchTab, matchedAll, unmatchedAll, paperFilter, unitFilter, verificationFilter, statusFilter, progress, q]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -186,8 +222,41 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
   };
 
   const handleSelectOption = (item, optKey) => {
-    setSelectedAnswers((prev) => ({ ...prev, [item.id]: optKey }));
+    const answerKey = item.verifiedAnswer || item.pdfTick || null;
+    const isCorrect = answerKey ? optKey === answerKey : false;
+    const nextProgress = recordExtraPyqAttempt(item.id, optKey, isCorrect);
+    setProgress(nextProgress);
     setRevealed((prev) => ({ ...prev, [item.id]: true }));
+
+    if (answerKey && !isCorrect) {
+      recordMistake({
+        id: item.id,
+        source: 'extra_pyq',
+        unitNumber: item.unitNumber || null,
+        topicTitle: item.paperLabel || '7 Drive PYQ',
+        questionText: item.questionText || '',
+        options: item.options || {},
+        correctOption: answerKey,
+        selectedOption: optKey,
+        explanation: item.explanation || ''
+      });
+    }
+  };
+
+  const handleToggleBookmark = (id) => {
+    const res = toggleExtraPyqBookmark(id);
+    setProgress(res.progress);
+  };
+
+  const handleToggleRevision = (id) => {
+    const res = toggleExtraPyqRevision(id);
+    setProgress(res.progress);
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setQ(searchInput);
+    setPage(1);
   };
 
   const unitRomanByNum = useMemo(() => {
@@ -198,13 +267,13 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
 
   return (
     <div className="extra-pyq-section">
-      {/* 7 New Official Drive Papers Library */}
+      {/* 7 Official Drive Papers Library */}
       <div className="extra-pyq-library">
         <div className="extra-pyq-lib-head">
           <div>
             <h2>7 Official TNPSC Drive Booklets — Complete 200-Q Tally</h2>
             <p className="muted-text">
-              Every booklet accounts for all 200 questions ({matchedAll.length} syllabus matched + {unmatchedAll.length} syllabus unmatched = <strong>{matchedAll.length + unmatchedAll.length} / {PYQ_NEW_PAPERS.length * 200}</strong> Qs verified) with original crops &amp; official ✓ tick answers.
+              Every booklet accounts for all 200 questions ({matchedAll.length} syllabus matched + {unmatchedAll.length} syllabus unmatched = <strong>{matchedAll.length + unmatchedAll.length} / {PYQ_NEW_PAPERS.length * 200}</strong> Qs) with bookmarks, revision, progress sync, and original crops.
             </p>
           </div>
           <a
@@ -229,7 +298,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                 <div className="extra-paper-top">
                   <span className="badge badge-blue">{p.category}</span>
                   <span className={`badge ${isTallied ? 'badge-green' : 'badge-amber'}`}>
-                    {totalPaperCount}/200 Qs {isTallied ? '✓' : ''}
+                    {totalPaperCount}/200 Qs
                   </span>
                 </div>
                 <strong>{p.title}</strong>
@@ -284,8 +353,9 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={() => openPaperViewer(p, 1)}
+                    title="Open original PDF"
                   >
-                    <FileImage size={13} /> Open PDF
+                    <FileImage size={13} />
                   </button>
                   <a
                     href={getPyqDriveViewUrl(p.driveFileId)}
@@ -303,91 +373,50 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
         </div>
       </div>
 
-      {/* Syllabus Matched vs Syllabus Unmatched Tabs & Mode Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mt-4 mb-2">
-        <div className="pyq-bank-tabs" role="tablist" style={{ margin: 0 }}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={matchTab === 'matched'}
-            className={`pyq-bank-tab ${matchTab === 'matched' ? 'active' : ''}`}
-            onClick={() => {
-              setMatchTab('matched');
-              setPage(1);
-              updateDriveParams({ match: 'matched' });
-            }}
-          >
-            <CheckCircle2 size={15} /> Syllabus Matched ({matchedAll.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={matchTab === 'unmatched'}
-            className={`pyq-bank-tab ${matchTab === 'unmatched' ? 'active' : ''}`}
-            onClick={() => {
-              setMatchTab('unmatched');
-              setUnitFilter('all');
-              setPage(1);
-              updateDriveParams({ match: 'unmatched', unit: 'all' });
-            }}
-          >
-            <XCircle size={15} /> Syllabus Unmatched ({unmatchedAll.length})
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
-            <button
-              type="button"
-              className={`px-3 py-1 text-xs font-medium rounded-md transition ${interactionMode === 'study' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
-              onClick={() => setInteractionMode('study')}
-            >
-              <BookOpen size={13} className="inline mr-1" /> Study Mode
-            </button>
-            <button
-              type="button"
-              className={`px-3 py-1 text-xs font-medium rounded-md transition ${interactionMode === 'test' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
-              onClick={() => setInteractionMode('test')}
-            >
-              <Play size={13} className="inline mr-1" /> Timed Test Mode
-            </button>
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm flex items-center gap-1"
-            onClick={async () => {
-              try {
-                const res = await api.createPracticeExam({
-                  mode: 'mixed',
-                  count: Math.min(filtered.length || 30, 50),
-                  sourceMix: 'pyq_only'
-                });
-                navigate(`/exam/${res.attemptId}`);
-              } catch (e) {
-                alert('Could not launch practice exam.');
-              }
-            }}
-          >
-            <Play size={14} /> Take Mock Test ({filtered.length} Qs)
-          </button>
-        </div>
+      {/* Syllabus Matched vs Unmatched Tabs */}
+      <div className="pyq-bank-tabs" role="tablist" style={{ marginTop: 14, marginBottom: 10 }}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={matchTab === 'matched'}
+          className={`pyq-bank-tab ${matchTab === 'matched' ? 'active' : ''}`}
+          onClick={() => {
+            setMatchTab('matched');
+            setPage(1);
+            updateDriveParams({ match: 'matched' });
+          }}
+        >
+          <CheckCircle2 size={15} /> Syllabus Matched ({matchedAll.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={matchTab === 'unmatched'}
+          className={`pyq-bank-tab ${matchTab === 'unmatched' ? 'active' : ''}`}
+          onClick={() => {
+            setMatchTab('unmatched');
+            setUnitFilter('all');
+            setPage(1);
+            updateDriveParams({ match: 'unmatched', unit: 'all' });
+          }}
+        >
+          <XCircle size={15} /> Syllabus Unmatched ({unmatchedAll.length})
+        </button>
       </div>
 
-      {/* Filters for Extracted Questions */}
+      {/* Filters Panel (mirrors Core 600 PYQ model tab) */}
       <div className="filter-panel" style={{ marginTop: 6 }}>
-        <div className="search-row">
+        <form onSubmit={handleSearchSubmit} className="search-row">
           <div className="search-input-wrap flex-1">
             <Search size={17} />
             <input
               type="text"
-              placeholder="Search extracted syllabus-matched questions or Q#..."
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setPage(1);
-              }}
+              placeholder="Search by keyword, formula, or exact question number..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
             />
           </div>
+          <button type="submit" className="btn btn-primary">Search</button>
           <button
             type="button"
             className={`btn btn-sm ${showAllCrops ? 'btn-primary' : 'btn-secondary'}`}
@@ -395,11 +424,11 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
           >
             <Eye size={14} /> {showAllCrops ? 'Auto-Crop: All Open' : 'Show All Original Crops'}
           </button>
-        </div>
+        </form>
 
         <div className="filters-grid">
           <label>
-            <span>Paper Source</span>
+            <span><Filter size={12} /> Paper Source</span>
             <select
               value={paperFilter}
               onChange={(e) => {
@@ -409,7 +438,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
               }}
             >
               <option value="all">
-                All Extracted Papers ({matchTab === 'unmatched' ? unmatchedAll.length : matchedAll.length} Qs)
+                All 7 Drive Papers ({matchTab === 'unmatched' ? unmatchedAll.length : matchedAll.length} Qs)
               </option>
               {PYQ_NEW_PAPERS.filter((p) =>
                 matchTab === 'unmatched'
@@ -423,9 +452,26 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
             </select>
           </label>
 
+          <label>
+            <span>Syllabus Match</span>
+            <select
+              value={matchTab}
+              onChange={(e) => {
+                const nextMatch = e.target.value;
+                setMatchTab(nextMatch);
+                if (nextMatch === 'unmatched') setUnitFilter('all');
+                setPage(1);
+                updateDriveParams({ match: nextMatch, unit: nextMatch === 'unmatched' ? 'all' : unitFilter });
+              }}
+            >
+              <option value="matched">Syllabus Matched ({matchedAll.length})</option>
+              <option value="unmatched">Syllabus Unmatched ({unmatchedAll.length})</option>
+            </select>
+          </label>
+
           {matchTab === 'matched' && (
             <label>
-              <span>Code 400 Unit (I – X)</span>
+              <span>Unit (I – X)</span>
               <select
                 value={unitFilter}
                 onChange={(e) => {
@@ -443,6 +489,39 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
               </select>
             </label>
           )}
+
+          <label>
+            <span>Practice Status</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="all">All Questions</option>
+              <option value="unattempted">Unattempted</option>
+              <option value="attempted">Attempted</option>
+              <option value="correct">Correctly Solved</option>
+              <option value="incorrect">Incorrect (Needs Review)</option>
+              <option value="bookmarked">Bookmarked</option>
+              <option value="revision">In Revision</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Verification Status</span>
+            <select
+              value={verificationFilter}
+              onChange={(e) => {
+                setVerificationFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="all">All Statuses</option>
+              <option value="verified">Verified Key</option>
+            </select>
+          </label>
         </div>
       </div>
 
@@ -454,7 +533,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
       </div>
 
       {loading ? (
-        <div className="loading-state">Loading extracted syllabus-matched PYQs...</div>
+        <div className="loading-state">Loading Drive PYQs...</div>
       ) : loadError ? (
         <div className="empty-state">
           <p>{loadError}</p>
@@ -469,14 +548,18 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
         </div>
       ) : pageItems.length === 0 ? (
         <div className="empty-state">
-          No extracted questions matched your filter. Click any booklet card above to open the full original PDF viewer.
+          No questions matched your current filters. Try resetting a filter or clearing the search box.
         </div>
       ) : (
         <div className="pyq-list">
           {pageItems.map((item, idx) => {
-            const chosen = selectedAnswers[item.id];
+            const att = progress.attempts?.[item.id];
+            const chosen = att?.selectedOption || null;
+            const bookmarked = Boolean(progress.bookmarks?.[item.id]);
+            const inRevision = Boolean(progress.revision?.[item.id]);
+            const answerKey = item.verifiedAnswer || item.pdfTick || null;
             const isRevealed = Boolean(revealed[item.id]);
-            const official = item.pdfTick || item.verifiedAnswer;
+
             const paperObj = PYQ_NEW_PAPERS.find((p) => p.slug === item.paperSlug) || {
               slug: item.paperSlug,
               title: item.paperTitle,
@@ -491,7 +574,10 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                   <div className="pyq-meta-left">
                     <span className="q-index-pill">#{(safePage - 1) * PAGE_SIZE + idx + 1}</span>
                     <span className="badge badge-blue">
-                      <FileText size={12} /> {item.paperLabel} • Q.{item.questionNumber} (p.{item.pdfPage})
+                      <FileText size={12} /> {item.examYear} • Code {item.paperCode} • Q.{item.questionNumber} (p.{item.pdfPage})
+                    </span>
+                    <span className="badge badge-green">
+                      <CheckCircle2 size={13} /> Verified Key
                     </span>
                     {item.inSyllabus === false ? (
                       <span className="badge badge-amber">
@@ -502,22 +588,38 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                         Unit {unitRomanByNum[item.unitNumber] || item.unitNumber}
                       </span>
                     )}
-
                   </div>
+
                   <div className="pyq-actions">
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm pyq-crop-trigger"
                       onClick={() => openPaperViewer(paperObj, item.pdfPage, item.questionNumber)}
+                      title="Open original official PDF page viewer"
                     >
-                      <FileImage size={13} /> Full Page {item.pdfPage}
+                      <Crop size={13} /> Original PDF
+                    </button>
+                    <button
+                      type="button"
+                      className={`icon-btn ${bookmarked ? 'active-amber' : ''}`}
+                      onClick={() => handleToggleBookmark(item.id)}
+                      title={bookmarked ? 'Remove Bookmark' : 'Bookmark Question'}
+                    >
+                      <Bookmark size={16} fill={bookmarked ? 'currentColor' : 'none'} />
+                    </button>
+                    <button
+                      type="button"
+                      className={`icon-btn ${inRevision ? 'active-blue' : ''}`}
+                      onClick={() => handleToggleRevision(item.id)}
+                      title={inRevision ? 'Remove from Revision' : 'Add to Revision'}
+                    >
+                      <RotateCcw size={16} />
                     </button>
                   </div>
                 </div>
 
                 <div className="pyq-question-body">
                   <MathText text={item.questionText} />
-                  {/* Exact YCT-model inline crop showing original question + official printed ✓ answer tick */}
                   <PyqPdfCropBlock
                     source={{
                       paperSlug: item.paperSlug,
@@ -529,7 +631,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                       y1: item.y1
                     }}
                     autoOpen={showAllCrops || Boolean(item.hasDiagram)}
-                    label="Original PDF Question & Answer Crop"
+                    label="Original Scanned Question Crop"
                     onOpenFullPage={(payload) => setPdfModal(payload)}
                   />
                 </div>
@@ -539,8 +641,8 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                     const txt = item.options?.[k];
                     if (!txt) return null;
                     const isSel = chosen === k;
-                    const isRight = isRevealed && official === k;
-                    const isWrong = isRevealed && isSel && official && official !== k;
+                    const isRight = isRevealed && answerKey === k;
+                    const isWrong = isRevealed && isSel && answerKey && answerKey !== k;
                     let cls = 'option-btn';
                     if (isRight) cls += ' option-correct';
                     else if (isWrong) cls += ' option-wrong';
@@ -564,11 +666,14 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                 </div>
 
                 <div className="pyq-card-footer">
-                  <span className="muted-text" style={{ fontSize: '0.8rem' }}>
-                    {item.inSyllabus === false
-                      ? `${item.category} · Outside Code 400 syllabus (${item.unmatchedCategory || 'Extra'})`
-                      : `${item.category} · Matched to TNPSC Code 400 Unit ${item.unitNumber}`}
-                  </span>
+                  <div className="pyq-tags">
+                    <span className="muted-text" style={{ fontSize: '0.8rem' }}>
+                      {item.inSyllabus === false
+                        ? `${item.paperLabel} · Outside Code 400 syllabus (${item.unmatchedCategory || 'Extra'})`
+                        : `${item.paperLabel} · Matched to TNPSC Code 400 Unit ${unitRomanByNum[item.unitNumber] || item.unitNumber}`}
+                    </span>
+                  </div>
+
                   <button
                     type="button"
                     className="btn-link"
@@ -582,16 +687,16 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                   <div className="pyq-solution-box">
                     <div className="solution-header">
                       <div>
-                        <strong>Official PDF Tick Answer: </strong>
-                        {official ? (
-                          <span className="answer-pill">Option ({official})</span>
+                        <strong>Verified Answer: </strong>
+                        {answerKey ? (
+                          <span className="answer-pill">Option ({answerKey})</span>
                         ) : (
                           <span className="badge badge-gray">Check Original Crop</span>
                         )}
                       </div>
-                      {chosen && official && (
-                        <span className={chosen === official ? 'status-pass' : 'status-fail'}>
-                          {chosen === official ? 'Your Answer: Correct' : 'Your Answer: Incorrect'}
+                      {chosen && answerKey && (
+                        <span className={chosen === answerKey ? 'status-pass' : 'status-fail'}>
+                          {chosen === answerKey ? 'Your Answer: Correct' : 'Your Answer: Incorrect'}
                         </span>
                       )}
                     </div>
@@ -613,7 +718,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                       }}
                       autoOpen={true}
                       variant="answer"
-                      label="Original Scanned Question with Official ✓ Tick Answer"
+                      label="Original Scanned Question Crop"
                       onOpenFullPage={(payload) => setPdfModal(payload)}
                     />
                   </div>

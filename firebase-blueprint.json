@@ -17,33 +17,33 @@
         },
         "backupType": {
           "type": "string",
-          "enum": ["manual", "auto_daily"],
-          "description": "Whether this backup was triggered manually or by the once-per-day automatic job."
+          "enum": ["manual", "auto_daily", "live"],
+          "description": "Whether this sync write was triggered manually, by live multi-device sync, or legacy auto_daily."
         },
         "backupDateKey": {
           "type": "string",
           "minLength": 10,
           "maxLength": 10,
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-          "description": "Local YYYY-MM-DD date of the latest backup write."
+          "description": "Local YYYY-MM-DD date of the latest sync write."
         },
         "autoBackupDateKey": {
           "type": "string",
           "maxLength": 10,
           "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-          "description": "Local YYYY-MM-DD date on which the daily automatic backup last completed."
+          "description": "Legacy YYYY-MM-DD date field retained for backwards compatibility."
         },
         "autoBackupEnabled": {
           "type": "boolean",
-          "description": "Whether once-per-day automatic backup is enabled for this user."
+          "description": "Whether automatic live cloud synchronization is enabled for this user."
         },
         "stats": {
           "type": "object",
-          "description": "Summary counts for the backed up snapshot (yctDone, yctNotesRead, videosWatched, mistakesCount, driveNotes, bookmarks, attempts)."
+          "description": "Summary counts for the synced snapshot (yctDone, extraPyqDone, yctNotesRead, videosWatched, mistakesCount, driveNotes, bookmarks, attempts, readFiles)."
         },
         "data": {
           "type": "object",
-          "description": "Native map holding the full study snapshot (workspaceStore without catalog, syllabusLocalState, yctProgress, yctNotesProgress, videoProgress, extraVideoProgress, mistakes, goals, smartPlan, theme)."
+          "description": "Native map holding the full study snapshot (workspaceStore without catalog, syllabusLocalState, extraPyqProgress, yctProgress, yctNotesProgress, videoProgress, extraVideoProgress, mistakes, goals, smartPlan, theme)."
         },
         "createdAt": {
           "type": "string",
