@@ -307,3 +307,33 @@ CREATE INDEX IF NOT EXISTS idx_acc_revision_uid ON acc_revision_items(user_uid, 
 CREATE INDEX IF NOT EXISTS idx_acc_mock_tests_uid ON acc_mock_tests(user_uid);
 CREATE INDEX IF NOT EXISTS idx_acc_mock_attempts_uid ON acc_mock_test_attempts(user_uid);
 
+-- ==================== Persistent AI Teacher Explanations & Doubts ====================
+CREATE TABLE IF NOT EXISTS teacher_explanations (
+  cache_key TEXT PRIMARY KEY,
+  question_id TEXT NOT NULL DEFAULT '',
+  question_hash TEXT NOT NULL,
+  language TEXT NOT NULL DEFAULT 'en',
+  question_text TEXT NOT NULL,
+  options_json TEXT NOT NULL DEFAULT '{}',
+  correct_key TEXT NOT NULL DEFAULT '',
+  unit_title TEXT NOT NULL DEFAULT '',
+  topic_title TEXT NOT NULL DEFAULT '',
+  explanation_json TEXT NOT NULL,
+  model TEXT NOT NULL DEFAULT 'gemini-helium',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS teacher_doubts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  explanation_key TEXT NOT NULL REFERENCES teacher_explanations(cache_key) ON DELETE CASCADE,
+  question_id TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT 'en',
+  doubt_question TEXT NOT NULL,
+  answer_json TEXT NOT NULL,
+  model TEXT NOT NULL DEFAULT 'gemini-helium',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_teacher_exp_qid ON teacher_explanations(question_id, language);
+CREATE INDEX IF NOT EXISTS idx_teacher_doubts_key ON teacher_doubts(explanation_key, id);

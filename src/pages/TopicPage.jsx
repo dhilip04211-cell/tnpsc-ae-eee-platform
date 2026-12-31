@@ -20,6 +20,7 @@ import { api } from '../utils/api';
 import MathText, { FormulaBlock } from '../components/MathText';
 import PyqCard from '../components/PyqCard';
 import DiagramRenderer from '../components/DiagramRenderer';
+import { TeacherExplainBox } from '../components/TeacherExplanationView.jsx';
 
 export default function TopicPage() {
   const { slug } = useParams();
@@ -522,6 +523,17 @@ export default function TopicPage() {
                           </span>
                         </div>
                         <MathText text={q.explanation} />
+                        <TeacherExplainBox
+                          q={{
+                            id: `topic-prac-${q.id}`,
+                            question: q.questionText,
+                            options: q.options || {},
+                            correctKey: q.verifiedAnswer || '',
+                            explanation: q.explanation || ''
+                          }}
+                          unitTitle={data?.unit?.roman_numeral ? `Unit ${data.unit.roman_numeral}` : ''}
+                          topicTitle={data?.topic?.title || ''}
+                        />
                       </div>
                     )}
                   </div>

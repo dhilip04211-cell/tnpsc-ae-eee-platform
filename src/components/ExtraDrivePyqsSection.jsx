@@ -23,6 +23,7 @@ import {
   getPyqDriveViewUrl
 } from '../data/pyqDrivePapers';
 import { PyqPdfCropBlock, PyqPdfPageModal } from './PyqPdfEnhancers';
+import { TeacherExplainBox } from './TeacherExplanationView.jsx';
 import { getApiBase, isApiAvailable } from '../utils/runtimeEnv';
 import {
   loadExtraPyqProgress,
@@ -720,6 +721,22 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                       variant="answer"
                       label="Original Scanned Question Crop"
                       onOpenFullPage={(payload) => setPdfModal(payload)}
+                    />
+                    <TeacherExplainBox
+                      q={{
+                        id: `extra-${item.id}`,
+                        question: item.questionText || item.question || '',
+                        options: item.options || {},
+                        correctKey: answerKey || '',
+                        explanation: item.explanation || '',
+                        sourceLabel: item.paperLabel || ''
+                      }}
+                      unitTitle={
+                        item.inSyllabus === false
+                          ? item.unmatchedCategory || 'Extra Drive PYQ'
+                          : `Unit ${unitRomanByNum[item.unitNumber] || item.unitNumber}`
+                      }
+                      topicTitle={item.paperLabel || ''}
                     />
                   </div>
                 )}

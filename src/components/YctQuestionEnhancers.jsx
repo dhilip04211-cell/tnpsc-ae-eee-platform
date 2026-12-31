@@ -1,21 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
-  AlertCircle,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Eye,
   EyeOff,
   FileImage,
-  GraduationCap,
-  Lightbulb,
   Loader2,
   LogIn,
   Maximize2,
   Minimize2,
   RefreshCw,
   X,
-  Zap,
   ZoomIn,
   ZoomOut
 } from 'lucide-react';
@@ -525,201 +521,7 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
   );
 }
 
-// Client-side memory cache so switching questions or language tabs stays instant
-const explainCache = new Map();
-
-export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) {
-  const [lang, setLang] = useState('en');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [data, setData] = useState(() => explainCache.get(`${q.id}|en`) || null);
-
-  useEffect(() => {
-    setData(explainCache.get(`${q.id}|${lang}`) || null);
-    setError('');
-  }, [q.id, lang]);
-
-  const fetchExplanation = async (targetLang = lang, forceRefresh = false) => {
-    const cacheKey = `${q.id}|${targetLang}`;
-    if (!forceRefresh && explainCache.has(cacheKey)) {
-      setData(explainCache.get(cacheKey));
-      setError('');
-      return;
-    }
-
-    if (!isApiAvailable()) {
-      setError('Detailed teacher explanations require the backend server (not available on static hosting).');
-      return;
-    }
-
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetch(`${getApiBase()}/explain`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          questionId: q.id,
-          question: q.question,
-          options: q.options,
-          correctKey: q.correctKey,
-          shortExplanation: q.explanation,
-          unitTitle,
-          topicTitle,
-          subtopic: q.subtopic,
-          chapter: q.chapter,
-          bookPart: q.bookPart,
-          language: targetLang,
-          forceRefresh
-        })
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(json?.error || `Explanation request failed (${res.status})`);
-      }
-      if (!json?.explanation) {
-        throw new Error('Server returned an empty teacher explanation.');
-      }
-      explainCache.set(cacheKey, json.explanation);
-      setData(json.explanation);
-    } catch (err) {
-      setError(err.message || 'Could not load deep teacher explanation.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const ctaLabel = meta?.isDerivation || meta?.isShortExp
-    ? 'Connect the Dots & Derive Why'
-    : 'Explain Like a Real Teacher';
-
-  return (
-    <div className="yct-teacher-wrap">
-      <div className="yct-teacher-bar">
-        <div className="yct-teacher-lang" role="group" aria-label="Explanation language">
-          <button
-            type="button"
-            className={`yct-lang-btn ${lang === 'en' ? 'active' : ''}`}
-            onClick={() => setLang('en')}
-          >
-            English
-          </button>
-          <button
-            type="button"
-            className={`yct-lang-btn ${lang === 'ta-en' ? 'active' : ''}`}
-            onClick={() => setLang('ta-en')}
-          >
-            தமிழ் + Eng
-          </button>
-        </div>
-
-        {!data ? (
-          <button
-            type="button"
-            className="yct-teacher-btn"
-            disabled={loading}
-            onClick={() => fetchExplanation(lang, false)}
-          >
-            {loading ? <Loader2 size={14} className="yct-spin" /> : <GraduationCap size={15} />}
-            {loading ? 'Preparing lesson…' : ctaLabel}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="yct-teacher-refresh"
-            disabled={loading}
-            onClick={() => fetchExplanation(lang, true)}
-            title="Regenerate explanation"
-          >
-            {loading ? <Loader2 size={13} className="yct-spin" /> : <RefreshCw size={13} />}
-            Refresh
-          </button>
-        )}
-      </div>
-
-      {error && (
-        <div className="yct-teacher-error" role="alert">
-          <AlertCircle size={15} />
-          <span>{error}</span>
-          <button type="button" onClick={() => fetchExplanation(lang, false)}>Retry</button>
-        </div>
-      )}
-
-      {data && (
-        <div className="yct-teacher-card">
-          <div className="yct-teacher-head">
-            <GraduationCap size={16} />
-            <span>
-              Real-Teacher Deep Breakdown ({lang === 'ta-en' ? 'Tamil + English' : 'English'})
-            </span>
-          </div>
-
-          {data.hook && (
-            <div className="yct-tsec">
-              <div className="yct-tsec-title">
-                <Lightbulb size={13} /> Intuition First
-              </div>
-              <p>{data.hook}</p>
-            </div>
-          )}
-
-          {data.conceptBridge && (
-            <div className="yct-tsec bridge">
-              <div className="yct-tsec-title">Connect the Dots — Why This Answer Comes</div>
-              <p>{data.conceptBridge}</p>
-            </div>
-          )}
-
-          {data.relatedFormula && (
-            <div className="yct-tsec formula">
-              <div className="yct-tsec-title">Core Formula / Rule</div>
-              <code>{data.relatedFormula}</code>
-            </div>
-          )}
-
-          {data.stepByStep?.length > 0 && (
-            <div className="yct-tsec">
-              <div className="yct-tsec-title">
-                {meta?.isMultiStatement
-                  ? 'Statement-by-Statement Check'
-                  : meta?.isMatch
-                  ? 'List-I ⇄ List-II Matching & Reason'
-                  : meta?.isAssertion
-                  ? 'Assertion & Reason Verification'
-                  : 'Step-by-Step Derivation'}
-              </div>
-              <ol className="yct-tsec-steps">
-                {data.stepByStep.map((step, idx) => (
-                  <li key={idx}>{step}</li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          {data.whyOthersWrong?.length > 0 && (
-            <div className="yct-tsec traps">
-              <div className="yct-tsec-title">Why the Other Options Are Wrong</div>
-              <ul className="yct-tsec-list">
-                {data.whyOthersWrong.map((w, idx) => (
-                  <li key={idx}>{w}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {data.examShortcut && (
-            <div className="yct-tsec shortcut">
-              <div className="yct-tsec-title">
-                <Zap size={13} /> 10-Second AE Exam Shortcut
-              </div>
-              <p>{data.examShortcut}</p>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+export { TeacherExplainBox } from './TeacherExplanationView.jsx';
 
 const ZOOM_LEVELS = [1, 1.25, 1.5, 2];
 

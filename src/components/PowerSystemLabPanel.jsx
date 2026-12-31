@@ -37,6 +37,7 @@ import {
   QuestionTypeTags,
   resolveSourcePdf,
   StructuredQuestionStem,
+  TeacherExplainBox,
   YctPdfCropBlock
 } from './YctQuestionEnhancers.jsx';
 
@@ -490,6 +491,17 @@ export default function PowerSystemLabPanel({ onOpenYctTopic, onOpenAuLinks }) {
                       <p><strong>Why {q.correctKey} is right:</strong> {q.whyCorrect}</p>
                       <p><strong>Common trap / others:</strong> {q.whyOthersWrong}</p>
                       {showTamil && q.tamil && <p className="plab-why-ta"><strong>தமிழ்:</strong> {q.tamil}</p>}
+                      <TeacherExplainBox
+                        q={{
+                          id: `pslab-${q.id}`,
+                          question: q.question,
+                          options: q.options || {},
+                          correctKey: q.correctKey || '',
+                          explanation: q.whyCorrect || ''
+                        }}
+                        unitTitle="Power Systems"
+                        topicTitle={q.pillar || ''}
+                      />
                     </div>
                   )}
                 </article>
@@ -660,9 +672,10 @@ export default function PowerSystemLabPanel({ onOpenYctTopic, onOpenAuLinks }) {
                         <YctPdfCropBlock
                           q={q}
                           part="answer"
-                          autoOpen={showAllCrops || qMeta.shouldAutoCropA}
+                          autoOpen={true}
                           onOpenFullPage={openPdfForQuestion}
                         />
+                        <TeacherExplainBox q={q} unitTitle="Power Systems" meta={qMeta} />
                       </div>
                     )}
                   </article>

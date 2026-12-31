@@ -20,6 +20,7 @@ import {
 import { api } from '../utils/api';
 import MathText from '../components/MathText';
 import ExamScratchpad from '../components/ExamScratchpad';
+import { TeacherExplainBox } from '../components/TeacherExplanationView.jsx';
 import { recordMistake } from '../utils/mistakeNotebook';
 import { getNoteDeepLink } from '../utils/yctNotesMap';
 import { addTrap, saveMockPostMortem } from '../utils/studyExtras';
@@ -526,6 +527,16 @@ export default function ExamRunnerPage() {
                       )}
                     </div>
                     <MathText text={q.explanation} />
+                    <TeacherExplainBox
+                      q={{
+                        id: `${q.kind || 'exam'}-${q.id}`,
+                        question: q.questionText,
+                        options: q.options || {},
+                        correctKey: q.correctOption || '',
+                        explanation: q.explanation || ''
+                      }}
+                      unitTitle={unitNum ? `Unit ${unitNum}` : ''}
+                    />
                   </div>
                 </div>
               );

@@ -5,6 +5,7 @@ import MathText from './MathText';
 import { api } from '../utils/api';
 import { recordMistake } from '../utils/mistakeNotebook';
 import { PyqPdfCropBlock, PyqPdfPageModal } from './PyqPdfEnhancers';
+import { TeacherExplainBox } from './TeacherExplanationView.jsx';
 import { getPyqDrivePreviewUrl, getPyqDriveViewUrl, resolvePyqPaper } from '../data/pyqDrivePapers';
 
 export default function PyqCard({
@@ -311,6 +312,20 @@ export default function PyqCard({
               onOpenFullPage={openFullPageViewer}
             />
           )}
+          <TeacherExplainBox
+            q={{
+              id: `${pyq.kind === 'practice' ? 'practice' : 'pyq'}-${pyq.id}`,
+              question: pyq.questionText,
+              options: pyq.options || {},
+              correctKey: pyq.verifiedAnswer || '',
+              explanation: pyq.explanation || '',
+              sourceLabel: pyq.sources?.[0]
+                ? `${pyq.sources[0].exam_year} Code ${pyq.sources[0].paper_code} Q.${pyq.sources[0].question_number}`
+                : 'TNPSC AE Practice'
+            }}
+            unitTitle={pyq.mappings?.[0]?.roman_numeral ? `Unit ${pyq.mappings[0].roman_numeral}` : ''}
+            topicTitle={pyq.mappings?.[0]?.topic_title || pyq.topicTitle || ''}
+          />
         </div>
       )}
       {pdfModal && (

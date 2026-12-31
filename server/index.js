@@ -4,7 +4,12 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { getDb, initSchema, ROOT_DIR, safeJsonParse, getTodayDateStr } from './db.js';
 import { synthesizeSpeechWav, isTtsConfigured } from './tts.js';
-import { explainQuestionDeeply, isTeacherConfigured } from './teacher.js';
+import {
+  explainQuestionDeeply,
+  getSavedTeacherExplanation,
+  askTeacherDoubt,
+  isTeacherConfigured
+} from './teacher.js';
 import { getYctPdfStatus, renderYctPage, renderYctCrop } from './yctPdf.js';
 import { listPyqPapersStatus, renderPyqPage, renderPyqCrop } from './pyqPdf.js';
 import { verifyFirebaseIdToken, getAccountBackup, saveAccountBackup } from './accountBackup.js';
@@ -1782,7 +1787,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { ok: true, tts: isTtsConfigured(), teacher: isTeacherConfigured() });
       }
       if (req.method === 'GET' && pathname === '/api/explain/status') {
-        return sendJson(res, 200, { available: isTeacherConfigured(), model: 'gemini-helium' });
+        return sendJson(res, 200, { available: isTeacherConfigured(), model: 'gemini-3.5-flash-lite' });
       }
       if (req.method === 'GET' && pathname === '/api/yct/status') {
         return sendJson(res, 200, { pdfs: getYctPdfStatus(ROOT_DIR) });
@@ -1931,6 +1936,21 @@ const server = http.createServer(async (req, res) => {
           });
         }
       }
+      if (req.method === 'GET' && pathname === '/api/explain/saved') {
+        try {
+          const result = getSavedTeacherExplanation({
+            questionId: urlObj.searchParams.get('questionId') || '',
+            question: urlObj.searchParams.get('question') || '',
+            language: urlObj.searchParams.get('language') === 'ta-en' ? 'ta-en' : 'en'
+          });
+          return sendJson(res, 200, result);
+        } catch (err) {
+          return sendJson(res, 500, {
+            found: false,
+            error: err?.message || 'Failed to read saved teacher explanation.'
+          });
+        }
+      }
       if (req.method === 'POST' && pathname === '/api/explain') {
         const body = await readJsonBody(req);
         try {
@@ -1954,6 +1974,29 @@ const server = http.createServer(async (req, res) => {
           const status = Number(err?.statusCode || err?.status || 502);
           return sendJson(res, status >= 400 && status < 600 ? status : 502, {
             error: err?.message || 'Failed to generate teacher explanation.'
+          });
+        }
+      }
+      if (req.method === 'POST' && pathname === '/api/explain/doubt') {
+        const body = await readJsonBody(req);
+        try {
+          const result = await askTeacherDoubt({
+            explanationKey: body?.explanationKey || '',
+            questionId: body?.questionId || '',
+            question: body?.question || '',
+            options: body?.options || {},
+            correctKey: body?.correctKey || '',
+            language: body?.language === 'ta-en' ? 'ta-en' : 'en',
+            doubt: body?.doubt || '',
+            previousOriginReason: body?.previousOriginReason || '',
+            previousFormula: body?.previousFormula || '',
+            priorDoubts: Array.isArray(body?.priorDoubts) ? body.priorDoubts : []
+          });
+          return sendJson(res, 200, result);
+        } catch (err) {
+          const status = Number(err?.statusCode || err?.status || 502);
+          return sendJson(res, status >= 400 && status < 600 ? status : 502, {
+            error: err?.message || 'Failed to answer follow-up doubt.'
           });
         }
       }

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { TNPSC_PS_QUIZ } from '../data/powerSystemLabData';
 import { STABILITY_FACTS_DRILL } from '../data/powerSystemExtrasData';
+import { TeacherExplainBox } from './TeacherExplanationView.jsx';
 
 const PILLAR_LABELS = {
   generation: 'Generation & Economics',
@@ -196,6 +197,17 @@ export default function PowerSystemGrandMock({ onJumpToNotes, showTamil = true }
                 </div>
                 <p>{q.whyCorrect}</p>
                 {showTamil && q.tamil && <p className="plab-why-ta"><strong>தமிழ்:</strong> {q.tamil}</p>}
+                <TeacherExplainBox
+                  q={{
+                    id: `psmock-${q.id}`,
+                    question: q.question,
+                    options: q.options || {},
+                    correctKey: q.correctKey || '',
+                    explanation: q.whyCorrect || ''
+                  }}
+                  unitTitle="Power Systems"
+                  topicTitle={PILLAR_LABELS[q.pillar] || q.pillar || ''}
+                />
               </div>
             </article>
           );

@@ -1,153 +1,143 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import { GoogleGenAI } from '@google/genai';
+import { getDb } from './db.js';
+import {
+  TEACHER_MODEL,
+  generateStructuredDoubtAnswer,
+  generateStructuredExplanation,
+  hasValidGeminiKey,
+  makeCacheKey,
+  makeQuestionHash
+} from '../api/_teacherCore.js';
 
-function hasValidApiKey() {
-  const key = String(process.env.GEMINI_API_KEY || '').trim();
-  if (!key || key.length < 20) return false;
-  if (/^(MY_|YOUR_|PLACEHOLDER|REPLACE)/i.test(key)) return false;
-  return true;
+let tablesEnsured = false;
+
+function ensureTeacherTables() {
+  const db = getDb();
+  if (tablesEnsured) return db;
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS teacher_explanations (
+      cache_key TEXT PRIMARY KEY,
+      question_id TEXT NOT NULL DEFAULT '',
+      question_hash TEXT NOT NULL,
+      language TEXT NOT NULL DEFAULT 'en',
+      question_text TEXT NOT NULL,
+      options_json TEXT NOT NULL DEFAULT '{}',
+      correct_key TEXT NOT NULL DEFAULT '',
+      unit_title TEXT NOT NULL DEFAULT '',
+      topic_title TEXT NOT NULL DEFAULT '',
+      explanation_json TEXT NOT NULL,
+      model TEXT NOT NULL DEFAULT 'gemini-3.5-flash-lite',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS teacher_doubts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      explanation_key TEXT NOT NULL REFERENCES teacher_explanations(cache_key) ON DELETE CASCADE,
+      question_id TEXT NOT NULL DEFAULT '',
+      language TEXT NOT NULL DEFAULT 'en',
+      doubt_question TEXT NOT NULL,
+      answer_json TEXT NOT NULL,
+      model TEXT NOT NULL DEFAULT 'gemini-3.5-flash-lite',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_teacher_exp_qid ON teacher_explanations(question_id, language);
+    CREATE INDEX IF NOT EXISTS idx_teacher_doubts_key ON teacher_doubts(explanation_key, id);
+  `);
+  tablesEnsured = true;
+  return db;
 }
 
-const teacherAi = hasValidApiKey()
-  ? new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build'
-        }
-      }
-    })
-  : null;
-
-const TEACHER_MODEL = 'gemini-helium';
-const CACHE_VERSION = 'v1-teacher';
-
-const RESPONSE_SCHEMA = {
-  type: 'object',
-  properties: {
-    hook: {
-      type: 'string',
-      description: '1-2 crisp sentences giving a real-world analogy or intuitive picture so the concept clicks immediately.'
-    },
-    conceptBridge: {
-      type: 'string',
-      description: 'Connect-the-dots explanation linking the question directly to the underlying physical law, circuit behavior, or principle — explain WHY the answer comes out this way, not just what it is.'
-    },
-    stepByStep: {
-      type: 'array',
-      description: 'Ordered teaching steps: full formula derivation with units & intermediate values for numericals, OR statement-by-statement truth check / List-I to List-II matching / Assertion-Reason causal check for multi-statement questions.',
-      items: { type: 'string' }
-    },
-    relatedFormula: {
-      type: 'string',
-      description: 'The single core formula or governing rule to remember (clean Unicode math like Φ = B·A, N_s = 120f/P, Z = R + j(X_L − X_C)). Empty string if purely conceptual.'
-    },
-    whyOthersWrong: {
-      type: 'array',
-      description: 'Briefly explain why each of the 3 incorrect options is wrong or what exam trap leads students to pick it.',
-      items: { type: 'string' }
-    },
-    examShortcut: {
-      type: 'string',
-      description: 'A 10-second TNPSC/TNEB AE exam trick, sanity check, or elimination rule.'
+function readDoubtsForKey(db, explanationKey) {
+  const rows = db
+    .prepare(
+      `SELECT id, explanation_key, question_id, language, doubt_question, answer_json, model, created_at
+       FROM teacher_doubts
+       WHERE explanation_key = ?
+       ORDER BY id ASC`
+    )
+    .all(explanationKey);
+  return rows.map((r) => {
+    let answer = {};
+    try {
+      answer = JSON.parse(r.answer_json);
+    } catch {
+      answer = { directAnswer: String(r.answer_json || '') };
     }
-  },
-  required: ['hook', 'conceptBridge', 'stepByStep', 'relatedFormula', 'whyOthersWrong', 'examShortcut']
-};
-
-function getCacheDir(rootDir) {
-  const dir = path.join(rootDir, 'data', 'teacher-cache');
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  return dir;
-}
-
-function makeCacheKey({ questionId, question, correctKey, language }) {
-  return crypto
-    .createHash('sha256')
-    .update(`${CACHE_VERSION}|${language}|${questionId || ''}|${correctKey || ''}|${String(question || '').slice(0, 600)}`)
-    .digest('hex');
-}
-
-function buildSystemInstruction(language) {
-  if (language === 'ta-en') {
-    return [
-      'You are a beloved, crystal-clear veteran TNPSC / TNEB Assistant Engineer (EEE, Subject Code 400) professor teaching in Tamil-English (Thanglish: simple Tamil sentences written in clear Tamil script mixed naturally with standard English engineering terms, symbols, and units).',
-      'Students often get frustrated by YCT book short answers that skip derivation steps or jump straight to an option. Your job is to CONNECT THE DOTS like a real classroom teacher standing at the board.',
-      'Always explain WHY the answer comes like this from first principles:',
-      '- For numerical/formula questions: show EVERY algebraic rearrangement, unit conversion, and intermediate arithmetic step.',
-      '- For multi-statement ("Consider the following", 1/2/3, (i)/(ii)) questions: check EACH statement individually as TRUE or FALSE and explain why.',
-      '- For Match-the-Following (List-I / List-II): pair every single item cleanly and state the physical reason.',
-      '- For Assertion (A) / Reason (R): test A alone, test R alone, then explicitly check whether R causes A.',
-      '- For diagram-based questions: describe the exact standard circuit/topology/waveform implied by the question and solve directly from it.',
-      '- Explain why the 3 wrong options are traps.',
-      'Keep every line crisp, accurate, technically faithful, and zero fluff. Use clean Unicode math symbols (Ω, μ, π, φ, θ, α, β, Δ, √, ×, ÷, ±, ≈, ≤, ≥, →).'
-    ].join('\n');
-  }
-
-  return [
-    'You are a veteran TNPSC / TNEB Assistant Engineer (EEE, Subject Code 400) professor known for making students truly understand every MCQ.',
-    'Students complain that YCT short answers jump straight to the answer without explaining the logic or skipping derivation steps. Your job is to CONNECT THE DOTS like a real classroom teacher standing at the board.',
-    'Always explain WHY the answer comes out this way from first principles:',
-    '- For numerical/formula questions: write EVERY algebraic rearrangement, unit conversion, and intermediate arithmetic step clearly.',
-    '- For multi-statement ("Consider the following", 1/2/3, (i)/(ii)) questions: evaluate EACH statement individually as TRUE or FALSE with a crisp reason.',
-    '- For Match-the-Following (List-I / List-II): match every pair cleanly and state the physical/governing reason.',
-    '- For Assertion (A) / Reason (R): test A independently, test R independently, then explicitly check whether R explains A.',
-    '- For diagram-based questions: state the exact standard circuit/phasor/characteristic diagram referenced and trace the logic directly.',
-    '- Explicitly explain why each of the 3 wrong options is incorrect or a common exam trap.',
-    'Be mathematically exact, concise, warm, and crisp. Use clean Unicode math symbols (Ω, μ, π, φ, θ, α, β, Δ, √, ×, ÷, ±, ≈, ≤, ≥, →).'
-  ].join('\n');
-}
-
-function buildUserPrompt({ question, options, correctKey, shortExplanation, unitTitle, topicTitle, subtopic, chapter, bookPart }) {
-  const optLines = ['A', 'B', 'C', 'D']
-    .map(k => `(${k}) ${options?.[k] ?? ''}`)
-    .join('\n');
-
-  const ctx = [unitTitle, topicTitle, subtopic, chapter, bookPart].filter(Boolean).join(' · ');
-
-  return [
-    ctx ? `Syllabus Context: ${ctx}` : '',
-    `Question:\n${String(question || '').trim()}`,
-    `Options:\n${optLines}`,
-    `Official YCT Correct Answer: (${correctKey})`,
-    shortExplanation ? `YCT Book Short Explanation (expand & connect the dots — do NOT merely copy it):\n${String(shortExplanation).trim()}` : '',
-    'Teach the student step by step so they deeply understand WHY this answer is right, how to derive/verify it from scratch, and why the other options fail.'
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-}
-
-function sanitizeResult(parsed) {
-  const asString = v => (typeof v === 'string' ? v.trim() : '');
-  const asArray = v =>
-    Array.isArray(v)
-      ? v.map(x => String(x || '').trim()).filter(Boolean).slice(0, 10)
-      : [];
-
-  return {
-    hook: asString(parsed?.hook),
-    conceptBridge: asString(parsed?.conceptBridge),
-    stepByStep: asArray(parsed?.stepByStep),
-    relatedFormula: asString(parsed?.relatedFormula),
-    whyOthersWrong: asArray(parsed?.whyOthersWrong),
-    examShortcut: asString(parsed?.examShortcut)
-  };
+    return {
+      id: Number(r.id),
+      explanationKey: r.explanation_key,
+      questionId: r.question_id,
+      language: r.language,
+      doubt: r.doubt_question,
+      answer,
+      model: r.model,
+      createdAt: r.created_at
+    };
+  });
 }
 
 export function isTeacherConfigured() {
-  return Boolean(teacherAi && hasValidApiKey());
+  return hasValidGeminiKey();
+}
+
+export function getTeacherModelName() {
+  return TEACHER_MODEL;
+}
+
+/**
+ * Checks local SQLite database only (zero Gemini call).
+ */
+export function getSavedTeacherExplanation({ questionId = '', question = '', language = 'en' }) {
+  const db = ensureTeacherTables();
+  const safeLang = language === 'ta-en' ? 'ta-en' : 'en';
+  const cacheKey = makeCacheKey({ questionId, question, language: safeLang });
+
+  let row = db
+    .prepare(
+      `SELECT cache_key, question_id, language, correct_key, explanation_json, model, created_at, updated_at
+       FROM teacher_explanations
+       WHERE cache_key = ?`
+    )
+    .get(cacheKey);
+
+  if (!row && questionId) {
+    row = db
+      .prepare(
+        `SELECT cache_key, question_id, language, correct_key, explanation_json, model, created_at, updated_at
+         FROM teacher_explanations
+         WHERE question_id = ? AND language = ?
+         ORDER BY updated_at DESC
+         LIMIT 1`
+      )
+      .get(String(questionId).trim(), safeLang);
+  }
+
+  if (!row) return { found: false, explanationKey: cacheKey, explanation: null, doubts: [] };
+
+  let explanation = null;
+  try {
+    explanation = JSON.parse(row.explanation_json);
+  } catch {
+    return { found: false, explanationKey: cacheKey, explanation: null, doubts: [] };
+  }
+
+  const doubts = readDoubtsForKey(db, row.cache_key);
+  return {
+    found: true,
+    cached: true,
+    explanationKey: row.cache_key,
+    language: row.language,
+    explanation,
+    doubts,
+    model: row.model,
+    savedAt: row.updated_at || row.created_at
+  };
 }
 
 export async function explainQuestionDeeply({
-  rootDir,
   questionId = '',
   question,
   options,
-  correctKey,
+  correctKey = '',
   shortExplanation = '',
   unitTitle = '',
   topicTitle = '',
@@ -157,104 +147,211 @@ export async function explainQuestionDeeply({
   language = 'en',
   forceRefresh = false
 }) {
-  if (!teacherAi || !hasValidApiKey()) {
-    const err = new Error('Deep teacher explanation service is not configured.');
-    err.statusCode = 503;
-    throw err;
-  }
-
   const cleanQ = String(question || '').trim();
-  const safeKey = ['A', 'B', 'C', 'D'].includes(String(correctKey || '').toUpperCase())
-    ? String(correctKey).toUpperCase()
-    : '';
+  const rawKey = String(correctKey || '').toUpperCase().trim();
+  const safeKey = ['A', 'B', 'C', 'D'].includes(rawKey) ? rawKey : '';
+  const safeLang = language === 'ta-en' ? 'ta-en' : 'en';
+  const safeOpts = options && typeof options === 'object' ? options : {};
 
-  if (!cleanQ || !safeKey || !options || typeof options !== 'object') {
-    const err = new Error('Valid question text, options, and correctKey (A–D) are required.');
+  if (!cleanQ) {
+    const err = new Error('Valid question text is required.');
     err.statusCode = 400;
     throw err;
   }
 
-  const safeLang = language === 'ta-en' ? 'ta-en' : 'en';
-  const cacheDir = getCacheDir(rootDir);
-  const cacheKey = makeCacheKey({ questionId, question: cleanQ, correctKey: safeKey, language: safeLang });
-  const cachePath = path.join(cacheDir, `${cacheKey}.json`);
+  const db = ensureTeacherTables();
+  const cacheKey = makeCacheKey({ questionId, question: cleanQ, language: safeLang });
 
-  if (!forceRefresh && fs.existsSync(cachePath)) {
-    try {
-      const saved = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
-      if (saved && saved.conceptBridge && Array.isArray(saved.stepByStep)) {
-        return { explanation: saved, cached: true, language: safeLang, model: TEACHER_MODEL };
-      }
-    } catch {
-      // ignore corrupted cache file and regenerate
+  if (!forceRefresh) {
+    const saved = getSavedTeacherExplanation({ questionId, question: cleanQ, language: safeLang });
+    if (saved.found && saved.explanation) {
+      return {
+        explanationKey: saved.explanationKey,
+        explanation: saved.explanation,
+        doubts: saved.doubts,
+        cached: true,
+        savedInDb: true,
+        storageMode: 'sqlite',
+        language: safeLang,
+        model: saved.model,
+        savedAt: saved.savedAt
+      };
     }
   }
 
-  const systemInstruction = buildSystemInstruction(safeLang);
-  const userPrompt = buildUserPrompt({
+  const { explanation: clean, model } = await generateStructuredExplanation({
     question: cleanQ,
-    options,
+    options: safeOpts,
     correctKey: safeKey,
     shortExplanation,
     unitTitle,
     topicTitle,
     subtopic,
     chapter,
-    bookPart
+    bookPart,
+    language: safeLang
   });
 
-  let lastErr = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const interaction = await teacherAi.interactions.create({
-        model: TEACHER_MODEL,
-        system_instruction: systemInstruction,
-        input: userPrompt,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: RESPONSE_SCHEMA
-        },
-        store: false
-      });
+  const qHash = makeQuestionHash(cleanQ);
+  db.prepare(
+    `INSERT INTO teacher_explanations (
+      cache_key, question_id, question_hash, language, question_text, options_json,
+      correct_key, unit_title, topic_title, explanation_json, model, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+    ON CONFLICT(cache_key) DO UPDATE SET
+      explanation_json = excluded.explanation_json,
+      correct_key = excluded.correct_key,
+      model = excluded.model,
+      updated_at = datetime('now')`
+  ).run(
+    cacheKey,
+    String(questionId || '').trim().slice(0, 120),
+    qHash,
+    safeLang,
+    cleanQ.slice(0, 4000),
+    JSON.stringify(safeOpts),
+    safeKey,
+    String(unitTitle || '').slice(0, 200),
+    String(topicTitle || '').slice(0, 200),
+    JSON.stringify(clean),
+    model
+  );
 
-      const rawText = interaction?.output_text;
-      if (!rawText) {
-        throw new Error('Teacher model returned an empty response.');
-      }
+  const doubts = readDoubtsForKey(db, cacheKey);
 
-      let parsed;
-      try {
-        parsed = JSON.parse(rawText);
-      } catch {
-        // Fallback only for stray markdown fences around otherwise valid JSON
-        const stripped = String(rawText).replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-        parsed = JSON.parse(stripped);
-      }
+  return {
+    explanationKey: cacheKey,
+    explanation: clean,
+    doubts,
+    cached: false,
+    savedInDb: true,
+    storageMode: 'sqlite',
+    language: safeLang,
+    model,
+    savedAt: new Date().toISOString()
+  };
+}
 
-      const clean = sanitizeResult(parsed);
-      if (!clean.conceptBridge && !clean.stepByStep.length) {
-        throw new Error('Teacher model returned incomplete structured explanation.');
-      }
-
-      try {
-        fs.writeFileSync(cachePath, JSON.stringify(clean, null, 2), 'utf8');
-      } catch {
-        // Non-fatal if cache write fails
-      }
-
-      return { explanation: clean, cached: false, language: safeLang, model: TEACHER_MODEL };
-    } catch (err) {
-      lastErr = err;
-      const code = Number(err?.statusCode || err?.status || 0);
-      if (code >= 400 && code < 500 && code !== 429) {
-        break;
-      }
-      if (attempt === 0) {
-        await new Promise(r => setTimeout(r, 450));
-      }
-    }
+export async function askTeacherDoubt({
+  explanationKey = '',
+  questionId = '',
+  question = '',
+  options = {},
+  correctKey = '',
+  language = 'en',
+  doubt = '',
+  previousOriginReason = '',
+  previousFormula = '',
+  priorDoubts: passedPrior = []
+}) {
+  const cleanDoubt = String(doubt || '').trim().slice(0, 800);
+  if (!cleanDoubt) {
+    const err = new Error('Please type your doubt before asking the teacher.');
+    err.statusCode = 400;
+    throw err;
   }
 
-  throw lastErr || new Error('Failed to generate deep teacher explanation.');
+  const db = ensureTeacherTables();
+  const safeLang = language === 'ta-en' ? 'ta-en' : 'en';
+  const lookupKey = String(explanationKey || '').trim() || makeCacheKey({ questionId, question, language: safeLang });
+
+  const parentRow = db
+    .prepare(
+      `SELECT cache_key, question_id, language, question_text, options_json, correct_key, explanation_json
+       FROM teacher_explanations
+       WHERE cache_key = ?`
+    )
+    .get(lookupKey);
+
+  if (!parentRow) {
+    // Allow answering doubt even if parent was only cached in browser IndexedDB
+    if (!question) {
+      const err = new Error('Generate the Teacher Explanation first, then ask any follow-up doubts.');
+      err.statusCode = 404;
+      throw err;
+    }
+    const { answer, model } = await generateStructuredDoubtAnswer({
+      questionText: String(question),
+      options: options && typeof options === 'object' ? options : {},
+      correctKey: String(correctKey || '').toUpperCase().trim(),
+      previousOriginReason,
+      previousFormula,
+      priorDoubts: Array.isArray(passedPrior) ? passedPrior : [],
+      doubt: cleanDoubt,
+      language: safeLang
+    });
+    const created = {
+      id: Date.now(),
+      explanationKey: lookupKey,
+      questionId: String(questionId || '').trim(),
+      language: safeLang,
+      doubt: cleanDoubt,
+      answer,
+      model,
+      createdAt: new Date().toISOString()
+    };
+    return {
+      explanationKey: lookupKey,
+      doubt: created,
+      doubts: [...(Array.isArray(passedPrior) ? passedPrior : []), created],
+      savedInDb: true,
+      storageMode: 'browser-db',
+      model
+    };
+  }
+
+  const priorDoubts = readDoubtsForKey(db, parentRow.cache_key);
+  let parsedBase = {};
+  try {
+    parsedBase = JSON.parse(parentRow.explanation_json);
+  } catch {
+    parsedBase = {};
+  }
+  let baseOpts = options;
+  try {
+    baseOpts = JSON.parse(parentRow.options_json);
+  } catch {
+    baseOpts = options || {};
+  }
+
+  const { answer: cleanAnswer, model } = await generateStructuredDoubtAnswer({
+    questionText: parentRow.question_text,
+    options: baseOpts,
+    correctKey: parentRow.correct_key,
+    previousOriginReason: parsedBase?.originReason || '',
+    previousFormula: parsedBase?.relatedFormula || '',
+    priorDoubts,
+    doubt: cleanDoubt,
+    language: safeLang
+  });
+
+  const info = db
+    .prepare(
+      `INSERT INTO teacher_doubts (explanation_key, question_id, language, doubt_question, answer_json, model, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`
+    )
+    .run(
+      parentRow.cache_key,
+      parentRow.question_id || String(questionId || '').trim(),
+      safeLang,
+      cleanDoubt,
+      JSON.stringify(cleanAnswer),
+      model
+    );
+
+  db.prepare(`UPDATE teacher_explanations SET updated_at = datetime('now') WHERE cache_key = ?`).run(
+    parentRow.cache_key
+  );
+
+  const doubts = readDoubtsForKey(db, parentRow.cache_key);
+  const created = doubts.find((d) => d.id === Number(info.lastInsertRowid)) || doubts[doubts.length - 1];
+
+  return {
+    explanationKey: parentRow.cache_key,
+    doubt: created,
+    doubts,
+    savedInDb: true,
+    storageMode: 'sqlite',
+    model
+  };
 }
