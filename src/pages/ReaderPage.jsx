@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
@@ -124,11 +124,13 @@ function LazyPdfPage({
 
         const targetWidth = Math.max(260, containerWidth);
         const computedScale = fitWidthMode
-          ? Math.min(2.6, Math.max(0.55, targetWidth / baseViewport.width))
+          ? Math.min(4.0, Math.max(0.55, targetWidth / baseViewport.width))
           : zoomScale;
 
         const viewport = page.getViewport({ scale: computedScale });
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rawDpr = Math.min(window.devicePixelRatio || 1, 3.5);
+        const maxDprForMemory = Math.sqrt(24_000_000 / Math.max(1, viewport.width * viewport.height));
+        const dpr = Math.max(1, Math.min(rawDpr, maxDprForMemory));
         const canvas = canvasRef.current;
         if (!canvas || cancelled) return;
 
@@ -203,7 +205,9 @@ function LazyPdfPage({
 
 export default function ReaderPage() {
   const { fileId: rawFileId } = useParams();
+  const [searchParams] = useSearchParams();
   const fileId = decodeURIComponent(rawFileId || '');
+  const queryPage = Number(searchParams.get('page') || 0);
 
   const {
     accessToken,
@@ -534,10 +538,10 @@ export default function ReaderPage() {
           setNumPages(doc.numPages);
           setDocKind('pdf');
 
-          const resumePage = Math.min(
-            doc.numPages,
-            Math.max(1, Number(store.readingProgress?.[fileId]?.lastPage || 1))
-          );
+          const preferredPage = Number.isFinite(queryPage) && queryPage >= 1
+            ? queryPage
+            : Number(store.readingProgress?.[fileId]?.lastPage || 1);
+          const resumePage = Math.min(doc.numPages, Math.max(1, preferredPage));
           setCurrentPage(resumePage);
           setPageInput(String(resumePage));
           recordReadProgress(fileRef.current, {
@@ -688,11 +692,13 @@ export default function ReaderPage() {
         const page = await pdfDoc.getPage(pageNum);
         const baseViewport = page.getViewport({ scale: 1 });
         const computedScale = fitWidthMode
-          ? Math.min(2.6, Math.max(0.55, containerWidth / baseViewport.width))
+          ? Math.min(4.0, Math.max(0.55, containerWidth / baseViewport.width))
           : zoomScale;
 
         const viewport = page.getViewport({ scale: computedScale });
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rawDpr = Math.min(window.devicePixelRatio || 1, 3.5);
+        const maxDprForMemory = Math.sqrt(24_000_000 / Math.max(1, viewport.width * viewport.height));
+        const dpr = Math.max(1, Math.min(rawDpr, maxDprForMemory));
         const canvas = singleCanvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
@@ -1011,7 +1017,7 @@ export default function ReaderPage() {
                       className="icon-btn"
                       onClick={() => {
                         setFitWidthMode(false);
-                        setZoomScale((s) => Math.min(2.6, Number((s + 0.15).toFixed(2))));
+                        setZoomScale((s) => Math.min(4.0, Number((s + 0.25).toFixed(2))));
                       }}
                       aria-label="Zoom in"
                     >

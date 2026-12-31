@@ -118,7 +118,9 @@ async function renderBrowserPyqBand({ driveFileId, page, y0, y1, accessToken }) 
   const doc = await getBrowserDrivePdfDoc(driveFileId, accessToken);
   const pageNum = Math.max(1, Math.min(doc.numPages, Math.floor(Number(page || 1))));
   const pdfPage = await doc.getPage(pageNum);
-  const vp = pdfPage.getViewport({ scale: 1.8 });
+  const baseVp = pdfPage.getViewport({ scale: 1 });
+  const maxSafeScale = Math.sqrt(20_000_000 / Math.max(1, baseVp.width * baseVp.height));
+  const vp = pdfPage.getViewport({ scale: Math.min(2.6, maxSafeScale) });
 
   const fullCanvas = document.createElement('canvas');
   fullCanvas.width = Math.ceil(vp.width);
@@ -158,9 +160,8 @@ async function renderBrowserPyqBand({ driveFileId, page, y0, y1, accessToken }) 
 
   const blobUrl = await new Promise((resolve) => {
     outCanvas.toBlob(
-      (blob) => resolve(blob ? URL.createObjectURL(blob) : outCanvas.toDataURL('image/jpeg', 0.88)),
-      'image/jpeg',
-      0.88
+      (blob) => resolve(blob ? URL.createObjectURL(blob) : outCanvas.toDataURL('image/png')),
+      'image/png'
     );
   });
   browserImgCache.set(cacheKey, blobUrl);

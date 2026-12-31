@@ -24,17 +24,19 @@ const LEFT_X0 = 58;
 const LEFT_X1 = 306;
 const RIGHT_X0 = 304;
 const RIGHT_X1 = 556;
-const RENDER_SCALE = 2.0; // ~144 DPI crisp text & diagrams
+const RENDER_SCALE = 2.2; // Crisp ~160 DPI printed scan & fast crop encoding (true vector HD lives in Capsule PDF viewer)
 
 const docCache = new Map(); // vol -> { token, promise }
+const fileDocCache = new Map(); // driveFileId -> { token, promise }
 const layoutCache = new Map(); // `${vol}:${page}` -> layout
-const pageCanvasCache = new Map(); // `${vol}:${page}` -> HTMLCanvasElement (LRU max 8)
-const pageUrlCache = new Map(); // `${vol}:${page}` -> blobUrl (LRU max 24)
-const cropUrlCache = new Map(); // `${vol}:${page}:${yct}:${part}` -> blobUrl (LRU max 80)
+const pageCanvasCache = new Map(); // `${vol}:${page}` -> HTMLCanvasElement (LRU max 16)
+const pageUrlCache = new Map(); // `${vol}:${page}` -> blobUrl (LRU max 32)
+const cropUrlCache = new Map(); // `${vol}:${page}:${yct}:${part}` -> blobUrl (LRU max 120)
 const inFlight = new Map();
 
 export function clearClientPdfCache() {
   docCache.clear();
+  fileDocCache.clear();
   layoutCache.clear();
 }
 
@@ -140,28 +142,40 @@ class DrivePdfRangeTransport extends pdfjsLib.PDFDataRangeTransport {
   }
 }
 
-async function openDrivePdfDocument(vol, accessToken) {
-  const meta = YCT_VOL_DRIVE_FILES[vol];
-  const fileId = encodeURIComponent(meta.driveFileId);
-  const metaUrl = `${DRIVE_API}/files/${fileId}?fields=id,size,name,mimeType&supportsAllDrives=true`;
-  const mediaUrl = `${DRIVE_API}/files/${fileId}?alt=media&supportsAllDrives=true`;
+export async function openDrivePdfById(driveFileId, accessToken, label = 'PDF') {
+  if (!accessToken) {
+    throw makeAuthError('Sign in with Google Drive to stream the original HD PDF directly in your browser.');
+  }
+  const rawId = String(driveFileId || '').trim();
+  if (!rawId) {
+    throw new Error(`Missing Google Drive file ID for ${label}.`);
+  }
+  const cached = fileDocCache.get(rawId);
+  if (cached && cached.token === accessToken) {
+    return cached.promise;
+  }
 
-  // 1) Probe metadata first so expired tokens / missing access produce clear auth prompts instead of "Failed to fetch"
-  let totalSize = 0;
-  try {
-    const metaRes = await fetch(metaUrl, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: 'no-store'
-    });
-    if (metaRes.status === 401 || metaRes.status === 403) {
-      throw makeAuthError('Google Drive session expired or lacks access. Tap "Connect Google Drive" to sign in again.');
-    }
-    if (!metaRes.ok) {
-      const err = new Error(`Could not access ${vol} in Google Drive (HTTP ${metaRes.status}).`);
-      err.status = metaRes.status;
-      throw err;
-    }
+  const promise = (async () => {
+    const fileId = encodeURIComponent(rawId);
+    const metaUrl = `${DRIVE_API}/files/${fileId}?fields=id,size,name,mimeType&supportsAllDrives=true`;
+    const mediaUrl = `${DRIVE_API}/files/${fileId}?alt=media&supportsAllDrives=true`;
+
+    // 1) Probe metadata first so expired tokens / missing access produce clear auth prompts instead of "Failed to fetch"
+    let totalSize = 0;
+    try {
+      const metaRes = await fetch(metaUrl, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: 'no-store'
+      });
+      if (metaRes.status === 401 || metaRes.status === 403) {
+        throw makeAuthError('Google Drive session expired or lacks access. Tap "Connect Google Drive" to sign in again.');
+      }
+      if (!metaRes.ok) {
+        const err = new Error(`Could not access ${label} in Google Drive (HTTP ${metaRes.status}).`);
+        err.status = metaRes.status;
+        throw err;
+      }
     const info = await metaRes.json().catch(() => ({}));
     totalSize = Number(info?.size || 0);
   } catch (err) {
@@ -174,10 +188,10 @@ async function openDrivePdfDocument(vol, accessToken) {
     throw err;
   }
 
-  // 2) Try fast Range streaming via custom transport (downloads only the exact page needed)
+  // 2) Try fast Range streaming via custom transport (512KB chunks cut round-trips 4x on large YCT PDFs)
   if (totalSize > 0 && typeof pdfjsLib.PDFDataRangeTransport === 'function') {
     try {
-      const initialChunkSize = Math.min(65536, totalSize);
+      const initialChunkSize = Math.min(262144, totalSize);
       const first = await fetchDriveRangeBytes(mediaUrl, accessToken, 0, initialChunkSize);
       if (first.status === 206) {
         const transport = new DrivePdfRangeTransport(totalSize, first.data, mediaUrl, accessToken);
@@ -185,7 +199,7 @@ async function openDrivePdfDocument(vol, accessToken) {
           getPdfDocumentOptions({
             range: transport,
             length: totalSize,
-            rangeChunkSize: 131072,
+            rangeChunkSize: 524288,
             disableAutoFetch: true,
             disableStream: true,
             verbosity: 0
@@ -231,6 +245,21 @@ async function openDrivePdfDocument(vol, accessToken) {
     }
     throw err;
   }
+  })().catch((err) => {
+    fileDocCache.delete(rawId);
+    if (isDriveAuthErr(err)) {
+      throw makeAuthError(err.message || 'Google Drive session expired (~1 hr). Tap "Connect Google Drive" to load the original PDF.');
+    }
+    throw err;
+  });
+
+  fileDocCache.set(rawId, { token: accessToken, promise });
+  return promise;
+}
+
+async function openDrivePdfDocument(vol, accessToken) {
+  const meta = YCT_VOL_DRIVE_FILES[vol];
+  return openDrivePdfById(meta.driveFileId, accessToken, vol);
 }
 
 async function getPdfDoc(vol, accessToken) {
@@ -310,7 +339,7 @@ async function getPageLayout(vol, pageNum, accessToken) {
     qAnchors: dedupQ,
     ansAnchors
   };
-  lruSet(layoutCache, memKey, layout, 40);
+  lruSet(layoutCache, memKey, layout, 80);
   return layout;
 }
 
@@ -318,7 +347,7 @@ async function renderPageCanvas(vol, pageNum, accessToken) {
   const key = `${vol}:${pageNum}`;
   if (pageCanvasCache.has(key)) {
     const c = pageCanvasCache.get(key);
-    lruSet(pageCanvasCache, key, c, 8);
+    lruSet(pageCanvasCache, key, c, 16);
     return c;
   }
 
@@ -334,8 +363,19 @@ async function renderPageCanvas(vol, pageNum, accessToken) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport }).promise;
-    lruSet(pageCanvasCache, key, canvas, 8);
+    lruSet(pageCanvasCache, key, canvas, 16);
     return canvas;
+  });
+}
+
+/**
+ * Quietly pre-warms the Google Drive PDF handle so the first question/answer crop opens rapidly.
+ */
+export function warmClientYctDoc(rawVol, accessToken) {
+  if (!accessToken) return;
+  const vol = normalizeVol(rawVol);
+  getPdfDoc(vol, accessToken).catch(() => {
+    // Silent warm-up only; errors surface naturally if user actually requests a crop
   });
 }
 
@@ -488,7 +528,7 @@ function canvasToBlobUrl(canvas) {
       (blob) => {
         if (!blob) {
           try {
-            resolve(canvas.toDataURL('image/png'));
+            resolve(canvas.toDataURL('image/webp', 0.90));
           } catch (e) {
             reject(e);
           }
@@ -497,7 +537,7 @@ function canvasToBlobUrl(canvas) {
         resolve(URL.createObjectURL(blob));
       },
       'image/webp',
-      0.86
+      0.90
     );
   });
 }
@@ -505,22 +545,22 @@ function canvasToBlobUrl(canvas) {
 function trimCanvasWhitespace(sourceCanvas, padX = 16, padY = 12) {
   const w = sourceCanvas.width;
   const h = sourceCanvas.height;
-  const ctx = sourceCanvas.getContext('2d');
+  const ctx = sourceCanvas.getContext('2d', { willReadFrequently: true });
   const img = ctx.getImageData(0, 0, w, h).data;
 
   let top = 0;
   let bottom = h - 1;
   const isRowBlank = (y) => {
     const rowOff = y * w * 4;
-    for (let x = 0; x < w; x += 3) {
+    for (let x = 0; x < w; x += 6) {
       const i = rowOff + x * 4;
       if (img[i] < 245 || img[i + 1] < 245 || img[i + 2] < 245) return false;
     }
     return true;
   };
 
-  while (top < h - 20 && isRowBlank(top)) top += 2;
-  while (bottom > top + 20 && isRowBlank(bottom)) bottom -= 2;
+  while (top < h - 20 && isRowBlank(top)) top += 3;
+  while (bottom > top + 20 && isRowBlank(bottom)) bottom -= 3;
 
   const cropH = Math.max(24, bottom - top + 1);
   const out = document.createElement('canvas');
@@ -546,7 +586,7 @@ export async function renderClientYctPage({ vol: rawVol, page: rawPage, accessTo
     if (pageUrlCache.has(key)) return pageUrlCache.get(key);
     const canvas = await renderPageCanvas(vol, pageNum, accessToken);
     const blobUrl = await canvasToBlobUrl(canvas);
-    lruSet(pageUrlCache, key, blobUrl, 24, (evicted) => {
+    lruSet(pageUrlCache, key, blobUrl, 32, (evicted) => {
       if (String(evicted).startsWith('blob:')) URL.revokeObjectURL(evicted);
     });
     return blobUrl;
@@ -617,7 +657,7 @@ export async function renderClientYctCrop({
 
     const trimmed = trimCanvasWhitespace(combined);
     const blobUrl = await canvasToBlobUrl(trimmed);
-    lruSet(cropUrlCache, cacheKey, blobUrl, 80, (evicted) => {
+    lruSet(cropUrlCache, cacheKey, blobUrl, 120, (evicted) => {
       if (String(evicted).startsWith('blob:')) URL.revokeObjectURL(evicted);
     });
     return blobUrl;

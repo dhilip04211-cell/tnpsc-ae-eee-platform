@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Bookmark,
   BookOpen,
@@ -8,17 +9,24 @@ import {
   ExternalLink,
   FileImage,
   FileText,
+  Loader2,
+  LogIn,
   Maximize2,
   Minimize2,
+  RefreshCw,
   Search,
+  Sparkles,
   X,
   ZoomIn,
   ZoomOut
 } from 'lucide-react';
 import { emitSyllabusStateChanged } from '../utils/studyStore';
+import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
+import { clearClientPdfCache, openDrivePdfById } from '../utils/clientYctPdf';
 
 const NOTES_PROGRESS_KEY = 'ae_eee_yct_notes_v1';
-const ZOOM_LEVELS = [1, 1.25, 1.5, 2];
+const ZOOM_LEVELS = [1, 1.25, 1.5, 2, 2.5, 3];
+const MAX_CANVAS_PIXELS = 24_000_000;
 
 function loadNotesProgress() {
   try {
@@ -79,6 +87,8 @@ export default function YctNotesPanel({
   onIndexLoaded,
   onOpenCheatSheet = null
 }) {
+  const workspace = useGoogleWorkspace();
+  const accessToken = workspace?.accessToken || null;
   const [indexData, setIndexData] = useState(null);
   const [indexError, setIndexError] = useState('');
   const [loadingIndex, setLoadingIndex] = useState(true);
@@ -90,14 +100,24 @@ export default function YctNotesPanel({
   const [unitData, setUnitData] = useState(null);
   const [loadingUnit, setLoadingUnit] = useState(false);
 
-  // Default to Exact PDF Page image view so every diagram, circuit & table matches the PDF 100%
+  // Default to Exact PDF Page view; prefers Original HD vector PDF from Google Drive when connected
   const [viewMode, setViewMode] = useState('page'); // page | text
+  const [preferHdPdf, setPreferHdPdf] = useState(true);
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
   const [activePageNum, setActivePageNum] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [zoom, setZoom] = useState(1);
   const [pageFullscreen, setPageFullscreen] = useState(false);
   const [imgError, setImgError] = useState(false);
+
+  // Live Original PDF.js vector rendering state
+  const [hdStatus, setHdStatus] = useState('idle'); // idle | loading | ready | error
+  const [hdError, setHdError] = useState('');
+  const [hdRetryTick, setHdRetryTick] = useState(0);
+  const [viewportWidth, setViewportWidth] = useState(860);
+  const viewportRef = useRef(null);
+  const hdCanvasRef = useRef(null);
+  const hdRenderTaskRef = useRef(null);
 
   const [progress, setProgress] = useState(() => loadNotesProgress());
 
@@ -219,6 +239,147 @@ export default function YctNotesPanel({
     setImgError(false);
   }, [currentPageObj?.page]);
 
+  // Measure viewport width so live vector PDF renders at exact screen pixels x zoom x DPR
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return undefined;
+    const update = () => {
+      const pad = pageFullscreen ? 0 : 32;
+      const w = Math.max(280, el.clientWidth - pad);
+      setViewportWidth((prev) => (Math.abs(prev - w) > 8 ? w : prev));
+    };
+    update();
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update);
+      ro.observe(el);
+    }
+    window.addEventListener('resize', update);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [pageFullscreen, viewMode, loadingUnit]);
+
+  const driveFileIdForRender = indexData?.driveFileId || '';
+  const targetHdPageNum = currentPageObj?.page || activeChapter?.startPage || 1;
+  const shouldRenderHdPdf =
+    viewMode === 'page' && preferHdPdf && Boolean(accessToken) && Boolean(driveFileIdForRender);
+
+  // Stream & render the exact original PDF page vectorially with PDF.js (zero lossy compression)
+  useEffect(() => {
+    if (!shouldRenderHdPdf) {
+      setHdStatus('idle');
+      setHdError('');
+      return undefined;
+    }
+
+    let cancelled = false;
+    setHdStatus('loading');
+    setHdError('');
+
+    async function drawOriginalPage() {
+      if (hdRenderTaskRef.current) {
+        try {
+          hdRenderTaskRef.current.cancel();
+        } catch {
+          // ignore cancel race
+        }
+        hdRenderTaskRef.current = null;
+      }
+
+      try {
+        const doc = await openDrivePdfById(
+          driveFileIdForRender,
+          accessToken,
+          'YCT Capsule Notes'
+        );
+        if (cancelled) return;
+        const clampedPage = Math.max(1, Math.min(doc.numPages, Number(targetHdPageNum)));
+        const page = await doc.getPage(clampedPage);
+        if (cancelled) return;
+
+        const baseVp = page.getViewport({ scale: 1 });
+        const canvas = hdCanvasRef.current;
+        if (!canvas || cancelled) return;
+
+        const maxDisplayW = pageFullscreen
+          ? Math.max(300, window.innerWidth)
+          : Math.min(920, viewportWidth);
+        const fitScale = pageFullscreen
+          ? Math.min(
+              maxDisplayW / baseVp.width,
+              Math.max(300, window.innerHeight - 12) / baseVp.height
+            )
+          : maxDisplayW / baseVp.width;
+        const cssScale = Math.max(0.4, fitScale * zoom);
+        const cssVp = page.getViewport({ scale: cssScale });
+
+        const rawDpr = Math.min(window.devicePixelRatio || 1, 3.5);
+        const safeDprLimit = Math.sqrt(
+          MAX_CANVAS_PIXELS / Math.max(1, cssVp.width * cssVp.height)
+        );
+        const dpr = Math.max(1, Math.min(rawDpr, safeDprLimit));
+
+        const ctx = canvas.getContext('2d', { alpha: false });
+        canvas.width = Math.max(1, Math.floor(cssVp.width * dpr));
+        canvas.height = Math.max(1, Math.floor(cssVp.height * dpr));
+        canvas.style.width = `${Math.floor(cssVp.width)}px`;
+        canvas.style.height = `${Math.floor(cssVp.height)}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cssVp.width, cssVp.height);
+
+        const task = page.render({ canvasContext: ctx, viewport: cssVp });
+        hdRenderTaskRef.current = task;
+        await task.promise;
+        if (!cancelled) setHdStatus('ready');
+      } catch (err) {
+        if (cancelled || err?.name === 'RenderingCancelledException') return;
+        setHdStatus('error');
+        setHdError(err?.message || 'Could not stream original PDF from Google Drive.');
+      }
+    }
+
+    drawOriginalPage();
+    return () => {
+      cancelled = true;
+      if (hdRenderTaskRef.current) {
+        try {
+          hdRenderTaskRef.current.cancel();
+        } catch {
+          // ignore
+        }
+        hdRenderTaskRef.current = null;
+      }
+    };
+  }, [
+    shouldRenderHdPdf,
+    driveFileIdForRender,
+    accessToken,
+    targetHdPageNum,
+    viewportWidth,
+    zoom,
+    pageFullscreen,
+    hdRetryTick
+  ]);
+
+  const handleConnectDriveForHd = async () => {
+    setHdError('');
+    const action = workspace?.user ? workspace?.refreshDriveAuth : workspace?.signIn;
+    if (!action) {
+      setHdError('Google Drive sign-in is unavailable right now.');
+      return;
+    }
+    const ok = await action();
+    if (ok) {
+      clearClientPdfCache();
+      setPreferHdPdf(true);
+      setHdStatus('loading');
+      setHdRetryTick((t) => t + 1);
+    }
+  };
+
   // Keyboard navigation in Exact Page fullscreen (Esc exits, Left/Right flips pages)
   useEffect(() => {
     if (!pageFullscreen) return undefined;
@@ -307,6 +468,10 @@ export default function YctNotesPanel({
   const currentPageNumber = currentPageObj?.page || activeChapter?.startPage || 1;
   const pageImgUrl = getPageImageUrl(indexData, currentPageNumber);
   const driveViewUrl = indexData.driveViewUrl;
+  const readerDeepLink = indexData.driveFileId
+    ? `/reader/${encodeURIComponent(indexData.driveFileId)}?page=${currentPageNumber}`
+    : '';
+  const showingHdPdf = shouldRenderHdPdf && hdStatus !== 'error';
   const isRead = Boolean(progress.readPages[currentPageNumber]);
   const isBookmarked = Boolean(progress.bookmarks[currentPageNumber]);
 
@@ -324,9 +489,9 @@ export default function YctNotesPanel({
               : 'YCT Electrical Engineering Capsule Notes'}
           </h2>
           <p>
-            Exact rendered PDF pages ({indexData.mappedPages} Code 400 pages across all 10 units) with every
-            circuit diagram, phasor, flowchart, formula box, and comparison table preserved verbatim. Switch to
-            Searchable Text anytime to search keywords across the unit.
+            Original PDF vector viewer ({indexData.mappedPages} Code 400 pages across all 10 units) streamed
+            directly at full screen DPI with zero compression blur, plus automatic offline preview fallback and
+            Searchable Text mode.
           </p>
           {onOpenCheatSheet && (
             <div className="yctn-cheatsheet-cta-row">
@@ -407,6 +572,17 @@ export default function YctNotesPanel({
         </div>
 
         <div className="yct-toolbar-right">
+          {viewMode === 'page' && accessToken && (
+            <button
+              type="button"
+              className={`btn btn-sm ${preferHdPdf ? 'btn-secondary' : 'btn-primary'}`}
+              onClick={() => setPreferHdPdf((v) => !v)}
+              title="Toggle between original vector PDF quality and fast offline preview"
+            >
+              <Sparkles size={14} />
+              {preferHdPdf ? 'HD Original PDF' : 'Switch to HD PDF'}
+            </button>
+          )}
           {viewMode === 'page' && (
             <button
               type="button"
@@ -416,6 +592,11 @@ export default function YctNotesPanel({
               {pageFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
               {pageFullscreen ? 'Exit Fullscreen' : 'Fullscreen Page'}
             </button>
+          )}
+          {readerDeepLink && (
+            <Link to={readerDeepLink} className="btn btn-secondary btn-sm">
+              <BookOpen size={14} /> Full Reader
+            </Link>
           )}
           <a
             href={driveViewUrl}
@@ -464,6 +645,13 @@ export default function YctNotesPanel({
                 <span className="yct-meta-tag">PDF Page {currentPageNumber}</span>
                 <span className="yct-meta-tag">
                   {currentPageIdx + 1} / {chapterPages.length}
+                </span>
+                <span className={`yctn-hd-pill ${showingHdPdf ? 'is-hd' : 'is-preview'}`}>
+                  {showingHdPdf
+                    ? hdStatus === 'loading'
+                      ? 'Loading Original HD…'
+                      : 'Original PDF · HD'
+                    : 'Offline Preview'}
                 </span>
               </div>
 
@@ -549,11 +737,65 @@ export default function YctNotesPanel({
             </div>
           )}
 
-          {/* Crisp rendered PDF sheet (fills viewport purely in fullscreen) */}
-          <div className={`yctn-img-viewport ${pageFullscreen ? 'pure-full' : ''}`}>
-            {imgError ? (
+          {/* Subtle upgrade banner when falling back to 978px offline WebP */}
+          {!pageFullscreen && !showingHdPdf && (
+            <div className="yctn-hd-banner">
+              <span>
+                {hdStatus === 'error'
+                  ? hdError || 'Could not load original HD PDF — showing offline preview.'
+                  : 'Showing offline preview image. Connect Google Drive to stream the crisp original HD PDF.'}
+              </span>
+              <div className="yctn-hd-banner-actions">
+                {hdStatus === 'error' && accessToken ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      clearClientPdfCache();
+                      setPreferHdPdf(true);
+                      setHdStatus('loading');
+                      setHdRetryTick((t) => t + 1);
+                    }}
+                  >
+                    <RefreshCw size={13} /> Retry HD PDF
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={handleConnectDriveForHd}
+                    disabled={workspace?.isLoggingIn}
+                  >
+                    {workspace?.isLoggingIn ? <Loader2 size={13} className="yct-spin" /> : <LogIn size={13} />}
+                    {workspace?.isLoggingIn ? 'Connecting…' : 'Load Original HD PDF'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Crisp Original PDF Vector Canvas (with automatic offline WebP fallback) */}
+          <div ref={viewportRef} className={`yctn-img-viewport ${pageFullscreen ? 'pure-full' : ''}`}>
+            {showingHdPdf ? (
+              <div
+                className={`yctn-img-sheet yctn-hd-sheet ${pageFullscreen ? 'pure-full' : ''}`}
+                style={{ maxWidth: 'none', width: 'auto' }}
+              >
+                {hdStatus === 'loading' && (
+                  <div className="yctn-hd-loading">
+                    <Loader2 size={16} className="yct-spin" />
+                    <span>Rendering original PDF page {currentPageNumber}…</span>
+                  </div>
+                )}
+                <canvas
+                  ref={hdCanvasRef}
+                  className="yctn-hd-canvas"
+                  aria-label={`YCT Capsule Notes — Original HD PDF Page ${currentPageNumber}`}
+                />
+              </div>
+            ) : imgError ? (
               <div className="yctn-img-fallback">
-                <p>Could not load exact image for PDF page {currentPageNumber}.</p>
+                <p>Could not load preview image for PDF page {currentPageNumber}.</p>
                 <div className="yctn-img-fallback-actions">
                   <button
                     type="button"

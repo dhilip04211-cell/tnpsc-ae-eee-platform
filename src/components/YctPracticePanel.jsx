@@ -30,6 +30,8 @@ import {
 import { emitSyllabusStateChanged } from '../utils/studyStore';
 import { recordMistake } from '../utils/mistakeNotebook';
 import { recordGoalActivity } from '../utils/studyGoals';
+import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
+import { warmClientYctDoc } from '../utils/clientYctPdf';
 
 const PROGRESS_KEY = 'ae_eee_yct1_progress_v1';
 const PAGE_SIZE = 20;
@@ -69,6 +71,7 @@ export default function YctPracticePanel({
   initialTopicSlug = '',
   onIndexLoaded
 }) {
+  const workspace = useGoogleWorkspace();
   const [indexData, setIndexData] = useState(null);
   const [indexError, setIndexError] = useState('');
   const [loadingIndex, setLoadingIndex] = useState(true);
@@ -369,6 +372,19 @@ export default function YctPracticePanel({
     return filteredQuestions.slice(start, start + PAGE_SIZE);
   }, [filteredQuestions, safePage]);
 
+  // Pre-warm the Drive PDF handle for visible YCT volume(s) so clicking an answer crops almost instantly
+  useEffect(() => {
+    const token = workspace?.accessToken;
+    if (!token || !pageQuestions.length) return;
+    const vols = new Set();
+    for (const q of pageQuestions) {
+      if (q?.volume) vols.add(q.volume);
+    }
+    for (const vol of vols) {
+      warmClientYctDoc(vol, token);
+    }
+  }, [workspace?.accessToken, pageQuestions]);
+
   const startQuickQuiz = () => {
     if (!filteredQuestions.length) return;
     const unattempted = filteredQuestions.filter(q => !progress.answers[q.id]);
@@ -617,7 +633,7 @@ export default function YctPracticePanel({
                     <YctPdfCropBlock
                       q={q}
                       part="answer"
-                      autoOpen={qMeta.shouldAutoCropA}
+                      autoOpen={true}
                       onOpenFullPage={openPdfForQuestion}
                     />
                     {q.sourceExams?.length > 0 && (
@@ -1113,7 +1129,7 @@ export default function YctPracticePanel({
                         <YctPdfCropBlock
                           q={q}
                           part="answer"
-                          autoOpen={qMeta.shouldAutoCropA}
+                          autoOpen={true}
                           onOpenFullPage={openPdfForQuestion}
                         />
                         {q.sourceExams?.length > 0 && (
