@@ -24,8 +24,9 @@ const VOL_FILES = {
   }
 };
 
-const RENDER_DPI = 150;
-const WEBP_QUALITY = 72;
+const RENDER_DPI = 140;
+const CROP_DPI = 150;
+const JPEG_Q = 86;
 
 // Layout constants verified against Vol-I & Vol-II (612 x 792 pt US Letter, 2-column)
 const COL_SPLIT_X = 306;
@@ -166,31 +167,34 @@ export async function renderYctPage({ rootDir, vol: rawVol, page: rawPage }) {
 
   const outDir = path.join(rootDir, 'data', 'yct-pages', meta.slug);
   ensureDir(outDir);
-  const outWebp = path.join(outDir, `p-${pageNum}.webp`);
+  const outJpg = path.join(outDir, `p-${pageNum}.jpg`);
+  const legacyWebp = path.join(outDir, `p-${pageNum}.webp`);
 
-  if (fs.existsSync(outWebp) && fs.statSync(outWebp).size > 2000) {
-    return { buffer: fs.readFileSync(outWebp), cached: true, filePath: outWebp, vol, page: pageNum };
+  if (fs.existsSync(outJpg) && fs.statSync(outJpg).size > 2000) {
+    return { buffer: fs.readFileSync(outJpg), cached: true, contentType: 'image/jpeg', filePath: outJpg, vol, page: pageNum };
+  }
+  if (fs.existsSync(legacyWebp) && fs.statSync(legacyWebp).size > 2000) {
+    return { buffer: fs.readFileSync(legacyWebp), cached: true, contentType: 'image/webp', filePath: legacyWebp, vol, page: pageNum };
   }
 
   await withLock(`page:${vol}:${pageNum}`, async () => {
-    if (fs.existsSync(outWebp) && fs.statSync(outWebp).size > 2000) return;
-    const tmpJpg = path.join(os.tmpdir(), `yct_${meta.slug}_${pageNum}_${process.pid}_${Date.now()}.jpg`);
+    if (fs.existsSync(outJpg) && fs.statSync(outJpg).size > 2000) return;
+    const tmpJpg = `${outJpg}.tmp.${process.pid}.${Date.now()}`;
     try {
+      // Single direct Ghostscript JPEG render — matches PYQ cropper speed (zero ImageMagick re-encode)
       await execFileAsync('gs', [
         '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER',
-        '-sDEVICE=jpeg', '-dJPEGQ=86', `-r${RENDER_DPI}`,
+        '-sDEVICE=jpeg', `-dJPEGQ=${JPEG_Q}`, `-r${RENDER_DPI}`,
         `-dFirstPage=${pageNum}`, `-dLastPage=${pageNum}`,
         `-sOutputFile=${tmpJpg}`, pdfPath
       ]);
-      await execFileAsync('convert', [
-        tmpJpg, '-quality', String(WEBP_QUALITY), '-define', 'webp:method=4', outWebp
-      ]);
+      fs.renameSync(tmpJpg, outJpg);
     } finally {
       try { if (fs.existsSync(tmpJpg)) fs.unlinkSync(tmpJpg); } catch {}
     }
   });
 
-  return { buffer: fs.readFileSync(outWebp), cached: false, filePath: outWebp, vol, page: pageNum };
+  return { buffer: fs.readFileSync(outJpg), cached: false, contentType: 'image/jpeg', filePath: outJpg, vol, page: pageNum };
 }
 
 /**
@@ -444,12 +448,40 @@ async function resolveSlices({ rootDir, vol, startPage, yctNumber, part }) {
   return { slices: null, page: targetPage, layout };
 }
 
+async function renderSliceWithGs({ pdfPath, pageNum, col, yTopPdf, yBottomPdf, outPath }) {
+  const x0Pdf = col === 'L' ? LEFT_X0 : RIGHT_X0;
+  const x1Pdf = col === 'L' ? LEFT_X1 : RIGHT_X1;
+  const clampedTop = Math.min(TOP_CONTENT_Y + 8, Math.max(BOTTOM_CONTENT_Y + 18, yTopPdf));
+  const clampedBot = Math.max(BOTTOM_CONTENT_Y - 4, Math.min(clampedTop - 18, yBottomPdf));
+  const padX = 6;
+  const padY = 4;
+  const cropW = Math.max(60, (x1Pdf - x0Pdf) + padX * 2);
+  const cropH = Math.max(24, (clampedTop - clampedBot) + padY * 2);
+  const xShift = Math.max(0, x0Pdf - padX);
+  const yShift = Math.max(0, clampedBot - padY);
+  const pxW = Math.round((cropW * CROP_DPI) / 72);
+  const pxH = Math.round((cropH * CROP_DPI) / 72);
+
+  await execFileAsync('gs', [
+    '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER',
+    '-sDEVICE=jpeg', `-dJPEGQ=${JPEG_Q + 2}`,
+    `-r${CROP_DPI}`,
+    `-g${pxW}x${pxH}`,
+    `-dFirstPage=${pageNum}`, `-dLastPage=${pageNum}`,
+    `-sOutputFile=${outPath}`,
+    '-c', `<</Install {-${xShift.toFixed(1)} -${yShift.toFixed(1)} translate}>> setpagedevice`,
+    '-f', pdfPath
+  ]);
+}
+
 /**
- * Crops exact original PDF question, answer, or full block as a crisp WebP image.
+ * Crops exact original PDF question, answer, or full block directly via Ghostscript JPEG
+ * (1 subprocess for single-column blocks — matches PYQ cropper speed!).
  */
 export async function renderYctCrop({ rootDir, vol: rawVol, page: rawPage, yctNumber: rawYct, part: rawPart = 'question' }) {
   const vol = normalizeVol(rawVol);
   const meta = VOL_FILES[vol];
+  const pdfPath = await ensurePdfFile(rootDir, vol);
   const pageNum = Math.floor(Number(rawPage));
   const yctNumber = Math.floor(Number(rawYct));
   const part = ['question', 'answer', 'full'].includes(rawPart) ? rawPart : 'question';
@@ -467,70 +499,82 @@ export async function renderYctCrop({ rootDir, vol: rawVol, page: rawPage, yctNu
 
   const outDir = path.join(rootDir, 'data', 'yct-crops', meta.slug);
   ensureDir(outDir);
-  const outWebp = path.join(outDir, `p${pageNum}-q${yctNumber}-${part}.webp`);
+  const outJpg = path.join(outDir, `p${pageNum}-q${yctNumber}-${part}.jpg`);
+  const legacyWebp = path.join(outDir, `p${pageNum}-q${yctNumber}-${part}.webp`);
 
-  if (fs.existsSync(outWebp) && fs.statSync(outWebp).size > 1000) {
-    return { buffer: fs.readFileSync(outWebp), cached: true, vol, page: pageNum, part, fallbackFullPage: false };
+  if (fs.existsSync(outJpg) && fs.statSync(outJpg).size > 1000) {
+    return { buffer: fs.readFileSync(outJpg), cached: true, contentType: 'image/jpeg', vol, page: pageNum, part, fallbackFullPage: false };
+  }
+  if (fs.existsSync(legacyWebp) && fs.statSync(legacyWebp).size > 1000) {
+    return { buffer: fs.readFileSync(legacyWebp), cached: true, contentType: 'image/webp', vol, page: pageNum, part, fallbackFullPage: false };
   }
 
   let fallbackFullPage = false;
 
   await withLock(`crop:${vol}:${pageNum}:${yctNumber}:${part}`, async () => {
-    if (fs.existsSync(outWebp) && fs.statSync(outWebp).size > 1000) return;
+    if (fs.existsSync(outJpg) && fs.statSync(outJpg).size > 1000) return;
 
     const resolved = await resolveSlices({ rootDir, vol, startPage: pageNum, yctNumber, part });
     if (!resolved.slices || !resolved.slices.length) {
-      // Fallback: serve the exact full page image so the user still sees the exact PDF diagram/question!
       fallbackFullPage = true;
       const fullRes = await renderYctPage({ rootDir, vol, page: resolved.page || pageNum });
-      fs.copyFileSync(fullRes.filePath, outWebp);
+      fs.copyFileSync(fullRes.filePath, outJpg);
       return;
     }
 
+    if (resolved.slices.length === 1) {
+      // Single ultra-fast Ghostscript clipped JPEG render — zero ImageMagick, zero PNG, zero WebP encode!
+      const sl = resolved.slices[0];
+      const tmpJpg = `${outJpg}.tmp.${process.pid}.${Date.now()}`;
+      try {
+        await renderSliceWithGs({
+          pdfPath,
+          pageNum: sl.page,
+          col: sl.col,
+          yTopPdf: sl.yTop,
+          yBottomPdf: sl.yBottom,
+          outPath: tmpJpg
+        });
+        fs.renameSync(tmpJpg, outJpg);
+      } finally {
+        try { if (fs.existsSync(tmpJpg)) fs.unlinkSync(tmpJpg); } catch {}
+      }
+      return;
+    }
+
+    // Multi-slice (column wrap L -> R): render JPEG slices directly with Ghostscript and append once
     const tmpFiles = [];
+    const tmpOut = `${outJpg}.tmp.${process.pid}.${Date.now()}`;
     try {
       for (let i = 0; i < resolved.slices.length; i++) {
         const sl = resolved.slices[i];
-        const pgRes = await renderYctPage({ rootDir, vol, page: sl.page });
-        const lay = sl.page === resolved.layout.page ? resolved.layout : await getPageLayout(rootDir, vol, sl.page);
-        const dims = await getImageDims(pgRes.filePath);
-        const geo = pdfBoxToPixelGeometry(lay, dims.h, dims.w, sl.col, sl.yTop, sl.yBottom);
-        const tmpSlice = path.join(os.tmpdir(), `yct_slice_${meta.slug}_${pageNum}_${yctNumber}_${i}_${Date.now()}.png`);
+        const tmpSlice = path.join(os.tmpdir(), `yct_slice_${meta.slug}_${pageNum}_${yctNumber}_${i}_${Date.now()}.jpg`);
         tmpFiles.push(tmpSlice);
-        await execFileAsync('convert', [
-          pgRes.filePath,
-          '-crop', `${geo.w}x${geo.h}+${geo.x}+${geo.y}`,
-          '+repage',
-          tmpSlice
-        ]);
+        await renderSliceWithGs({
+          pdfPath,
+          pageNum: sl.page,
+          col: sl.col,
+          yTopPdf: sl.yTop,
+          yBottomPdf: sl.yBottom,
+          outPath: tmpSlice
+        });
       }
-
-      if (tmpFiles.length === 1) {
-        await execFileAsync('convert', [
-          tmpFiles[0],
-          '-trim', '+repage',
-          '-bordercolor', 'white', '-border', '12x10',
-          '-quality', '78', '-define', 'webp:method=4',
-          outWebp
-        ]);
-      } else {
-        await execFileAsync('convert', [
-          ...tmpFiles,
-          '-background', 'white',
-          '-gravity', 'west',
-          '-append',
-          '-trim', '+repage',
-          '-bordercolor', 'white', '-border', '12x10',
-          '-quality', '78', '-define', 'webp:method=4',
-          outWebp
-        ]);
-      }
+      await execFileAsync('convert', [
+        ...tmpFiles,
+        '-background', 'white',
+        '-gravity', 'west',
+        '-append',
+        '-quality', String(JPEG_Q),
+        tmpOut
+      ]);
+      fs.renameSync(tmpOut, outJpg);
     } finally {
       for (const tf of tmpFiles) {
         try { if (fs.existsSync(tf)) fs.unlinkSync(tf); } catch {}
       }
+      try { if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut); } catch {}
     }
   });
 
-  return { buffer: fs.readFileSync(outWebp), cached: false, vol, page: pageNum, part, fallbackFullPage };
+  return { buffer: fs.readFileSync(outJpg), cached: false, contentType: 'image/jpeg', vol, page: pageNum, part, fallbackFullPage };
 }

@@ -16,7 +16,7 @@ import {
   XCircle,
   Zap
 } from 'lucide-react';
-import { getApiBase, isApiAvailable } from '../utils/runtimeEnv';
+import { getExplainApiBase, isApiAvailable } from '../utils/runtimeEnv';
 import { getLocalTeacherEntry, saveLocalTeacherEntry } from '../utils/teacherLocalDb';
 
 // Session memory cache keyed by `${questionId}|${lang}` so switching views is instantaneous
@@ -389,7 +389,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
           question: questionText.slice(0, 600),
           language: lang
         });
-        return fetch(`${getApiBase()}/explain/saved?${qs.toString()}`)
+        return fetch(`${getExplainApiBase()}/explain/saved?${qs.toString()}`)
           .then((r) => (r.ok ? r.json() : null))
           .then((json) => {
             if (cancelled || !json?.found || !json?.explanation) return;
@@ -455,7 +455,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`${getApiBase()}/explain`, {
+      const res = await fetch(`${getExplainApiBase()}/explain`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -513,11 +513,25 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
         savedAt: payload.savedAt
       });
     } catch (err) {
-      const msg = String(err?.message || '');
+      const msg = String(err?.message || 'Unknown error');
+      const url = `${getExplainApiBase()}/explain`;
       if (/failed to fetch|networkerror/i.test(msg)) {
-        setError(
-          'Could not reach the Teacher API (/api/explain). Ensure the latest code is deployed to Vercel (with /api/explain functions) and GEMINI_API_KEY is added in Vercel Environment Variables, then redeploy.'
-        );
+        let detail = `Could not reach ${url} (${msg}).`;
+        try {
+          const probe = await fetch(`${getExplainApiBase()}/explain/status`, { cache: 'no-store' });
+          const ct = String(probe.headers.get('content-type') || '');
+          if (probe.ok && ct.includes('application/json')) {
+            const st = await probe.json().catch(() => ({}));
+            detail = st.available
+              ? `The Teacher API server is online, but ${url} was interrupted or timed out (${msg}). Please tap Retry.`
+              : `The Teacher API responded, but GEMINI_API_KEY is not configured in Vercel Environment Variables (or redeploy needed after adding it).`;
+          } else {
+            detail = `The Teacher API returned HTTP ${probe.status} (non-JSON). Push/redeploy the latest code with the /api/explain folder to Vercel.`;
+          }
+        } catch {
+          detail = `Could not reach ${url} (${msg}). Check internet/ad-blocker and ensure the latest code (including the /api folder) is pushed to GitHub and redeployed on Vercel.`;
+        }
+        setError(detail);
       } else {
         setError(msg || 'Could not load teacher explanation.');
       }
@@ -536,7 +550,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
     setAskingDoubt(true);
     setDoubtError('');
     try {
-      const res = await fetch(`${getApiBase()}/explain/doubt`, {
+      const res = await fetch(`${getExplainApiBase()}/explain/doubt`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -578,9 +592,9 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
         savedAt: updated.savedAt || new Date().toISOString()
       });
     } catch (err) {
-      const msg = String(err?.message || '');
+      const msg = String(err?.message || 'Unknown error');
       if (/failed to fetch|networkerror/i.test(msg)) {
-        setDoubtError('Could not reach /api/explain/doubt. Check your connection or Vercel deployment.');
+        setDoubtError(`Could not reach ${getExplainApiBase()}/explain/doubt (${msg}). Check your connection or Vercel deployment.`);
       } else {
         setDoubtError(msg || 'Failed to answer your doubt.');
       }

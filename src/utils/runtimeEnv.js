@@ -1,9 +1,14 @@
 const STATIC_HOST_SUFFIXES = ['.vercel.app', '.netlify.app', '.github.io', '.pages.dev'];
 
-const ENV_API_BASE =
+const RAW_ENV_API_BASE =
   typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE
     ? String(import.meta.env.VITE_API_BASE).trim().replace(/\/+$/, '')
     : '';
+
+// Never route requests to legacy/stopped GitHub Codespaces or Gitpod URLs
+const ENV_API_BASE = /(^|\/\/|\.)((app\.)?github\.dev|gitpod\.io)(\/|$)/i.test(RAW_ENV_API_BASE)
+  ? ''
+  : RAW_ENV_API_BASE;
 
 const FORCE_STATIC =
   typeof import.meta !== 'undefined' &&
@@ -13,6 +18,10 @@ let runtimeApiMissing = false;
 
 export function getApiBase() {
   return ENV_API_BASE || '/api';
+}
+
+export function getExplainApiBase() {
+  return '/api';
 }
 
 export function isStaticHost() {

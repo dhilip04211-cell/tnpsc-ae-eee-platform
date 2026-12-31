@@ -71,11 +71,20 @@ function mergeNotifications(remoteNotif, localNotif) {
     .sort((a, b) => toMs(b?.createdAt) - toMs(a?.createdAt))
     .slice(0, 120);
 
+  const mergedSentCountByDate = {};
+  const rSent = r.sentCountByDate && typeof r.sentCountByDate === 'object' ? r.sentCountByDate : {};
+  const lSent = l.sentCountByDate && typeof l.sentCountByDate === 'object' ? l.sentCountByDate : {};
+  for (const day of new Set([...Object.keys(rSent), ...Object.keys(lSent)])) {
+    mergedSentCountByDate[day] = Math.max(Number(rSent[day] || 0), Number(lSent[day] || 0));
+  }
+
   return {
     ...r,
     ...l,
     lastActivityAt: latestIso(r.lastActivityAt, l.lastActivityAt),
     lastAvoidanceAlertAt: latestIso(r.lastAvoidanceAlertAt, l.lastAvoidanceAlertAt),
+    lastFiredAt: latestIso(r.lastFiredAt, l.lastFiredAt),
+    sentCountByDate: pruneDateMap(mergedSentCountByDate, 14),
     pyqDoneByDate: mergeDateBooleanMaps(r.pyqDoneByDate, l.pyqDoneByDate, 14),
     firedKeysByDate: mergeDateBooleanMaps(r.firedKeysByDate, l.firedKeysByDate, 14),
     inbox: mergedInbox

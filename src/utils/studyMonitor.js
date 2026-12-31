@@ -5,7 +5,7 @@
  */
 
 import { getLocalDateKey, loadStudyGoals } from './studyGoals';
-import { getPyqBatchProgress, loadNotifState, fireLocalNotification } from './studyNotifications';
+import { getPyqBatchProgress, loadNotifState, fireLocalNotification, canFireNotificationNow } from './studyNotifications';
 import { loadMistakesStore, isMistakeMastered } from './mistakeNotebook';
 
 export const MONITOR_STORAGE_KEY = 'ae_eee_study_monitor_v1';
@@ -796,52 +796,57 @@ export async function checkMonitorAndWellbeingAlerts() {
     const lastRemMs = ses.lastReminderAt ? new Date(ses.lastReminderAt).getTime() : 0;
 
     if (ses.status === 'running' && rem === 0 && nowMs - lastRemMs >= 5 * 60 * 1000) {
-      saveStudyMonitor({
-        ...cur,
-        activeSession: { ...ses, remainingSec: 0, status: 'paused', lastReminderAt: now.toISOString() }
-      });
-      await fireLocalNotification({
-        id: `cd_done_${ses.id}`,
-        kind: 'countdown',
-        priority: 'high',
-        title: `⏱ Timer Complete: ${ses.title}`,
-        body: `Your ${ses.targetMinutes}-min countdown finished! Mark it complete or extend to keep momentum.`,
-        route: ses.route || '/monitor',
-        actionLabel: 'Review Session',
-        tag: `ae-cd-done-${ses.id}`
-      });
-      return 'countdown_done';
+      if (canFireNotificationNow(notifSt, 'countdown_done', { nowMs })) {
+        saveStudyMonitor({
+          ...cur,
+          activeSession: { ...ses, remainingSec: 0, status: 'paused', lastReminderAt: now.toISOString() }
+        });
+        await fireLocalNotification({
+          id: `cd_done_${ses.id}`,
+          kind: 'countdown',
+          kindOverride: 'countdown_done',
+          priority: 'high',
+          title: `⏱ Timer Complete: ${ses.title}`,
+          body: `Your ${ses.targetMinutes}-min countdown finished! Mark it complete or extend to keep momentum.`,
+          route: ses.route || '/monitor',
+          actionLabel: 'Review Session',
+          tag: `ae-cd-done-${ses.id}`
+        });
+        return 'countdown_done';
+      }
     }
 
-    if (ses.status === 'paused' && nowMs - lastRemMs >= 20 * 60 * 1000) {
-      saveStudyMonitor({
-        ...cur,
-        activeSession: { ...ses, lastReminderAt: now.toISOString() }
-      });
-      await fireLocalNotification({
-        id: `cd_pause_${ses.id}`,
-        kind: 'countdown',
-        priority: 'high',
-        title: `⏸ Session Paused: ${ses.title}`,
-        body: `${formatCountdownMMSS(rem)} remaining! Resume now so your study block finishes on schedule.`,
-        route: ses.route || '/monitor',
-        actionLabel: 'Resume Now',
-        tag: `ae-cd-pause-${ses.id}`
-      });
-      return 'countdown_paused';
+    if (ses.status === 'paused' && nowMs - lastRemMs >= 60 * 60 * 1000) {
+      if (canFireNotificationNow(notifSt, 'countdown', { nowMs })) {
+        saveStudyMonitor({
+          ...cur,
+          activeSession: { ...ses, lastReminderAt: now.toISOString() }
+        });
+        await fireLocalNotification({
+          id: `cd_pause_${ses.id}`,
+          kind: 'countdown',
+          priority: 'normal',
+          title: `⏸ Session Paused: ${ses.title}`,
+          body: `${formatCountdownMMSS(rem)} remaining! Resume when ready.`,
+          route: ses.route || '/monitor',
+          actionLabel: 'Resume Now',
+          tag: `ae-cd-pause-${ses.id}`
+        });
+        return 'countdown_paused';
+      }
     }
   }
 
-  // 2) Unit Sprint Study-Fast & Extension Alerts (every 2h when final day/overdue, else 4h)
-  if (nowMin >= 7 * 60 && nowMin <= 22 * 60 + 30) {
+  // 2) Unit Sprint Study-Fast & Extension Alerts (optional toggle + calm 6h/12h cooldown)
+  if (notifSt.sprintAlerts === true && canFireNotificationNow(notifSt, 'sprint', { nowMs }) && nowMin >= 8 * 60 && nowMin <= 21 * 60 + 30) {
     for (const key of Object.keys(cur.unitSprints || {})) {
       const sp = cur.unitSprints[key];
       const status = computeUnitSprintStatus(sp, nowMs);
       if (!status || status.isPaused || status.isCompleted || !status.needsStudyFast) continue;
       const lastMs = sp.lastReminderAt ? new Date(sp.lastReminderAt).getTime() : 0;
       const intervalMs = (status.isOverdue || status.remainingDaysExact <= 1.25)
-        ? 2 * 60 * 60 * 1000
-        : 4 * 60 * 60 * 1000;
+        ? 6 * 60 * 60 * 1000
+        : 12 * 60 * 60 * 1000;
       if (nowMs - lastMs >= intervalMs) {
         saveStudyMonitor({
           ...cur,
@@ -853,7 +858,7 @@ export async function checkMonitorAndWellbeingAlerts() {
         await fireLocalNotification({
           id: `sprint_${sp.unitNumber}`,
           kind: 'sprint',
-          priority: 'high',
+          priority: 'normal',
           title: `⚡ Unit ${sp.unitNumber}: Study Fast (${status.remainingDaysLabel})`,
           body: `${status.studyPct}% studied · ${status.remainingPct}% left. ${status.canExtend ? 'Finish fast or extend days inside Unit Sprint!' : status.compressionMessage}`,
           route: status.nextTab?.route || `/unit/${sp.unitNumber}`,
@@ -865,18 +870,18 @@ export async function checkMonitorAndWellbeingAlerts() {
     }
   }
 
-  // 3) Wellbeing Alerts (eye-break, late-night, daily overload)
-  if (notifSt.wellbeingAlerts !== false) {
+  // 3) Wellbeing Alerts (eye-break, late-night) — respect daily cap & cooldown
+  if (notifSt.wellbeingAlerts !== false && canFireNotificationNow(notifSt, 'wellbeing', { nowMs })) {
     const contMin = Number(day.continuousFocusMin || 0);
     const lastEyeMs = day.lastEyeReminderAt ? new Date(day.lastEyeReminderAt).getTime() : 0;
-    if (contMin >= 50 && nowMs - lastEyeMs >= 50 * 60 * 1000) {
+    if (contMin >= 60 && nowMs - lastEyeMs >= 90 * 60 * 1000) {
       day.lastEyeReminderAt = now.toISOString();
       saveStudyMonitor({ ...cur, wellbeingByDate: { ...(cur.wellbeingByDate || {}), [todayKey]: day } });
       await fireLocalNotification({
         id: 'wb_eye',
         kind: 'wellbeing',
-        title: '🌿 50-Min Focus — Take a 2-Min Break',
-        body: 'Rest your eyes (20-20-20 rule), stretch your shoulders & drink water. Short breaks boost formula memory!',
+        title: '🌿 60-Min Focus — Take a 2-Min Break',
+        body: 'Rest your eyes (20-20-20 rule), stretch your shoulders & drink water.',
         route: '/monitor?tab=wellbeing',
         actionLabel: 'Log Break',
         tag: `ae-wb-eye-${todayKey}`
@@ -885,14 +890,14 @@ export async function checkMonitorAndWellbeingAlerts() {
     }
 
     const lastLateMs = day.lastLateReminderAt ? new Date(day.lastLateReminderAt).getTime() : 0;
-    if (nowMin >= 22 * 60 + 45 && nowMs - lastLateMs >= 3 * 60 * 60 * 1000) {
+    if (nowMin >= 22 * 60 + 45 && nowMs - lastLateMs >= 6 * 60 * 60 * 1000) {
       day.lastLateReminderAt = now.toISOString();
       saveStudyMonitor({ ...cur, wellbeingByDate: { ...(cur.wellbeingByDate || {}), [todayKey]: day } });
       await fireLocalNotification({
         id: 'wb_sleep',
         kind: 'wellbeing',
         title: '🌙 Wind Down for Quality Sleep',
-        body: 'Sleep consolidates formulas better than late cramming. Wrap up in 15 mins and review mistakes fresh tomorrow!',
+        body: 'Sleep consolidates formulas better than late cramming. Wrap up and review mistakes fresh tomorrow!',
         route: '/monitor?tab=wellbeing',
         actionLabel: 'View Wellbeing',
         tag: `ae-wb-sleep-${todayKey}`

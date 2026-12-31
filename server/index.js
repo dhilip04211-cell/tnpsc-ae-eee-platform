@@ -182,6 +182,295 @@ function formatPyqRow(db, row, userUid = '') {
   };
 }
 
+function toTimestampMs(val) {
+  if (!val) return 0;
+  const s = String(val).trim();
+  // Handle SQLite datetime('now') format "YYYY-MM-DD HH:MM:SS" as UTC
+  const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? `${s.replace(' ', 'T')}Z` : s;
+  const t = new Date(iso).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
+
+function exportSyllabusStateForUser(db, userUid, preserve = null) {
+  const progressRows = db.prepare(`
+    SELECT topic_id, completed, completed_at, bookmarked, needs_revision, last_studied_at, study_seconds
+    FROM acc_user_progress
+    WHERE user_uid = ?
+  `).all(userUid);
+  const progress = {};
+  for (const r of progressRows) {
+    progress[String(r.topic_id)] = {
+      completed: Boolean(r.completed),
+      completed_at: r.completed_at || null,
+      bookmarked: Boolean(r.bookmarked),
+      needs_revision: Boolean(r.needs_revision),
+      last_studied_at: r.last_studied_at || null,
+      study_seconds: Number(r.study_seconds || 0)
+    };
+  }
+
+  const bookmarks = db.prepare(`
+    SELECT item_type, item_id, note, created_at
+    FROM acc_bookmarks
+    WHERE user_uid = ?
+    ORDER BY id DESC
+  `).all(userUid).map((r) => ({
+    item_type: r.item_type,
+    item_id: Number(r.item_id),
+    note: r.note || '',
+    created_at: r.created_at || new Date().toISOString()
+  }));
+
+  const revisionItems = db.prepare(`
+    SELECT item_type, item_id, note, review_count, last_reviewed_at, created_at
+    FROM acc_revision_items
+    WHERE user_uid = ?
+    ORDER BY id DESC
+  `).all(userUid).map((r) => ({
+    item_type: r.item_type,
+    item_id: Number(r.item_id),
+    note: r.note || '',
+    review_count: Number(r.review_count || 0),
+    last_reviewed_at: r.last_reviewed_at || null,
+    created_at: r.created_at || new Date().toISOString()
+  }));
+
+  const dailyRows = db.prepare(`
+    SELECT study_date, topics_studied, questions_answered, correct_answers, study_seconds
+    FROM acc_study_activity_daily
+    WHERE user_uid = ?
+    ORDER BY study_date ASC
+  `).all(userUid);
+  const dailyActivity = {};
+  for (const d of dailyRows) {
+    dailyActivity[d.study_date] = {
+      study_date: d.study_date,
+      topics_studied: Number(d.topics_studied || 0),
+      questions_answered: Number(d.questions_answered || 0),
+      correct_answers: Number(d.correct_answers || 0),
+      study_seconds: Number(d.study_seconds || 0)
+    };
+  }
+
+  const attempts = db.prepare(`
+    SELECT id, question_kind, question_id, selected_option, is_correct, time_spent_seconds, practice_mode, mock_attempt_id, attempted_at
+    FROM acc_user_attempts
+    WHERE user_uid = ?
+    ORDER BY attempted_at ASC, id ASC
+    LIMIT 2000
+  `).all(userUid).map((a) => ({
+    id: Number(a.id),
+    question_kind: a.question_kind,
+    question_id: Number(a.question_id),
+    selected_option: a.selected_option || null,
+    is_correct: Number(a.is_correct || 0),
+    time_spent_seconds: Number(a.time_spent_seconds || 0),
+    practice_mode: a.practice_mode || 'inline',
+    mock_attempt_id: a.mock_attempt_id != null ? Number(a.mock_attempt_id) : null,
+    attempted_at: a.attempted_at || new Date().toISOString()
+  }));
+
+  const base = preserve && typeof preserve === 'object' ? preserve : {};
+  return {
+    progress,
+    bookmarks,
+    revision: Array.isArray(base.revision) ? base.revision : [],
+    revisionItems,
+    dailyActivity,
+    attempts,
+    mockTests: Array.isArray(base.mockTests) ? base.mockTests : [],
+    mockAttempts: Array.isArray(base.mockAttempts) ? base.mockAttempts : [],
+    nextIds: {
+      attempt: Math.max(Number(base.nextIds?.attempt || 1), attempts.length + 1),
+      mockTest: Number(base.nextIds?.mockTest || 1),
+      mockAttempt: Number(base.nextIds?.mockAttempt || 1)
+    }
+  };
+}
+
+function mergeSyllabusStateIntoUserDb(db, userUid, incoming) {
+  if (!incoming || typeof incoming !== 'object') return;
+
+  const validTopicIds = new Set(
+    db.prepare(`SELECT id FROM topics`).all().map((r) => Number(r.id))
+  );
+
+  // 1) Merge topic progress non-destructively (latest last_studied_at wins for toggles, OR on tie)
+  const inProgress = incoming.progress && typeof incoming.progress === 'object' ? incoming.progress : {};
+  const selectProg = db.prepare(`SELECT * FROM acc_user_progress WHERE user_uid = ? AND topic_id = ?`);
+  const upsertProg = db.prepare(`
+    INSERT INTO acc_user_progress (user_uid, topic_id, completed, completed_at, bookmarked, needs_revision, last_studied_at, study_seconds)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_uid, topic_id) DO UPDATE SET
+      completed = excluded.completed,
+      completed_at = excluded.completed_at,
+      bookmarked = excluded.bookmarked,
+      needs_revision = excluded.needs_revision,
+      last_studied_at = excluded.last_studied_at,
+      study_seconds = excluded.study_seconds
+  `);
+
+  for (const [rawId, val] of Object.entries(inProgress)) {
+    const topicId = Number(rawId);
+    if (!Number.isInteger(topicId) || !validTopicIds.has(topicId) || !val || typeof val !== 'object') continue;
+
+    const existing = selectProg.get(userUid, topicId);
+    const inCompleted = val.completed ? 1 : 0;
+    const inBookmarked = val.bookmarked ? 1 : 0;
+    const inNeedsRev = val.needs_revision ? 1 : 0;
+    const inSec = Math.max(0, Number(val.study_seconds || 0));
+    const inLastTs = toTimestampMs(val.last_studied_at || val.completed_at);
+
+    if (!existing) {
+      upsertProg.run(
+        userUid,
+        topicId,
+        inCompleted,
+        inCompleted ? (val.completed_at || val.last_studied_at || new Date().toISOString()) : null,
+        inBookmarked,
+        inNeedsRev,
+        val.last_studied_at || val.completed_at || null,
+        inSec
+      );
+      continue;
+    }
+
+    const exCompleted = existing.completed ? 1 : 0;
+    const exBookmarked = existing.bookmarked ? 1 : 0;
+    const exNeedsRev = existing.needs_revision ? 1 : 0;
+    const exSec = Math.max(0, Number(existing.study_seconds || 0));
+    const exLastTs = toTimestampMs(existing.last_studied_at || existing.completed_at);
+
+    const incomingNewer = inLastTs > exLastTs;
+    const sameTime = inLastTs === exLastTs;
+
+    const mergedCompleted = incomingNewer ? inCompleted : sameTime ? (exCompleted || inCompleted) : exCompleted;
+    const mergedBookmarked = incomingNewer ? inBookmarked : sameTime ? (exBookmarked || inBookmarked) : exBookmarked;
+    const mergedNeedsRev = incomingNewer ? inNeedsRev : sameTime ? (exNeedsRev || inNeedsRev) : exNeedsRev;
+    const mergedCompletedAt = mergedCompleted
+      ? (val.completed_at && (incomingNewer || !existing.completed_at) ? val.completed_at : existing.completed_at || new Date().toISOString())
+      : null;
+    const mergedLastStudied = inLastTs >= exLastTs
+      ? (val.last_studied_at || existing.last_studied_at || null)
+      : (existing.last_studied_at || val.last_studied_at || null);
+
+    upsertProg.run(
+      userUid,
+      topicId,
+      mergedCompleted,
+      mergedCompletedAt,
+      mergedBookmarked,
+      mergedNeedsRev,
+      mergedLastStudied,
+      Math.max(exSec, inSec)
+    );
+  }
+
+  // 2) Merge bookmarks
+  const validBmTypes = new Set(['topic', 'pyq', 'formula', 'practice']);
+  const insertBm = db.prepare(`
+    INSERT OR IGNORE INTO acc_bookmarks (user_uid, item_type, item_id, note, created_at)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  if (Array.isArray(incoming.bookmarks)) {
+    for (const b of incoming.bookmarks) {
+      if (!b || typeof b !== 'object') continue;
+      const itemType = String(b.item_type || '');
+      const itemId = Number(b.item_id);
+      if (!validBmTypes.has(itemType) || !Number.isInteger(itemId) || itemId <= 0) continue;
+      insertBm.run(userUid, itemType, itemId, String(b.note || ''), b.created_at || new Date().toISOString());
+    }
+  }
+
+  // 3) Merge revision items
+  const validRevTypes = new Set(['topic', 'pyq', 'formula']);
+  const upsertRev = db.prepare(`
+    INSERT INTO acc_revision_items (user_uid, item_type, item_id, note, review_count, last_reviewed_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_uid, item_type, item_id) DO UPDATE SET
+      review_count = MAX(review_count, excluded.review_count),
+      last_reviewed_at = CASE
+        WHEN COALESCE(excluded.last_reviewed_at, '') > COALESCE(last_reviewed_at, '') THEN excluded.last_reviewed_at
+        ELSE last_reviewed_at
+      END
+  `);
+  if (Array.isArray(incoming.revisionItems)) {
+    for (const r of incoming.revisionItems) {
+      if (!r || typeof r !== 'object') continue;
+      const itemType = String(r.item_type || '');
+      const itemId = Number(r.item_id);
+      if (!validRevTypes.has(itemType) || !Number.isInteger(itemId) || itemId <= 0) continue;
+      upsertRev.run(
+        userUid,
+        itemType,
+        itemId,
+        String(r.note || ''),
+        Math.max(0, Number(r.review_count || 0)),
+        r.last_reviewed_at || null,
+        r.created_at || new Date().toISOString()
+      );
+    }
+  }
+
+  // 4) Merge daily activity (MAX per metric per date)
+  const inDaily = incoming.dailyActivity && typeof incoming.dailyActivity === 'object' ? incoming.dailyActivity : {};
+  const upsertDaily = db.prepare(`
+    INSERT INTO acc_study_activity_daily (user_uid, study_date, topics_studied, questions_answered, correct_answers, study_seconds)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_uid, study_date) DO UPDATE SET
+      topics_studied = MAX(topics_studied, excluded.topics_studied),
+      questions_answered = MAX(questions_answered, excluded.questions_answered),
+      correct_answers = MAX(correct_answers, excluded.correct_answers),
+      study_seconds = MAX(study_seconds, excluded.study_seconds)
+  `);
+  for (const [dayKey, d] of Object.entries(inDaily)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey) || !d || typeof d !== 'object') continue;
+    upsertDaily.run(
+      userUid,
+      dayKey,
+      Math.max(0, Number(d.topics_studied || 0)),
+      Math.max(0, Number(d.questions_answered || 0)),
+      Math.max(0, Number(d.correct_answers || 0)),
+      Math.max(0, Number(d.study_seconds || 0))
+    );
+  }
+
+  // 5) Merge attempts (deduplicate by user_uid + kind + question_id + attempted_at)
+  const validKinds = new Set(['pyq', 'practice']);
+  const validOpts = new Set(['A', 'B', 'C', 'D', 'E']);
+  const hasAttempt = db.prepare(`
+    SELECT 1 FROM acc_user_attempts
+    WHERE user_uid = ? AND question_kind = ? AND question_id = ? AND attempted_at = ?
+    LIMIT 1
+  `);
+  const insertAttempt = db.prepare(`
+    INSERT INTO acc_user_attempts (user_uid, question_kind, question_id, selected_option, is_correct, time_spent_seconds, practice_mode, mock_attempt_id, attempted_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)
+  `);
+  if (Array.isArray(incoming.attempts)) {
+    for (const a of incoming.attempts) {
+      if (!a || typeof a !== 'object') continue;
+      const kind = String(a.question_kind || '');
+      const qId = Number(a.question_id);
+      const attemptedAt = String(a.attempted_at || '').trim();
+      if (!validKinds.has(kind) || !Number.isInteger(qId) || qId <= 0 || !attemptedAt) continue;
+      const optRaw = a.selected_option ? String(a.selected_option).toUpperCase() : null;
+      const opt = optRaw && validOpts.has(optRaw) ? optRaw : null;
+      if (hasAttempt.get(userUid, kind, qId, attemptedAt)) continue;
+      insertAttempt.run(
+        userUid,
+        kind,
+        qId,
+        opt,
+        a.is_correct ? 1 : 0,
+        Math.max(0, Number(a.time_spent_seconds || 0)),
+        String(a.practice_mode || 'inline'),
+        attemptedAt
+      );
+    }
+  }
+}
+
 function getUnitSummaries(db, userUid = '') {
   const units = db.prepare(`SELECT * FROM units ORDER BY unit_number`).all();
   return units.map(u => {
@@ -1828,7 +2117,7 @@ const server = http.createServer(async (req, res) => {
             page: urlObj.searchParams.get('page')
           });
           res.writeHead(200, {
-            'Content-Type': 'image/webp',
+            'Content-Type': result.contentType || 'image/jpeg',
             'Content-Length': result.buffer.length,
             'Cache-Control': 'public, max-age=604800',
             'X-YCT-Cached': result.cached ? '1' : '0'
@@ -1852,7 +2141,7 @@ const server = http.createServer(async (req, res) => {
             part: urlObj.searchParams.get('part') || 'question'
           });
           res.writeHead(200, {
-            'Content-Type': 'image/webp',
+            'Content-Type': result.contentType || 'image/jpeg',
             'Content-Length': result.buffer.length,
             'Cache-Control': 'public, max-age=604800',
             'X-YCT-Cached': result.cached ? '1' : '0',
@@ -2024,6 +2313,21 @@ const server = http.createServer(async (req, res) => {
           const status = ttsErr.statusCode || 502;
           return sendJson(res, status, { error: ttsErr.message || 'TTS generation failed' });
         }
+      }
+      if (req.method === 'GET' && pathname === '/api/syllabus-state') {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
+        return sendJson(res, 200, { state: exportSyllabusStateForUser(db, uid) });
+      }
+      if (req.method === 'POST' && pathname === '/api/syllabus-state/sync') {
+        const uid = await requireVerifiedUid(req, res);
+        if (!uid) return;
+        const body = await readJsonBody(req);
+        const incoming = body?.state && typeof body.state === 'object' ? body.state : null;
+        if (incoming) {
+          mergeSyllabusStateIntoUserDb(db, uid, incoming);
+        }
+        return sendJson(res, 200, { state: exportSyllabusStateForUser(db, uid, incoming) });
       }
       if (req.method === 'GET' && pathname === '/api/dashboard') {
         const uid = await resolveOptionalUid(req);

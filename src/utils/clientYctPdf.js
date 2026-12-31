@@ -108,7 +108,13 @@ async function fetchDriveRangeBytes(url, accessToken, begin, end) {
         throw err;
       }
       const buf = await res.arrayBuffer();
-      return { status: res.status, data: new Uint8Array(buf) };
+      const contentRange = String(res.headers.get('content-range') || '');
+      const rangeTotalMatch = contentRange.match(/\/(\d+)$/);
+      return {
+        status: res.status,
+        data: new Uint8Array(buf),
+        totalSize: rangeTotalMatch ? Number(rangeTotalMatch[1]) : 0
+      };
     } catch (err) {
       lastErr = err;
       if (isDriveAuthErr(err)) throw err;
@@ -160,8 +166,39 @@ export async function openDrivePdfById(driveFileId, accessToken, label = 'PDF') 
     const metaUrl = `${DRIVE_API}/files/${fileId}?fields=id,size,name,mimeType&supportsAllDrives=true`;
     const mediaUrl = `${DRIVE_API}/files/${fileId}?alt=media&supportsAllDrives=true`;
 
-    // 1) Probe metadata first so expired tokens / missing access produce clear auth prompts instead of "Failed to fetch"
-    let totalSize = 0;
+    // 1) Start immediately with a 512KB Range GET — read totalSize straight from Content-Range header
+    //    (saves an entire serial Google Drive metadata round-trip on first open!)
+    if (typeof pdfjsLib.PDFDataRangeTransport === 'function') {
+      try {
+        const first = await fetchDriveRangeBytes(mediaUrl, accessToken, 0, 524288);
+        if (first.status === 206 && first.totalSize > 0) {
+          const transport = new DrivePdfRangeTransport(first.totalSize, first.data, mediaUrl, accessToken);
+          return await pdfjsLib.getDocument(
+            getPdfDocumentOptions({
+              range: transport,
+              length: first.totalSize,
+              rangeChunkSize: 1048576,
+              disableAutoFetch: true,
+              disableStream: true,
+              verbosity: 0
+            })
+          ).promise;
+        }
+        if (first.status === 200 && first.data.byteLength > 0) {
+          return await pdfjsLib.getDocument(
+            getPdfDocumentOptions({
+              data: first.data,
+              verbosity: 0
+            })
+          ).promise;
+        }
+      } catch (err) {
+        if (isDriveAuthErr(err)) throw err;
+        // Fall through to full fetch fallback if Range requests were blocked by browser/proxy
+      }
+    }
+
+    // 2) Probe metadata only as fallback if Range didn't return Content-Range
     try {
       const metaRes = await fetch(metaUrl, {
         method: 'GET',
@@ -176,50 +213,15 @@ export async function openDrivePdfById(driveFileId, accessToken, label = 'PDF') 
         err.status = metaRes.status;
         throw err;
       }
-    const info = await metaRes.json().catch(() => ({}));
-    totalSize = Number(info?.size || 0);
-  } catch (err) {
-    if (isDriveAuthErr(err)) throw err;
-    if (isNetworkFetchErr(err)) {
-      throw makeAuthError(
-        'Could not connect to Google Drive from this browser. Tap "Connect Google Drive" to refresh access, or open the PDF in Drive.'
-      );
-    }
-    throw err;
-  }
-
-  // 2) Try fast Range streaming via custom transport (512KB chunks cut round-trips 4x on large YCT PDFs)
-  if (totalSize > 0 && typeof pdfjsLib.PDFDataRangeTransport === 'function') {
-    try {
-      const initialChunkSize = Math.min(262144, totalSize);
-      const first = await fetchDriveRangeBytes(mediaUrl, accessToken, 0, initialChunkSize);
-      if (first.status === 206) {
-        const transport = new DrivePdfRangeTransport(totalSize, first.data, mediaUrl, accessToken);
-        return await pdfjsLib.getDocument(
-          getPdfDocumentOptions({
-            range: transport,
-            length: totalSize,
-            rangeChunkSize: 524288,
-            disableAutoFetch: true,
-            disableStream: true,
-            verbosity: 0
-          })
-        ).promise;
-      }
-      // Server returned full 200 instead of 206 — reuse already-downloaded bytes!
-      if (first.status === 200 && first.data.byteLength > 0) {
-        return await pdfjsLib.getDocument(
-          getPdfDocumentOptions({
-            data: first.data,
-            verbosity: 0
-          })
-        ).promise;
-      }
     } catch (err) {
       if (isDriveAuthErr(err)) throw err;
-      // Fall through to full fetch fallback if Range requests were blocked by browser/proxy
+      if (isNetworkFetchErr(err)) {
+        throw makeAuthError(
+          'Could not connect to Google Drive from this browser. Tap "Connect Google Drive" to refresh access, or open the PDF in Drive.'
+        );
+      }
+      throw err;
     }
-  }
 
   // 3) Fallback: standard authenticated full GET -> ArrayBuffer
   try {
@@ -528,7 +530,7 @@ function canvasToBlobUrl(canvas) {
       (blob) => {
         if (!blob) {
           try {
-            resolve(canvas.toDataURL('image/webp', 0.90));
+            resolve(canvas.toDataURL('image/jpeg', 0.86));
           } catch (e) {
             reject(e);
           }
@@ -536,8 +538,8 @@ function canvasToBlobUrl(canvas) {
         }
         resolve(URL.createObjectURL(blob));
       },
-      'image/webp',
-      0.90
+      'image/jpeg',
+      0.86
     );
   });
 }
@@ -594,14 +596,49 @@ export async function renderClientYctPage({ vol: rawVol, page: rawPage, accessTo
 }
 
 /**
+ * Returns an already-cached blob URL immediately (0 ms, no async wait) if available.
+ */
+export function getCachedClientYctCropUrl({ vol: rawVol, page: rawPage, yctNumber: rawYct, part: rawPart = 'question' }) {
+  const vol = normalizeVol(rawVol);
+  const pageNum = Math.floor(Number(rawPage));
+  const yctNumber = Math.floor(Number(rawYct));
+  const part = ['question', 'answer', 'full'].includes(rawPart) ? rawPart : 'question';
+  return cropUrlCache.get(`${vol}:${pageNum}:${yctNumber}:${part}`) || '';
+}
+
+function findTrimBoundsInRegion(canvas, x, y, w, h) {
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const img = ctx.getImageData(x, y, w, h).data;
+    let top = 0;
+    let bottom = h - 1;
+    const isRowBlank = (ry) => {
+      const rowOff = ry * w * 4;
+      for (let rx = 0; rx < w; rx += 8) {
+        const i = rowOff + rx * 4;
+        if (img[i] < 245 || img[i + 1] < 245 || img[i + 2] < 245) return false;
+      }
+      return true;
+    };
+    while (top < h - 20 && isRowBlank(top)) top += 4;
+    while (bottom > top + 20 && isRowBlank(bottom)) bottom -= 4;
+    return { top, height: Math.max(24, bottom - top + 1) };
+  } catch {
+    return { top: 0, height: h };
+  }
+}
+
+/**
  * Crops an exact YCT question/answer block right inside the browser on static hosts like Vercel.
+ * Single-slice fast path draws straight from pageCanvas -> final output canvas (zero extra copies).
  */
 export async function renderClientYctCrop({
   vol: rawVol,
   page: rawPage,
   yctNumber: rawYct,
   part: rawPart = 'question',
-  accessToken
+  accessToken,
+  prefetchSibling = true
 }) {
   const vol = normalizeVol(rawVol);
   const pageNum = Math.floor(Number(rawPage));
@@ -610,7 +647,7 @@ export async function renderClientYctCrop({
   const cacheKey = `${vol}:${pageNum}:${yctNumber}:${part}`;
   if (cropUrlCache.has(cacheKey)) return cropUrlCache.get(cacheKey);
 
-  return withLock(`client-crop:${cacheKey}`, async () => {
+  const blobUrl = await withLock(`client-crop:${cacheKey}`, async () => {
     if (cropUrlCache.has(cacheKey)) return cropUrlCache.get(cacheKey);
     const resolved = await resolveSlices({ vol, startPage: pageNum, yctNumber, part, accessToken });
 
@@ -618,31 +655,58 @@ export async function renderClientYctCrop({
       return renderClientYctPage({ vol, page: resolved.page || pageNum, accessToken });
     }
 
-    const sliceCanvases = [];
-    for (const sl of resolved.slices) {
+    const padX = 14;
+    const padY = 10;
+    let outputCanvas;
+
+    if (resolved.slices.length === 1) {
+      // Ultra-fast single-slice path: draw straight from cached pageCanvas into final output canvas
+      const sl = resolved.slices[0];
       const pageCanvas = await renderPageCanvas(vol, sl.page, accessToken);
       const lay =
         sl.page === resolved.layout.page
           ? resolved.layout
           : await getPageLayout(vol, sl.page, accessToken);
       const geo = pdfBoxToPixelGeometry(lay, pageCanvas.height, pageCanvas.width, sl.col, sl.yTop, sl.yBottom);
-      const sc = document.createElement('canvas');
-      sc.width = Math.max(1, geo.w);
-      sc.height = Math.max(1, geo.h);
-      const sctx = sc.getContext('2d', { alpha: false });
-      sctx.fillStyle = '#ffffff';
-      sctx.fillRect(0, 0, sc.width, sc.height);
-      sctx.drawImage(pageCanvas, geo.x, geo.y, geo.w, geo.h, 0, 0, geo.w, geo.h);
-      sliceCanvases.push(sc);
-    }
-
-    let combined;
-    if (sliceCanvases.length === 1) {
-      combined = sliceCanvases[0];
+      const bounds = findTrimBoundsInRegion(pageCanvas, geo.x, geo.y, geo.w, geo.h);
+      outputCanvas = document.createElement('canvas');
+      outputCanvas.width = geo.w + padX * 2;
+      outputCanvas.height = bounds.height + padY * 2;
+      const octx = outputCanvas.getContext('2d', { alpha: false });
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+      octx.drawImage(
+        pageCanvas,
+        geo.x,
+        geo.y + bounds.top,
+        geo.w,
+        bounds.height,
+        padX,
+        padY,
+        geo.w,
+        bounds.height
+      );
     } else {
+      const sliceCanvases = [];
+      for (const sl of resolved.slices) {
+        const pageCanvas = await renderPageCanvas(vol, sl.page, accessToken);
+        const lay =
+          sl.page === resolved.layout.page
+            ? resolved.layout
+            : await getPageLayout(vol, sl.page, accessToken);
+        const geo = pdfBoxToPixelGeometry(lay, pageCanvas.height, pageCanvas.width, sl.col, sl.yTop, sl.yBottom);
+        const sc = document.createElement('canvas');
+        sc.width = Math.max(1, geo.w);
+        sc.height = Math.max(1, geo.h);
+        const sctx = sc.getContext('2d', { alpha: false });
+        sctx.fillStyle = '#ffffff';
+        sctx.fillRect(0, 0, sc.width, sc.height);
+        sctx.drawImage(pageCanvas, geo.x, geo.y, geo.w, geo.h, 0, 0, geo.w, geo.h);
+        sliceCanvases.push(sc);
+      }
       const maxW = Math.max(...sliceCanvases.map((c) => c.width));
       const totalH = sliceCanvases.reduce((sum, c) => sum + c.height, 0);
-      combined = document.createElement('canvas');
+      const combined = document.createElement('canvas');
       combined.width = maxW;
       combined.height = totalH;
       const cctx = combined.getContext('2d', { alpha: false });
@@ -653,13 +717,32 @@ export async function renderClientYctCrop({
         cctx.drawImage(sc, 0, yOff);
         yOff += sc.height;
       }
+      outputCanvas = trimCanvasWhitespace(combined, padX, padY);
     }
 
-    const trimmed = trimCanvasWhitespace(combined);
-    const blobUrl = await canvasToBlobUrl(trimmed);
-    lruSet(cropUrlCache, cacheKey, blobUrl, 120, (evicted) => {
+    const url = await canvasToBlobUrl(outputCanvas);
+    lruSet(cropUrlCache, cacheKey, url, 160, (evicted) => {
       if (String(evicted).startsWith('blob:')) URL.revokeObjectURL(evicted);
     });
-    return blobUrl;
+    return url;
   });
+
+  // Warm the sibling answer crop quietly while the user reads the question — makes answer reveal instant!
+  if (prefetchSibling && part === 'question' && accessToken) {
+    const ansKey = `${vol}:${pageNum}:${yctNumber}:answer`;
+    if (!cropUrlCache.has(ansKey)) {
+      setTimeout(() => {
+        renderClientYctCrop({
+          vol,
+          page: pageNum,
+          yctNumber,
+          part: 'answer',
+          accessToken,
+          prefetchSibling: false
+        }).catch(() => {});
+      }, 60);
+    }
+  }
+
+  return blobUrl;
 }

@@ -130,6 +130,7 @@ export default defineConfig({
             // Never cache per-account private API responses across logins
             urlPattern: ({ url, request }) =>
               url.pathname.startsWith('/api/account-backup') ||
+              url.pathname.startsWith('/api/explain') ||
               url.pathname.startsWith('/api/dashboard') ||
               url.pathname.startsWith('/api/mistakes') ||
               url.pathname.startsWith('/api/revision') ||

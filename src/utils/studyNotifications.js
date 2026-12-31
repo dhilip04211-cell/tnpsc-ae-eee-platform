@@ -11,21 +11,93 @@ export const NOTIF_STORAGE_KEY = 'ae_eee_study_notif_v1';
 const MAX_INBOX_ITEMS = 120;
 
 export const DEFAULT_NOTIF_STATE = {
+  controlVersion: 2,
+  preset: 'balanced', // 'minimal' | 'balanced' | 'full' | 'silent'
   enabled: true,
-  quizzes: true,
+  maxPerDay: 5, // global daily cap across ALL automatic notifications
+  minGapMinutes: 120, // minimum cooldown between ANY two automatic alerts
+  quietHoursEnabled: true,
+  quietStart: '22:00',
+  quietEnd: '07:00',
+  snoozedUntil: '', // ISO string while temporarily muted
+  quizzes: false,
   pyqBatches: true,
-  tips: true,
-  notes: true,
+  tips: false,
+  notes: false,
   progressChecks: true,
-  avoidanceAlerts: true,
+  avoidanceAlerts: false,
+  sprintAlerts: false,
   countdownAlerts: true,
   wellbeingAlerts: true,
-  avoidanceMinutes: 120, // alert if avoiding study for 2+ hours during active day
+  avoidanceMinutes: 180, // alert if avoiding study for 3+ hours after last activity
   lastActivityAt: '',
   lastAvoidanceAlertAt: '',
+  lastFiredAt: '',
+  sentCountByDate: {}, // { 'YYYY-MM-DD': count }
   pyqDoneByDate: {}, // { 'YYYY-MM-DD': { pyq_1: true, ... } }
   firedKeysByDate: {}, // { 'YYYY-MM-DD': { quiz_1: true, pyq_1: true, ... } }
   inbox: [] // [{ id, kind, title, body, answer, route, actionLabel, timeLabel, createdAt, read, priority, tag }]
+};
+
+export const NOTIF_PRESETS = {
+  minimal: {
+    label: 'Minimal (3/day)',
+    enabled: true,
+    maxPerDay: 3,
+    minGapMinutes: 180,
+    quietHoursEnabled: true,
+    quietStart: '21:30',
+    quietEnd: '07:30',
+    quizzes: false,
+    pyqBatches: true,
+    tips: false,
+    notes: false,
+    progressChecks: false,
+    avoidanceAlerts: false,
+    sprintAlerts: false,
+    countdownAlerts: true,
+    wellbeingAlerts: false
+  },
+  balanced: {
+    label: 'Balanced (5/day)',
+    enabled: true,
+    maxPerDay: 5,
+    minGapMinutes: 120,
+    quietHoursEnabled: true,
+    quietStart: '22:00',
+    quietEnd: '07:00',
+    quizzes: false,
+    pyqBatches: true,
+    tips: false,
+    notes: false,
+    progressChecks: true,
+    avoidanceAlerts: false,
+    sprintAlerts: false,
+    countdownAlerts: true,
+    wellbeingAlerts: true
+  },
+  full: {
+    label: 'Full (12/day)',
+    enabled: true,
+    maxPerDay: 12,
+    minGapMinutes: 45,
+    quietHoursEnabled: true,
+    quietStart: '22:00',
+    quietEnd: '07:00',
+    quizzes: true,
+    pyqBatches: true,
+    tips: true,
+    notes: true,
+    progressChecks: true,
+    avoidanceAlerts: true,
+    sprintAlerts: true,
+    countdownAlerts: true,
+    wellbeingAlerts: true
+  },
+  silent: {
+    label: 'Silent (Off)',
+    enabled: false
+  }
 };
 
 function normalizeRoute(route) {
@@ -62,13 +134,37 @@ export function loadNotifState() {
     const raw = localStorage.getItem(NOTIF_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_NOTIF_STATE };
-    return {
+    let base = {
       ...DEFAULT_NOTIF_STATE,
       ...parsed,
+      sentCountByDate: parsed.sentCountByDate && typeof parsed.sentCountByDate === 'object' ? parsed.sentCountByDate : {},
       pyqDoneByDate: parsed.pyqDoneByDate && typeof parsed.pyqDoneByDate === 'object' ? parsed.pyqDoneByDate : {},
       firedKeysByDate: parsed.firedKeysByDate && typeof parsed.firedKeysByDate === 'object' ? parsed.firedKeysByDate : {},
       inbox: Array.isArray(parsed.inbox) ? parsed.inbox.slice(0, MAX_INBOX_ITEMS) : []
     };
+    // One-time calm migration so users previously flooded with 25+/day alerts get quiet defaults immediately
+    if (Number(parsed.controlVersion || 0) < 2) {
+      base = {
+        ...base,
+        controlVersion: 2,
+        preset: parsed.enabled === false ? 'silent' : 'balanced',
+        maxPerDay: 5,
+        minGapMinutes: 120,
+        quietHoursEnabled: true,
+        quietStart: '22:00',
+        quietEnd: '07:00',
+        quizzes: false,
+        tips: false,
+        notes: false,
+        avoidanceAlerts: false,
+        sprintAlerts: false,
+        avoidanceMinutes: Math.max(180, Number(parsed.avoidanceMinutes || 180))
+      };
+      try {
+        localStorage.setItem(NOTIF_STORAGE_KEY, JSON.stringify(base));
+      } catch {}
+    }
+    return base;
   } catch {
     return { ...DEFAULT_NOTIF_STATE };
   }
@@ -78,6 +174,8 @@ export function saveNotifState(next, { sync = true } = {}) {
   const clean = {
     ...DEFAULT_NOTIF_STATE,
     ...next,
+    controlVersion: 2,
+    sentCountByDate: pruneMap(next?.sentCountByDate || {}),
     pyqDoneByDate: pruneMap(next?.pyqDoneByDate || {}),
     firedKeysByDate: pruneMap(next?.firedKeysByDate || {}),
     inbox: Array.isArray(next?.inbox) ? next.inbox.slice(0, MAX_INBOX_ITEMS) : []
@@ -99,6 +197,105 @@ export function saveNotifState(next, { sync = true } = {}) {
 export function updateNotifPrefs(patch = {}) {
   const cur = loadNotifState();
   return saveNotifState({ ...cur, ...patch });
+}
+
+export function applyNotifPreset(presetKey) {
+  const p = NOTIF_PRESETS[presetKey];
+  if (!p) return loadNotifState();
+  const { label: _label, ...settings } = p;
+  const cur = loadNotifState();
+  return saveNotifState({ ...cur, ...settings, preset: presetKey, snoozedUntil: '' });
+}
+
+export function snoozeNotifications(minutes = 120) {
+  const cur = loadNotifState();
+  const until = new Date(Date.now() + Math.max(5, Number(minutes || 120)) * 60 * 1000).toISOString();
+  return saveNotifState({ ...cur, snoozedUntil: until });
+}
+
+export function snoozeUntilTomorrow() {
+  const cur = loadNotifState();
+  const [eh, em] = String(cur.quietEnd || '07:00').split(':').map(Number);
+  const now = new Date();
+  const target = new Date(now);
+  target.setHours(Number.isFinite(eh) ? eh : 7, Number.isFinite(em) ? em : 0, 0, 0);
+  if (target.getTime() <= now.getTime()) {
+    target.setDate(target.getDate() + 1);
+  }
+  return saveNotifState({ ...cur, snoozedUntil: target.toISOString() });
+}
+
+export function clearNotificationSnooze() {
+  const cur = loadNotifState();
+  return saveNotifState({ ...cur, snoozedUntil: '' });
+}
+
+export function isNotificationsSnoozed(st = loadNotifState(), nowMs = Date.now()) {
+  if (!st?.snoozedUntil) return false;
+  const untilMs = new Date(st.snoozedUntil).getTime();
+  return Number.isFinite(untilMs) && untilMs > nowMs;
+}
+
+export function isInQuietHours(st = loadNotifState(), now = new Date()) {
+  if (st?.quietHoursEnabled === false) return false;
+  const parseMin = (hhmm, fallback) => {
+    const [h, m] = String(hhmm || '').split(':').map(Number);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return fallback;
+    return h * 60 + m;
+  };
+  const start = parseMin(st?.quietStart, 22 * 60);
+  const end = parseMin(st?.quietEnd, 7 * 60);
+  const cur = now.getHours() * 60 + now.getMinutes();
+  if (start === end) return false;
+  if (start < end) return cur >= start && cur < end;
+  // Overnight range (e.g. 22:00 -> 07:00)
+  return cur >= start || cur < end;
+}
+
+export function getNotifControlStatus(st = loadNotifState(), nowMs = Date.now()) {
+  const dateKey = getLocalDateKey(new Date(nowMs));
+  const sentToday = Number(st?.sentCountByDate?.[dateKey] || 0);
+  const maxPerDay = Math.max(1, Number(st?.maxPerDay || 5));
+  const minGapMinutes = Math.max(15, Number(st?.minGapMinutes || 120));
+  const lastFiredMs = st?.lastFiredAt ? new Date(st.lastFiredAt).getTime() : 0;
+  const nextAllowedMs = lastFiredMs ? lastFiredMs + minGapMinutes * 60 * 1000 : 0;
+  const snoozed = isNotificationsSnoozed(st, nowMs);
+  const quiet = isInQuietHours(st, new Date(nowMs));
+  const capReached = sentToday >= maxPerDay;
+  const coolingDown = Boolean(nextAllowedMs && nowMs < nextAllowedMs);
+
+  let reason = '';
+  if (st?.enabled === false) reason = 'Paused';
+  else if (snoozed) reason = 'Snoozed';
+  else if (quiet) reason = 'Quiet hours';
+  else if (capReached) reason = `Daily cap reached (${sentToday}/${maxPerDay})`;
+  else if (coolingDown) reason = `Cooldown until ${formatHHMM12h(`${String(new Date(nextAllowedMs).getHours()).padStart(2, '0')}:${String(new Date(nextAllowedMs).getMinutes()).padStart(2, '0')}`)}`;
+
+  return {
+    sentToday,
+    maxPerDay,
+    minGapMinutes,
+    snoozed,
+    quiet,
+    capReached,
+    coolingDown,
+    nextAllowedMs,
+    reason,
+    canSendNow: st?.enabled !== false && !snoozed && !quiet && !capReached && !coolingDown
+  };
+}
+
+export function canFireNotificationNow(st = loadNotifState(), kind = 'info', { force = false, nowMs = Date.now() } = {}) {
+  if (force) return true;
+  if (st?.enabled === false) return false;
+  if (isNotificationsSnoozed(st, nowMs)) return false;
+  // Let a finished countdown ring even during quiet hours/cap if user explicitly enabled timer alerts
+  if (kind === 'countdown_done') return st?.countdownAlerts !== false;
+  if (isInQuietHours(st, new Date(nowMs))) return false;
+  const status = getNotifControlStatus(st, nowMs);
+  if (status.capReached) return false;
+  if (kind !== 'countdown' && status.coolingDown) return false;
+  return true;
 }
 
 export function recordStudyHeartbeat() {
@@ -375,6 +572,22 @@ export function buildAvoidancePayload({ missedSlotsCount = 0, pyqsRemaining = 25
 
 export async function fireLocalNotification(payload) {
   if (!payload?.title) return false;
+  const st = loadNotifState();
+  const isTest = Boolean(payload.isTest);
+  if (!isTest && !canFireNotificationNow(st, payload.kindOverride || payload.kind || 'info')) {
+    return false;
+  }
+
+  if (!isTest) {
+    const dateKey = getLocalDateKey();
+    const nextCount = Number(st.sentCountByDate?.[dateKey] || 0) + 1;
+    saveNotifState({
+      ...st,
+      lastFiredAt: new Date().toISOString(),
+      sentCountByDate: { ...(st.sentCountByDate || {}), [dateKey]: nextCount }
+    });
+  }
+
   const saved = addNotificationToInbox(payload);
   const enriched = saved ? { ...payload, inboxId: saved.id, route: saved.route, actionLabel: saved.actionLabel } : payload;
 
@@ -392,7 +605,7 @@ export async function fireLocalNotification(payload) {
     icon: '/pwa-192x192.png',
     badge: '/pwa-192x192.png',
     data: { route: enriched.route || '/', inboxId: enriched.inboxId || '' },
-    requireInteraction: enriched.kind === 'avoidance' || enriched.kind === 'sprint'
+    requireInteraction: false
   };
 
   try {
@@ -457,7 +670,7 @@ export async function checkAndTriggerDueNotifications({
   carriedOverCount = 0
 } = {}) {
   const st = loadNotifState();
-  if (!st.enabled) return null;
+  if (!canFireNotificationNow(st, 'info')) return null;
 
   const dateKey = getLocalDateKey();
   const now = new Date();
@@ -466,10 +679,10 @@ export async function checkAndTriggerDueNotifications({
   const pyqProg = getPyqBatchProgress(dateKey);
 
   const enabledKind = (kind) => {
-    if (kind === 'quiz') return st.quizzes !== false;
+    if (kind === 'quiz') return st.quizzes === true;
     if (kind === 'pyq') return st.pyqBatches !== false;
-    if (kind === 'tip') return st.tips !== false;
-    if (kind === 'note') return st.notes !== false;
+    if (kind === 'tip') return st.tips === true;
+    if (kind === 'note') return st.notes === true;
     if (kind === 'progress') return st.progressChecks !== false;
     return true;
   };
@@ -488,20 +701,20 @@ export async function checkAndTriggerDueNotifications({
         firedKeysByDate: { ...(st.firedKeysByDate || {}), [dateKey]: firedToday }
       });
       const payload = buildNotificationPayload(entry, { dateKey, progressText, examDaysLeft });
-      await fireLocalNotification(payload);
-      return payload;
+      const sent = await fireLocalNotification(payload);
+      return sent ? payload : null;
     }
   }
 
-  // Continuous Avoidance Alert (only during waking hours 8:30 AM – 10:00 PM)
-  if (st.avoidanceAlerts !== false && nowMin >= 8 * 60 + 30 && nowMin <= 22 * 60) {
+  // Continuous Avoidance Alert (strictly gated, only after real recorded activity, 3h+ default cooldown)
+  if (st.avoidanceAlerts === true && st.lastActivityAt && nowMin >= 9 * 60 && nowMin <= 21 * 60) {
     const hasPending = unfinishedSlotsToday > 0 || pyqProg.pyqsDone < 25 || carriedOverCount > 0;
     if (hasPending) {
-      const lastActMs = st.lastActivityAt ? new Date(st.lastActivityAt).getTime() : 0;
+      const lastActMs = new Date(st.lastActivityAt).getTime();
       const lastWarnMs = st.lastAvoidanceAlertAt ? new Date(st.lastAvoidanceAlertAt).getTime() : 0;
-      const minGapMs = Math.max(45, Number(st.avoidanceMinutes || 120)) * 60 * 1000;
+      const minGapMs = Math.max(120, Number(st.avoidanceMinutes || 180)) * 60 * 1000;
       const nowMs = Date.now();
-      const idleLongEnough = !lastActMs || nowMs - lastActMs >= minGapMs;
+      const idleLongEnough = Number.isFinite(lastActMs) && lastActMs > 0 && nowMs - lastActMs >= minGapMs;
       const cooledDown = !lastWarnMs || nowMs - lastWarnMs >= minGapMs;
 
       if (idleLongEnough && cooledDown) {
@@ -514,8 +727,8 @@ export async function checkAndTriggerDueNotifications({
           pyqsRemaining: Math.max(0, 25 - pyqProg.pyqsDone),
           daysLeft: examDaysLeft
         });
-        await fireLocalNotification(warn);
-        return warn;
+        const sent = await fireLocalNotification(warn);
+        return sent ? warn : null;
       }
     }
   }

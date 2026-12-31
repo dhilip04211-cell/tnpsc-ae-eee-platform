@@ -21,8 +21,10 @@ import {
 import {
   loadWorkspaceStore,
   saveWorkspaceStore,
-  createDefaultWorkspaceStore
+  createDefaultWorkspaceStore,
+  emitSyllabusStateChanged
 } from '../utils/studyStore';
+import { api } from '../utils/api';
 import {
   snapshotAllStudyData,
   applyStudySnapshot,
@@ -174,6 +176,28 @@ export function GoogleWorkspaceProvider({ children }) {
     }
   }, []);
 
+  const syncSyllabusBridge = useCallback(async (uid, syllabusState) => {
+    try {
+      const mergedSyllabus = await api.syncSyllabusState(syllabusState || null);
+      if (mergedSyllabus && typeof mergedSyllabus === 'object') {
+        const prevApplying = applyingRemoteRef.current;
+        applyingRemoteRef.current = true;
+        try {
+          if (uid) {
+            saveAccountVault(uid, snapshotAllStudyData(storeRef.current));
+          }
+          emitSyllabusStateChanged('restore');
+        } finally {
+          applyingRemoteRef.current = prevApplying;
+        }
+        return mergedSyllabus;
+      }
+    } catch {
+      // Non-fatal on static hosts or offline sessions
+    }
+    return null;
+  }, []);
+
   const handleApiError = useCallback((err, target = 'scan') => {
     const status = err?.status || 0;
     const message = err?.message || 'Google Drive request failed.';
@@ -312,19 +336,32 @@ export function GoogleWorkspaceProvider({ children }) {
       }
 
       liveSyncInFlightRef.current = true;
-      setSyncStatus('syncing');
-      setSyncError('');
+      let saveFailed = false;
       try {
+        // Ensure any progress stored in server SQLite is mirrored into localStorage before snapshotting
+        await syncSyllabusBridge(currentUser.uid, snapshot.syllabusLocalState);
+
+        const freshSnapshot = snapshotAllStudyData(storeRef.current);
+        saveAccountVault(currentUser.uid, freshSnapshot);
+        const freshSig = computeSnapshotSig(freshSnapshot);
+        if (isLiveSync && freshSig && freshSig === lastRemoteSigRef.current) {
+          dirtyPendingRef.current = false;
+          setSyncStatus('live');
+          return null;
+        }
+
+        setSyncStatus('syncing');
+        setSyncError('');
         const result = await saveFirebaseBackup({
           uid: currentUser.uid,
-          snapshot,
+          snapshot: freshSnapshot,
           backupType: isLiveSync ? 'live' : 'manual',
           autoBackupEnabled: autoBackupEnabledRef.current,
           existingAutoBackupDateKey: autoBackupDateKeyRef.current
         });
 
         dirtyPendingRef.current = false;
-        lastRemoteSigRef.current = sig;
+        lastRemoteSigRef.current = freshSig;
         setLastBackupAt(result.updatedAt);
         setLastBackupType(result.backupType);
         setLastBackupDateKey(result.backupDateKey);
@@ -335,6 +372,7 @@ export function GoogleWorkspaceProvider({ children }) {
         setSyncStatus(autoBackupEnabledRef.current ? 'live' : 'synced');
         return result;
       } catch (err) {
+        saveFailed = true;
         dirtyPendingRef.current = true;
         const friendly = normalizeFirebaseErrorMessage(err);
         setSyncStatus('error');
@@ -343,9 +381,25 @@ export function GoogleWorkspaceProvider({ children }) {
         return null;
       } finally {
         liveSyncInFlightRef.current = false;
+        // Re-flush only if another edit arrived while this upload was in flight (not in a loop after a failed save)
+        if (
+          !saveFailed &&
+          dirtyPendingRef.current &&
+          userRef.current?.uid &&
+          autoBackupEnabledRef.current &&
+          (typeof navigator === 'undefined' || navigator.onLine)
+        ) {
+          if (liveSyncTimerRef.current) clearTimeout(liveSyncTimerRef.current);
+          liveSyncTimerRef.current = setTimeout(() => {
+            liveSyncTimerRef.current = null;
+            if (userRef.current?.uid && autoBackupEnabledRef.current && dirtyPendingRef.current) {
+              backupToFirebase({ isLiveSync: true }).catch(() => {});
+            }
+          }, 1200);
+        }
       }
     },
-    [computeSnapshotSig, updateStore]
+    [computeSnapshotSig, syncSyllabusBridge, updateStore]
   );
 
   /**
@@ -444,7 +498,6 @@ export function GoogleWorkspaceProvider({ children }) {
           const currentSnap = snapshotAllStudyData(storeRef.current);
           const mergedSnap = mergeStudySnapshots(currentSnap, remote.snapshot);
           const remoteSig = computeSnapshotSig(remote.snapshot);
-          const mergedSig = computeSnapshotSig(mergedSnap);
           lastRemoteSigRef.current = remoteSig;
 
           applyingRemoteRef.current = true;
@@ -453,19 +506,30 @@ export function GoogleWorkspaceProvider({ children }) {
           } finally {
             applyingRemoteRef.current = false;
           }
-          saveAccountVault(authedUser.uid, mergedSnap);
-          setLastBackupStats(buildBackupStats(mergedSnap));
+          // Bridge merged syllabus progress (e.g. completed topics) straight into server SQLite acc_* tables
+          const bridgedSyllabus = await syncSyllabusBridge(authedUser.uid, mergedSnap.syllabusLocalState);
+          const finalSnap = bridgedSyllabus
+            ? { ...mergedSnap, syllabusLocalState: bridgedSyllabus }
+            : mergedSnap;
+          const finalSig = computeSnapshotSig(finalSnap);
+          saveAccountVault(authedUser.uid, finalSnap);
+          setLastBackupStats(buildBackupStats(finalSnap));
 
-          // If this device has extra unique activity that cloud didn't have, push merged state live!
-          if (mergedSig && mergedSig !== remoteSig && autoBackupEnabledRef.current) {
+          // If this device (local or SQLite) has extra unique activity that cloud didn't have, push merged state live!
+          if (finalSig && finalSig !== remoteSig && autoBackupEnabledRef.current) {
             scheduleLiveSync(1200);
           } else {
             setSyncStatus(autoBackupEnabledRef.current ? 'live' : 'synced');
           }
         } else {
-          // Brand-new account in Firebase: push initial local state live once
+          // Brand-new account in Firebase: bridge any existing SQLite/local progress and push live once
+          const initialSnap = snapshotAllStudyData(storeRef.current);
+          const bridgedSyllabus = await syncSyllabusBridge(authedUser.uid, initialSnap.syllabusLocalState);
+          const finalSnap = bridgedSyllabus
+            ? { ...initialSnap, syllabusLocalState: bridgedSyllabus }
+            : initialSnap;
           setSyncStatus('local_saved');
-          if (hasAnyStudyData(snapshotAllStudyData(storeRef.current)) && enabledPref) {
+          if (hasAnyStudyData(finalSnap) && enabledPref) {
             scheduleLiveSync(1200);
           }
         }
@@ -473,7 +537,7 @@ export function GoogleWorkspaceProvider({ children }) {
         hydratingUidRef.current = '';
       }
     },
-    [applySnapshotAndState, computeSnapshotSig, scheduleLiveSync]
+    [applySnapshotAndState, computeSnapshotSig, scheduleLiveSync, syncSyllabusBridge]
   );
 
   /**
@@ -497,13 +561,18 @@ export function GoogleWorkspaceProvider({ children }) {
       const currentSnap = snapshotAllStudyData(storeRef.current);
       const mergedSnap = mergeStudySnapshots(currentSnap, remote.snapshot);
       applySnapshotAndState(mergedSnap, currentUser.uid);
-      saveAccountVault(currentUser.uid, mergedSnap);
+      const bridgedSyllabus = await syncSyllabusBridge(currentUser.uid, mergedSnap.syllabusLocalState);
+      const finalSnap = bridgedSyllabus
+        ? { ...mergedSnap, syllabusLocalState: bridgedSyllabus }
+        : mergedSnap;
+      saveAccountVault(currentUser.uid, finalSnap);
+      lastRemoteSigRef.current = computeSnapshotSig(remote.snapshot);
       setLastBackupAt(remote.updatedAt);
       setLastBackupType(remote.backupType || 'manual');
       setLastBackupDateKey(remote.backupDateKey || '');
       setAutoBackupDateKey(remote.autoBackupDateKey || '');
       autoBackupDateKeyRef.current = remote.autoBackupDateKey || '';
-      setLastBackupStats(remote.stats || buildBackupStats(remote.snapshot));
+      setLastBackupStats(buildBackupStats(finalSnap));
       setSyncStatus('synced');
       return remote;
     } catch (err) {
@@ -512,7 +581,7 @@ export function GoogleWorkspaceProvider({ children }) {
       setSyncError(friendly);
       throw new Error(friendly);
     }
-  }, [applySnapshotAndState]);
+  }, [applySnapshotAndState, computeSnapshotSig, syncSyllabusBridge]);
 
   const toggleAutoBackup = useCallback(() => {
     const currentUser = userRef.current;
@@ -553,6 +622,20 @@ export function GoogleWorkspaceProvider({ children }) {
         } finally {
           applyingRemoteRef.current = false;
         }
+        // Push incoming remote syllabus progress into server SQLite so /api/dashboard stays in lockstep
+        syncSyllabusBridge(uid, mergedSnap.syllabusLocalState).then((bridgedSyllabus) => {
+          const finalSnap = bridgedSyllabus
+            ? { ...mergedSnap, syllabusLocalState: bridgedSyllabus }
+            : mergedSnap;
+          saveAccountVault(uid, finalSnap);
+          setLastBackupStats(buildBackupStats(finalSnap));
+          const finalSig = computeSnapshotSig(finalSnap);
+          if (finalSig && finalSig !== remoteSig && autoBackupEnabledRef.current) {
+            scheduleLiveSync(1500);
+          } else {
+            setSyncStatus('live');
+          }
+        }).catch(() => {});
         saveAccountVault(uid, mergedSnap);
         setLastBackupAt(remote.updatedAt);
         setLastBackupType(remote.backupType || 'live');
@@ -580,7 +663,7 @@ export function GoogleWorkspaceProvider({ children }) {
     return () => {
       unsubscribe?.();
     };
-  }, [user?.uid, autoBackupEnabled, applySnapshotAndState, computeSnapshotSig, scheduleLiveSync]);
+  }, [user?.uid, autoBackupEnabled, applySnapshotAndState, computeSnapshotSig, scheduleLiveSync, syncSyllabusBridge]);
 
   // Track online/offline & foreground transitions so mobile browsers never drop pending live syncs
   useEffect(() => {

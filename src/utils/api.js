@@ -1,5 +1,5 @@
 import { localBackend } from './localBackend';
-import { emitSyllabusStateChanged } from './studyStore';
+import { emitSyllabusStateChanged, SYLLABUS_LOCAL_KEY } from './studyStore';
 import { getFirebaseIdToken } from './googleAuth';
 import {
   getApiBase,
@@ -8,6 +8,73 @@ import {
   markApiUnavailable,
   resetApiAvailability
 } from './runtimeEnv';
+
+const MIRROR_MUTATION_PATHS = [
+  /^\/topics\/[^/]+\/progress$/,
+  /^\/attempts$/,
+  /^\/bookmarks\/toggle$/,
+  /^\/revision\/toggle$/,
+  /^\/practice\/attempts\/\d+\/submit$/
+];
+
+function writeMergedLocalSyllabusState(serverState) {
+  if (!serverState || typeof serverState !== 'object' || typeof localStorage === 'undefined') return null;
+  let existing = {};
+  try {
+    const raw = localStorage.getItem(SYLLABUS_LOCAL_KEY);
+    existing = raw ? JSON.parse(raw) : {};
+  } catch {
+    existing = {};
+  }
+  const merged = {
+    ...existing,
+    ...serverState,
+    revision: Array.isArray(serverState.revision) && serverState.revision.length > 0
+      ? serverState.revision
+      : Array.isArray(existing.revision)
+        ? existing.revision
+        : [],
+    mockTests: Array.isArray(serverState.mockTests) && serverState.mockTests.length > 0
+      ? serverState.mockTests
+      : Array.isArray(existing.mockTests)
+        ? existing.mockTests
+        : [],
+    mockAttempts: Array.isArray(serverState.mockAttempts) && serverState.mockAttempts.length > 0
+      ? serverState.mockAttempts
+      : Array.isArray(existing.mockAttempts)
+        ? existing.mockAttempts
+        : [],
+    nextIds: {
+      attempt: Math.max(Number(existing.nextIds?.attempt || 1), Number(serverState.nextIds?.attempt || 1)),
+      mockTest: Math.max(Number(existing.nextIds?.mockTest || 1), Number(serverState.nextIds?.mockTest || 1)),
+      mockAttempt: Math.max(Number(existing.nextIds?.mockAttempt || 1), Number(serverState.nextIds?.mockAttempt || 1))
+    }
+  };
+  try {
+    localStorage.setItem(SYLLABUS_LOCAL_KEY, JSON.stringify(merged));
+  } catch {
+    // ignore storage quota errors
+  }
+  return merged;
+}
+
+async function mirrorServerSyllabusToLocal() {
+  if (useLocal || !isApiAvailable()) return null;
+  try {
+    const idToken = await getFirebaseIdToken();
+    if (!idToken) return null;
+    const res = await fetch(`${getApiBase()}/syllabus-state`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${idToken}` }
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    if (!data?.state) return null;
+    return writeMergedLocalSyllabusState(data.state);
+  } catch {
+    return null;
+  }
+}
 
 let useLocal = !isApiAvailable();
 
@@ -82,7 +149,10 @@ async function callWithFallback(path, options, localFn) {
   }
 
   const method = String(options?.method || 'GET').toUpperCase();
-  if (method !== 'GET' && method !== 'HEAD') {
+  if (method !== 'GET' && method !== 'HEAD' && path !== '/syllabus-state/sync') {
+    if (MIRROR_MUTATION_PATHS.some((re) => re.test(path))) {
+      await mirrorServerSyllabusToLocal();
+    }
     emitSyllabusStateChanged(`api_${path.split('/')[1] || 'update'}`);
   }
 
@@ -174,5 +244,26 @@ export const api = {
       `/practice/attempts/${id}/submit`,
       { method: 'POST', body: JSON.stringify(payload) },
       () => localBackend.submitPracticeExam(id, payload)
-    )
+    ),
+  syncSyllabusState: async (localState = null) => {
+    if (useLocal || !isApiAvailable()) return null;
+    try {
+      const idToken = await getFirebaseIdToken();
+      if (!idToken) return null;
+      const res = await fetch(`${getApiBase()}/syllabus-state/sync`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`
+        },
+        body: JSON.stringify({ state: localState || null })
+      });
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => null);
+      if (!data?.state) return null;
+      return writeMergedLocalSyllabusState(data.state);
+    } catch {
+      return null;
+    }
+  }
 };

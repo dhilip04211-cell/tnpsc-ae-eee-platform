@@ -41,10 +41,11 @@ export default function StudyNotificationDaemon() {
     return () => window.removeEventListener('ae-eee-study-alert', onAlert);
   }, []);
 
-  // Auto-hide informational banners after 16s; keep urgent warnings visible until acted upon
+  // Auto-hide banners cleanly so nothing lingers across study sessions
   useEffect(() => {
-    if (!banner || ['avoidance', 'sprint'].includes(banner.kind)) return undefined;
-    const t = setTimeout(() => setBanner(null), 16000);
+    if (!banner) return undefined;
+    const ms = ['avoidance', 'sprint'].includes(banner.kind) ? 20000 : 10000;
+    const t = setTimeout(() => setBanner(null), ms);
     return () => clearTimeout(t);
   }, [banner]);
 
@@ -106,8 +107,8 @@ export default function StudyNotificationDaemon() {
       }
     };
 
-    const initial = setTimeout(runCheck, 4000);
-    const interval = setInterval(runCheck, 30000);
+    const initial = setTimeout(runCheck, 8000);
+    const interval = setInterval(runCheck, 60000);
     const onVis = () => {
       if (document.visibilityState === 'visible') runCheck();
     };

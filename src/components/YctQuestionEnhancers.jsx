@@ -17,7 +17,12 @@ import {
 } from 'lucide-react';
 import { getApiBase, isApiAvailable } from '../utils/runtimeEnv';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
-import { clearClientPdfCache, renderClientYctCrop, renderClientYctPage } from '../utils/clientYctPdf';
+import {
+  clearClientPdfCache,
+  getCachedClientYctCropUrl,
+  renderClientYctCrop,
+  renderClientYctPage
+} from '../utils/clientYctPdf';
 
 // Remember volumes whose server-side crop/page endpoint failed in this session so subsequent cards jump straight to browser Drive crop
 const serverCropUnavailableVols = new Set();
@@ -328,6 +333,22 @@ export function YctPdfCropBlock({ q, part = 'question', autoOpen = false, onOpen
           ? 'Google Drive access is needed (~1 hr session). Tap "Connect Google Drive" to crop in your browser.'
           : 'Sign in with Google Drive to crop this exact question right in your browser.'
       );
+      return undefined;
+    }
+
+    const instantCached = getCachedClientYctCropUrl({
+      vol: q.volume,
+      page: q.page,
+      yctNumber: q.yctNumber,
+      part
+    });
+    if (instantCached) {
+      setClientCropUrl(instantCached);
+      setLoaded(true);
+      setClientLoading(false);
+      setFailed(false);
+      setNeedsDriveAuth(false);
+      setErrorMsg('');
       return undefined;
     }
 

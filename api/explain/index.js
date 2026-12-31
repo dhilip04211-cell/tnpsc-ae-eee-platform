@@ -1,4 +1,11 @@
-import { generateStructuredExplanation, makeCacheKey } from './_teacherCore.js';
+import { generateStructuredExplanation, makeCacheKey } from '../_teacherCore.js';
+
+function applyCors(res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+}
 
 async function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
@@ -21,7 +28,7 @@ async function readBody(req) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+  applyCors(res);
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
   }

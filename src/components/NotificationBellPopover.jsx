@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BarChart3,
   Bell,
+  BellOff,
   BookOpen,
   CheckCheck,
   Clock,
@@ -12,16 +13,21 @@ import {
   Lightbulb,
   Target,
   Trash2,
+  VolumeX,
   X,
   Zap
 } from 'lucide-react';
 import {
+  clearNotificationSnooze,
   clearReadNotifications,
   deleteNotification,
   formatRelativeTime,
+  getNotifControlStatus,
   getNotificationInbox,
+  loadNotifState,
   markAllNotificationsRead,
-  markNotificationRead
+  markNotificationRead,
+  snoozeNotifications
 } from '../utils/studyNotifications';
 
 export function notifKindMeta(kind) {
@@ -44,10 +50,14 @@ export default function NotificationBellPopover() {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('all'); // all | unread | alerts
   const [inbox, setInbox] = useState(() => getNotificationInbox());
+  const [notifState, setNotifState] = useState(() => loadNotifState());
   const wrapRef = useRef(null);
 
   useEffect(() => {
-    const refresh = () => setInbox(getNotificationInbox());
+    const refresh = () => {
+      setInbox(getNotificationInbox());
+      setNotifState(loadNotifState());
+    };
     window.addEventListener('ae-eee-notif-updated', refresh);
     window.addEventListener('ae-eee-account-switched', refresh);
     return () => {
@@ -74,6 +84,7 @@ export default function NotificationBellPopover() {
     };
   }, [open]);
 
+  const control = getNotifControlStatus(notifState);
   const unreadCount = inbox.reduce((acc, item) => acc + (item && !item.read ? 1 : 0), 0);
   const filtered = inbox.filter((item) => {
     if (filter === 'unread') return !item.read;
@@ -94,9 +105,9 @@ export default function NotificationBellPopover() {
         className={`nbell-btn ${unreadCount > 0 ? 'has-unread' : ''}`}
         onClick={() => setOpen((v) => !v)}
         aria-label={`Notifications (${unreadCount} unread)`}
-        title="Notifications Inbox"
+        title={control.snoozed ? 'Notifications Snoozed' : notifState.enabled === false ? 'Notifications Paused' : 'Notifications Inbox'}
       >
-        <Bell size={18} />
+        {control.snoozed || notifState.enabled === false ? <BellOff size={18} /> : <Bell size={18} />}
         {unreadCount > 0 && (
           <span className="nbell-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
         )}
@@ -108,10 +119,23 @@ export default function NotificationBellPopover() {
             <div>
               <strong>Notifications</strong>
               <span className="nbell-sub">
-                {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'} · Synced daily
+                {control.snoozed
+                  ? 'Muted'
+                  : notifState.enabled === false
+                    ? 'Paused'
+                    : `${control.sentToday}/${control.maxPerDay} today`}
+                {unreadCount > 0 ? ` · ${unreadCount} unread` : ' · All read'}
               </span>
             </div>
             <div className="nbell-head-actions">
+              <button
+                type="button"
+                className="nbell-text-btn"
+                onClick={() => (control.snoozed ? clearNotificationSnooze() : snoozeNotifications(120))}
+                title={control.snoozed ? 'Resume notifications' : 'Mute notifications for 2 hours'}
+              >
+                <VolumeX size={13} /> {control.snoozed ? 'Unmute' : 'Mute 2h'}
+              </button>
               {unreadCount > 0 && (
                 <button
                   type="button"

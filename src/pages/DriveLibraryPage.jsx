@@ -256,7 +256,7 @@ export default function DriveLibraryPage() {
 
   const handleBackupNow = async () => {
     try {
-      const res = await backupToFirebase({ isAutoDaily: false });
+      const res = await backupToFirebase({ isLiveSync: false });
       const kb = Math.max(1, Math.round((res?.sizeBytes || 0) / 1024));
       showToast(`Whole app backed up to Firebase (${kb} KB).`);
     } catch (err) {
