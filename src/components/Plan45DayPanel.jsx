@@ -1,15 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Calendar, CheckCircle2, Play, Sparkles, TrendingUp } from 'lucide-react';
-import { build45DayPlan, loadStudyExtras, savePlan45Meta } from '../utils/studyExtras';
+import { Calendar, CheckCircle2, Play, Square } from 'lucide-react';
+import { build45DayPlan, loadStudyExtras } from '../utils/studyExtras';
 import { setExamDate } from '../utils/studyGoals';
-import { computeUnitSprintStatus, loadStudyMonitor, startCountdownSession, startUnitSprint } from '../utils/studyMonitor';
+import {
+  computeUnitSprintStatus,
+  getRunningUnitNumber,
+  loadStudyMonitor,
+  startCountdownSession,
+  startUnitSprint,
+  stopUnitSprint
+} from '../utils/studyMonitor';
 import { recordStudyHeartbeat } from '../utils/studyNotifications';
-import { useToast } from '../context/ToastContext';
 
 export default function Plan45DayPanel({ unitRows = [], examDate = '' }) {
   const navigate = useNavigate();
-  const { showToast } = useToast();
   const initialDate = examDate || loadStudyExtras().plan45?.examDate || '';
   const [dateInput, setDateInput] = useState(initialDate);
   const [tick, setTick] = useState(0);
@@ -25,28 +30,18 @@ export default function Plan45DayPanel({ unitRows = [], examDate = '' }) {
   }, []);
 
   const plan = useMemo(() => build45DayPlan(dateInput, unitRows), [dateInput, unitRows]);
-  const sprintsMap = useMemo(() => loadStudyMonitor().unitSprints || {}, [tick]);
-
-  const applyAllSprints = () => {
-    if (dateInput) setExamDate(dateInput);
-    plan.blocks.forEach((b) => {
-      startUnitSprint(b.unitNumber, b.allocatedDays);
-    });
-    savePlan45Meta({
-      examDate: plan.effectiveDateKey,
-      startedAt: new Date().toISOString(),
-      appliedAt: new Date().toISOString()
-    });
-    showToast(`Started sprints for all unstarted units up to ${plan.effectiveDateKey}!`, 'success');
-  };
+  const monSnap = useMemo(() => loadStudyMonitor(), [tick]);
+  const sprintsMap = monSnap.unitSprints || {};
+  const runningUnitNum = getRunningUnitNumber(monSnap);
 
   return (
     <section className="mon-card">
       <div className="mon-card-head">
         <div>
-          <h3><Calendar size={16} /> Auto 45-Day Countdown Timetable</h3>
+          <h3><Calendar size={16} /> 45-Day Countdown Timetable</h3>
           <p className="muted-text small" style={{ margin: '2px 0 0' }}>
             {plan.totalDaysLeft} days to target ({plan.effectiveDateKey}) · Includes {plan.bufferDays}-day final mock &amp; Trap Sheet lock-in.
+            {runningUnitNum ? ` Currently running: Unit ${runningUnitNum} (stop it first to switch).` : ' Start one unit manually when ready.'}
           </p>
         </div>
         <div className="mon-row-actions">
@@ -60,9 +55,6 @@ export default function Plan45DayPanel({ unitRows = [], examDate = '' }) {
             }}
             aria-label="Exam target date"
           />
-          <button type="button" className="btn btn-primary btn-sm" onClick={applyAllSprints}>
-            <Sparkles size={14} /> Apply All 10 Unit Sprints
-          </button>
         </div>
       </div>
 
@@ -78,6 +70,7 @@ export default function Plan45DayPanel({ unitRows = [], examDate = '' }) {
           const sp = rawSprint
             ? computeUnitSprintStatus(rawSprint, Date.now(), rowMeta ? { completionPct: rowMeta.syllabusPct, totalTopics: rowMeta.totalTopics } : null)
             : null;
+          const blockedByOther = runningUnitNum !== null && runningUnitNum !== Number(b.unitNumber);
           return (
             <div key={b.unitNumber} className="plan45-row">
               <div className="plan45-day-badge">
@@ -91,21 +84,49 @@ export default function Plan45DayPanel({ unitRows = [], examDate = '' }) {
                 </Link>
                 <small>
                   {sp
-                    ? `${sp.studyPct}% studied · ${sp.remainingPct}% left · ${sp.remainingDaysLabel}`
+                    ? sp.isPaused
+                      ? `${sp.studyPct}% studied · Paused at Day ${sp.currentDayNum}${sp.stoppedDateLabel ? ` (${sp.stoppedDateLabel})` : ''}`
+                      : `${sp.studyPct}% studied · ${sp.remainingPct}% left · ${sp.remainingDaysLabel}`
                     : `${b.allocatedDays} day(s) · ~${b.dailyMins}m/day · ${b.syllabusPct}% syllabus done`}
                 </small>
               </div>
-              {sp ? (
-                <Link
-                  to={`/unit/${b.unitNumber}`}
-                  className={`btn btn-sm ${sp.needsStudyFast ? 'btn-primary' : 'btn-secondary'}`}
-                >
-                  <TrendingUp size={13} /> {sp.studyPct}% ({sp.remainingDaysLabel})
+              {sp && !sp.isCompleted ? (
+                sp.isPaused ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={blockedByOther}
+                    onClick={() => {
+                      recordStudyHeartbeat();
+                      startUnitSprint(b.unitNumber, b.allocatedDays || 4);
+                      navigate(`/unit/${b.unitNumber}`);
+                    }}
+                    title={blockedByOther ? `Stop Unit ${runningUnitNum} first to resume` : 'Resume from frozen day'}
+                  >
+                    <Play size={13} /> {blockedByOther ? `Stop U${runningUnitNum} First` : `Resume D${sp.currentDayNum}`}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      recordStudyHeartbeat();
+                      stopUnitSprint(b.unitNumber);
+                    }}
+                    style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
+                  >
+                    <Square size={12} fill="currentColor" /> Stop
+                  </button>
+                )
+              ) : sp?.isCompleted ? (
+                <Link to={`/unit/${b.unitNumber}`} className="btn btn-sm btn-secondary">
+                  Done (100%)
                 </Link>
               ) : (
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
+                  disabled={blockedByOther}
                   onClick={() => {
                     recordStudyHeartbeat();
                     startUnitSprint(b.unitNumber, b.allocatedDays || 4);
@@ -119,8 +140,9 @@ export default function Plan45DayPanel({ unitRows = [], examDate = '' }) {
                     });
                     navigate(`/unit/${b.unitNumber}`);
                   }}
+                  title={blockedByOther ? `Stop Unit ${runningUnitNum} first to start another unit` : 'Manually start this unit'}
                 >
-                  <Play size={13} /> Start
+                  <Play size={13} /> {blockedByOther ? `Stop U${runningUnitNum} First` : 'Start'}
                 </button>
               )}
             </div>

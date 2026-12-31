@@ -80,7 +80,12 @@ export default function PyqCard({
           explanation: res.explanation || pyq.explanation || ''
         });
       }
-      onStatusChange?.();
+      onStatusChange?.({
+        type: 'attempt',
+        id: pyq.id,
+        selectedOption: optKey,
+        isCorrect: Boolean(res?.isCorrect)
+      });
     } catch (e) {
       console.error(e);
     } finally {
@@ -92,7 +97,11 @@ export default function PyqCard({
     try {
       const res = await api.toggleBookmark(pyq.kind === 'practice' ? 'practice' : 'pyq', pyq.id);
       setBookmarked(res.active);
-      onStatusChange?.();
+      onStatusChange?.({
+        type: 'bookmark',
+        id: pyq.id,
+        active: Boolean(res.active)
+      });
     } catch (e) {
       console.error(e);
     }
@@ -103,7 +112,11 @@ export default function PyqCard({
     try {
       const res = await api.toggleRevision('pyq', pyq.id);
       setInRevision(res.active);
-      onStatusChange?.();
+      onStatusChange?.({
+        type: 'revision',
+        id: pyq.id,
+        active: Boolean(res.active)
+      });
     } catch (e) {
       console.error(e);
     }

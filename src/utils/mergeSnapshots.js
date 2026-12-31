@@ -176,12 +176,32 @@ function mergeUnitSprints(remoteSprints = {}, localSprints = {}) {
       }
     }
 
+    const rAct = toMs(r.lastActionAt || r.pausedAt || r.activeStartedAt || r.startedAt);
+    const lAct = toMs(l.lastActionAt || l.pausedAt || l.activeStartedAt || l.startedAt);
+    const stateWinner = lAct >= rAct ? l : r;
+    const earliestStartedAt = (() => {
+      const rs = toMs(r.startedAt);
+      const ls = toMs(l.startedAt);
+      if (rs && ls) return rs <= ls ? r.startedAt : l.startedAt;
+      return r.startedAt || l.startedAt || '';
+    })();
+
     out[uKey] = {
       ...r,
       ...l,
+      status: stateWinner.status || (stateWinner.pausedAt ? 'paused' : 'running'),
+      startedAt: earliestStartedAt,
+      activeStartedAt: stateWinner.activeStartedAt || '',
+      elapsedActiveMs:
+        stateWinner.elapsedActiveMs !== undefined
+          ? Number(stateWinner.elapsedActiveMs || 0)
+          : Math.max(Number(r.elapsedActiveMs || 0), Number(l.elapsedActiveMs || 0)),
+      pausedAt: stateWinner.pausedAt || '',
+      stoppedDateKey: stateWinner.stoppedDateKey || '',
+      lastActionAt: stateWinner.lastActionAt || latestIso(r.lastActionAt, l.lastActionAt),
       totalDays: Math.max(Number(r.totalDays || 0), Number(l.totalDays || 0)),
       extendedDays: Math.max(Number(r.extendedDays || 0), Number(l.extendedDays || 0)),
-      deadlineAt: latestIso(r.deadlineAt, l.deadlineAt),
+      deadlineAt: stateWinner.deadlineAt || latestIso(r.deadlineAt, l.deadlineAt),
       lastReminderAt: latestIso(r.lastReminderAt, l.lastReminderAt),
       subTabs,
       topics

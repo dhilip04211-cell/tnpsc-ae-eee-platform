@@ -7,7 +7,9 @@ import {
   Circle,
   Clock,
   Flame,
+  PauseCircle,
   Play,
+  Square,
   Timer
 } from 'lucide-react';
 import {
@@ -15,10 +17,12 @@ import {
   computeUnitSprintStatus,
   extendUnitSprintDays,
   formatMinutesReadable,
+  getRunningUnitNumber,
   getUnitSubTabDefinitions,
   loadStudyMonitor,
   startCountdownSession,
   startUnitSprint,
+  stopUnitSprint,
   toggleUnitSprintSubTab
 } from '../utils/studyMonitor';
 import { recordStudyHeartbeat } from '../utils/studyNotifications';
@@ -42,18 +46,28 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, uni
     };
   }, []);
 
-  const sprint = useMemo(() => {
+  const { sprint, runningUnitNum } = useMemo(() => {
     const mon = loadStudyMonitor();
     const raw = mon.unitSprints?.[num];
-    return raw ? computeUnitSprintStatus(raw, Date.now(), unitMeta) : null;
+    return {
+      sprint: raw ? computeUnitSprintStatus(raw, Date.now(), unitMeta) : null,
+      runningUnitNum: getRunningUnitNumber(mon)
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [num, tick, unitMeta]);
 
+  const blockedByOther = runningUnitNum !== null && runningUnitNum !== num;
   const defs = useMemo(() => getUnitSubTabDefinitions(num), [num]);
 
   const handleStartSprint = () => {
+    if (blockedByOther) return;
     recordStudyHeartbeat();
     startUnitSprint(num, daysInput);
+  };
+
+  const handleStopSprint = () => {
+    recordStudyHeartbeat();
+    stopUnitSprint(num);
   };
 
   const handleExtendDays = (addDays) => {
@@ -63,7 +77,7 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, uni
 
   const handleStartSubTab = (tab) => {
     recordStudyHeartbeat();
-    if (!sprint) startUnitSprint(num, daysInput);
+    // Never auto-start a unit sprint when clicking a sub-tab
     startCountdownSession({
       id: `unit_${num}_${tab.id}`,
       title: `Unit ${unitRoman}: ${tab.label}`,
@@ -82,11 +96,19 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, uni
         <div className="usprint-idle-row">
           <div className="usprint-idle-copy">
             <div className="usprint-eyebrow">
-              <Timer size={13} /> 4-DAY UNIT SPRINT · LOCKS PROGRESS ON START
+              <Timer size={13} /> MANUAL START · STRICT ONE UNIT AT A TIME
             </div>
             <h3>Start Unit {unitRoman} ({daysInput}-Day Target Across All {defs.length} Sub-Tabs)</h3>
             <p>
-              Once started, this unit stays in <strong>live Progress mode</strong> showing Studied %, Remaining %, Days Left, and <em>Study Fast</em> alerts (plus an Extend Days option if you need extra days after 4 days).
+              {blockedByOther ? (
+                <>
+                  <strong>Unit {runningUnitNum} is currently running.</strong> Stop Unit {runningUnitNum} first before starting Unit {unitRoman}.
+                </>
+              ) : (
+                <>
+                  This unit will <strong>not</strong> start automatically. Click Start when ready, and click <strong>Stop</strong> anytime to freeze your exact day count and resume later.
+                </>
+              )}
             </p>
           </div>
           <div className="usprint-start-ctrl">
@@ -96,13 +118,20 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, uni
                 type="number"
                 min={1}
                 max={14}
+                disabled={blockedByOther}
                 value={daysInput}
                 onChange={(e) => setDaysInput(Math.max(1, Math.min(14, Number(e.target.value || 4))))}
                 className="usprint-days-input"
               />
             </label>
-            <button type="button" className="btn btn-primary" onClick={handleStartSprint}>
-              <Play size={15} /> Start {daysInput}-Day Unit
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={blockedByOther}
+              onClick={handleStartSprint}
+              title={blockedByOther ? `Stop Unit ${runningUnitNum} first to start another unit` : `Start ${daysInput}-day sprint`}
+            >
+              <Play size={15} /> {blockedByOther ? `Stop Unit ${runningUnitNum} First` : `Start ${daysInput}-Day Unit`}
             </button>
           </div>
         </div>
@@ -118,7 +147,13 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, uni
       <div className="usprint-head">
         <div>
           <div className="usprint-eyebrow">
-            {sprint.urgency === 'critical' ? <AlertTriangle size={13} /> : <CalendarClock size={13} />}
+            {sprint.isPaused ? (
+              <PauseCircle size={13} />
+            ) : sprint.urgency === 'critical' ? (
+              <AlertTriangle size={13} />
+            ) : (
+              <CalendarClock size={13} />
+            )}
             <span>
               DAY {sprint.currentDayNum} OF {sprint.totalDays}
               {sprint.extendedDays > 0 ? ` (+${sprint.extendedDays}D EXTENDED)` : ''} · {sprint.remainingDaysLabel.toUpperCase()} · {sprint.statusLabel.toUpperCase()}
@@ -127,21 +162,51 @@ export default function UnitSprintBanner({ unitNumber, unitRoman, unitTitle, uni
           <h3>
             Unit {unitRoman} Progress ({unitTitle}) — {sprint.studyPct}% Studied · {sprint.remainingPct}% Remaining
           </h3>
-          <p className="usprint-msg">{sprint.compressionMessage}</p>
+          <p className="usprint-msg">
+            {sprint.compressionMessage}
+            {sprint.isPaused && blockedByOther && (
+              <> <strong>Unit {runningUnitNum} is currently running</strong> — stop Unit {runningUnitNum} first to resume this unit.</>
+            )}
+          </p>
         </div>
 
-        <div className="usprint-pace-box">
+        <div className="usprint-pace-box" style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
           <div className="usprint-pace-num">
-            {sprint.isCompleted ? '100%' : formatMinutesReadable(sprint.requiredMinutesPerDay)}
-            {!sprint.isCompleted && <span>/day</span>}
+            {sprint.isCompleted ? '100%' : sprint.isPaused ? `Day ${sprint.currentDayNum}` : formatMinutesReadable(sprint.requiredMinutesPerDay)}
+            {!sprint.isCompleted && !sprint.isPaused && <span>/day</span>}
           </div>
           <div className="usprint-pace-sub">
             {sprint.isCompleted
               ? `${sprint.subTabsDone}/${sprint.subTabsTotal} sub-tabs done`
+              : sprint.isPaused
+              ? (sprint.stoppedDateLabel ? `Stopped ${sprint.stoppedDateLabel}` : 'Timer frozen')
               : sprint.extraMinutesPerDay > 0
               ? `Push up from ${formatMinutesReadable(sprint.baseMinutesPerDay)}/day`
               : `Planned: ${formatMinutesReadable(sprint.baseMinutesPerDay)}/day`}
           </div>
+          {!sprint.isCompleted && (
+            sprint.isPaused ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={blockedByOther}
+                onClick={handleStartSprint}
+                title={blockedByOther ? `Stop Unit ${runningUnitNum} first to resume` : 'Resume from frozen day'}
+              >
+                <Play size={13} /> {blockedByOther ? `Stop Unit ${runningUnitNum} First` : `Resume Day ${sprint.currentDayNum}`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleStopSprint}
+                title="Stop this unit and freeze today's progress so you can resume later or start another unit"
+                style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
+              >
+                <Square size={12} fill="currentColor" /> Stop Unit
+              </button>
+            )
+          )}
         </div>
       </div>
 

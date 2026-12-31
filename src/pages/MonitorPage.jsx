@@ -21,6 +21,7 @@ import {
   Printer,
   RotateCcw,
   Sparkles,
+  Square,
   Target,
   Trash2,
   Trophy,
@@ -36,11 +37,13 @@ import {
   formatCountdownMMSS,
   formatMinutesReadable,
   getLiveRemainingSec,
+  getRunningUnitNumber,
   pauseCountdownSession,
   recordBreakTaken,
   resumeCountdownSession,
   startCountdownSession,
   startUnitSprint,
+  stopUnitSprint,
   updateDailyGoalMinutes,
   updateTargetScore200
 } from '../utils/studyMonitor';
@@ -420,80 +423,128 @@ export default function MonitorPage() {
             </div>
           </section>
 
-          {/* Active 4-Day Unit Sprints (Persistent Progress, Study Fast & Extend Days) */}
+          {/* Active 4-Day Unit Sprints (Strict One Active Unit · Manual Start/Stop/Resume) */}
           <section id="active-sprints" className="mon-card">
             <div className="mon-card-head">
               <h3><Clock size={16} /> Active 4-Day Unit Sprints</h3>
-              <span className="muted-text small">Once started stays live · Shows Studied %, Remaining %, Study Fast &amp; Extend</span>
+              <span className="muted-text small">Strict 1 unit running at a time · Stop anytime to freeze your day count &amp; resume later</span>
             </div>
-            {analytics.activeSprints.length === 0 ? (
-              <div className="mon-empty-inline">
-                <p>No unit sprint started yet. Start any unit below—it locks into Progress mode with 4-day tracking and day extensions if incomplete!</p>
-                <div className="mon-row-actions">
-                  {[6, 4, 1, 5].map((uNum) => (
-                    <button
-                      key={uNum}
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => {
-                        recordStudyHeartbeat();
-                        startUnitSprint(uNum, 4);
-                      }}
-                    >
-                      <Play size={13} /> Start Unit {uNum} (4d)
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="mon-sprint-list">
-                {analytics.activeSprints.map((sp) => (
-                  <div key={sp.unitNumber} className={`mon-sprint-row is-${sp.urgency}`}>
-                    <div className="mon-sprint-info">
-                      <strong>
-                        Unit {sp.unitNumber} · {sp.studyPct}% Studied · {sp.remainingPct}% Left · {sp.remainingDaysLabel}
-                      </strong>
-                      <p>{sp.needsStudyFast ? `⚡ Study Fast! ${sp.studyFastMessage}` : sp.compressionMessage}</p>
-                      <div className="mon-bar-track">
-                        <div className="mon-bar-fill" style={{ width: `${sp.studyPct}%` }} />
-                      </div>
-                    </div>
-                    <div className="mon-sprint-right">
-                      <span className="mon-pace-chip">{formatMinutesReadable(sp.requiredMinutesPerDay)}/day</span>
-                      {!sp.isCompleted && (sp.canExtend || sp.isOverdue || sp.remainingDaysExact <= 2) && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-secondary"
-                            onClick={() => {
-                              recordStudyHeartbeat();
-                              extendUnitSprintDays(sp.unitNumber, 1);
-                            }}
-                            title="Extend sprint deadline by 1 day"
-                          >
-                            <CalendarPlus size={12} /> +1d
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-secondary"
-                            onClick={() => {
-                              recordStudyHeartbeat();
-                              extendUnitSprintDays(sp.unitNumber, 2);
-                            }}
-                            title="Extend sprint deadline by 2 days"
-                          >
-                            +2d
-                          </button>
-                        </>
-                      )}
-                      <Link to={sp.nextTab?.route || `/unit/${sp.unitNumber}`} className="btn btn-sm btn-primary">
-                        {sp.nextTab ? 'Continue' : 'View'} <ArrowRight size={13} />
-                      </Link>
-                    </div>
+            {(() => {
+              const runningUnitNum = getRunningUnitNumber();
+              return analytics.activeSprints.length === 0 ? (
+                <div className="mon-empty-inline">
+                  <p>No unit sprint started yet. Start any single unit manually below—you can Stop to freeze the day count and Resume days later!</p>
+                  <div className="mon-row-actions">
+                    {[6, 4, 1, 5].map((uNum) => (
+                      <button
+                        key={uNum}
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={runningUnitNum !== null && runningUnitNum !== uNum}
+                        onClick={() => {
+                          recordStudyHeartbeat();
+                          startUnitSprint(uNum, 4);
+                        }}
+                      >
+                        <Play size={13} /> Start Unit {uNum} (4d)
+                      </button>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              ) : (
+                <div className="mon-sprint-list">
+                  {analytics.activeSprints.map((sp) => {
+                    const blockedByOther = runningUnitNum !== null && runningUnitNum !== Number(sp.unitNumber);
+                    return (
+                      <div key={sp.unitNumber} className={`mon-sprint-row is-${sp.urgency}`}>
+                        <div className="mon-sprint-info">
+                          <strong>
+                            Unit {sp.unitNumber} · {sp.studyPct}% Studied · {sp.remainingPct}% Left · {sp.remainingDaysLabel}
+                          </strong>
+                          <p>
+                            {sp.isPaused
+                              ? sp.compressionMessage
+                              : sp.needsStudyFast
+                                ? `⚡ Study Fast! ${sp.studyFastMessage}`
+                                : sp.compressionMessage}
+                          </p>
+                          <div className="mon-bar-track">
+                            <div className="mon-bar-fill" style={{ width: `${sp.studyPct}%` }} />
+                          </div>
+                        </div>
+                        <div className="mon-sprint-right">
+                          <span className="mon-pace-chip">
+                            {sp.isPaused
+                              ? (sp.stoppedDateLabel ? `Stopped ${sp.stoppedDateLabel}` : `Day ${sp.currentDayNum}`)
+                              : `${formatMinutesReadable(sp.requiredMinutesPerDay)}/day`}
+                          </span>
+                          {!sp.isCompleted && (
+                            sp.isPaused ? (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-primary"
+                                disabled={blockedByOther}
+                                onClick={() => {
+                                  recordStudyHeartbeat();
+                                  startUnitSprint(sp.unitNumber, 4);
+                                }}
+                                title={blockedByOther ? `Stop Unit ${runningUnitNum} first to resume` : 'Resume from frozen day'}
+                              >
+                                <Play size={12} /> {blockedByOther ? `Stop U${runningUnitNum} First` : `Resume D${sp.currentDayNum}`}
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-secondary"
+                                  onClick={() => {
+                                    recordStudyHeartbeat();
+                                    stopUnitSprint(sp.unitNumber);
+                                  }}
+                                  style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
+                                  title="Stop this unit and freeze day count"
+                                >
+                                  <Square size={11} fill="currentColor" /> Stop
+                                </button>
+                                {(sp.canExtend || sp.isOverdue || sp.remainingDaysExact <= 2) && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-secondary"
+                                      onClick={() => {
+                                        recordStudyHeartbeat();
+                                        extendUnitSprintDays(sp.unitNumber, 1);
+                                      }}
+                                      title="Extend sprint deadline by 1 day"
+                                    >
+                                      <CalendarPlus size={12} /> +1d
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-secondary"
+                                      onClick={() => {
+                                        recordStudyHeartbeat();
+                                        extendUnitSprintDays(sp.unitNumber, 2);
+                                      }}
+                                      title="Extend sprint deadline by 2 days"
+                                    >
+                                      +2d
+                                    </button>
+                                  </>
+                                )}
+                              </>
+                            )
+                          )}
+                          <Link to={sp.nextTab?.route || `/unit/${sp.unitNumber}`} className="btn btn-sm btn-secondary">
+                            {sp.nextTab ? 'Open' : 'View'} <ArrowRight size={13} />
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </section>
 
           {/* Failed / Wrong Questions by Unit */}

@@ -17,13 +17,21 @@ import {
   Calendar,
   Play,
   CalendarPlus,
+  Square,
   Zap
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { computeGoalStats, setDailyTarget, setExamDate, buildCountdownStudyPlan } from '../utils/studyGoals';
 import { getMistakeSummary } from '../utils/mistakeNotebook';
-import { computeUnitSprintStatus, extendUnitSprintDays, loadStudyMonitor, startUnitSprint } from '../utils/studyMonitor';
+import {
+  computeUnitSprintStatus,
+  extendUnitSprintDays,
+  getRunningUnitNumber,
+  loadStudyMonitor,
+  startUnitSprint,
+  stopUnitSprint
+} from '../utils/studyMonitor';
 import { recordStudyHeartbeat } from '../utils/studyNotifications';
 import SmartDailyPlannerCard from '../components/SmartDailyPlannerCard';
 import OfficeAttendanceStudyCard from '../components/OfficeAttendanceStudyCard';
@@ -479,107 +487,166 @@ export default function DashboardPage() {
           </Link>
         </div>
 
-        <div className="unit-cards-grid">
-          {units.map(u => {
-            const mon = loadStudyMonitor();
-            const rawSp = mon.unitSprints?.[u.unitNumber];
-            const sp = rawSp ? computeUnitSprintStatus(rawSp, Date.now(), u) : null;
-            return (
-              <article
-                key={u.unitNumber}
-                className={`unit-card ${sp ? `has-sprint is-${sp.urgency}` : ''}`}
+        {(() => {
+          const monHead = loadStudyMonitor();
+          const activeNum = getRunningUnitNumber(monHead);
+          const activeSp = activeNum ? computeUnitSprintStatus(monHead.unitSprints?.[activeNum], Date.now()) : null;
+          if (!activeNum || !activeSp) return null;
+          return (
+            <div className="panel-card" style={{ marginBottom: 12, padding: '10px 14px', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', borderLeft: '4px solid #2563eb' }}>
+              <span style={{ fontSize: 13 }}>
+                <strong>Currently Reading: Unit {activeNum}</strong> · Day {activeSp.currentDayNum}/{activeSp.totalDays} ({activeSp.studyPct}% studied). Stop Unit {activeNum} first to start another unit.
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  recordStudyHeartbeat();
+                  stopUnitSprint(activeNum);
+                }}
+                style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
               >
-                <Link to={`/unit/${u.unitNumber}`} className="unit-card-main-link">
-                  <div className="unit-card-top">
-                    <span className="unit-badge">Unit {u.romanNumeral}</span>
-                    <span className="weight-badge">{u.questionWeightage} Questions</span>
-                  </div>
-                  <h3 className="unit-card-title">{u.title}</h3>
+                <Square size={12} fill="currentColor" /> Stop Unit {activeNum}
+              </button>
+            </div>
+          );
+        })()}
 
-                  <div className="unit-card-stats">
-                    <span><strong>{u.completedTopics}/{u.totalTopics}</strong> Topics</span>
-                    <span><strong>{u.mappedPyqCount}</strong> PYQs</span>
-                    <span><strong>{u.practiceCount}</strong> Practice</span>
-                  </div>
-
-                  <div className="unit-progress-row">
-                    <div className="progress-bar-sm">
-                      <div className="progress-bar-fill" style={{ width: `${sp ? sp.studyPct : u.completionPct}%` }} />
+        <div className="unit-cards-grid">
+          {(() => {
+            const mon = loadStudyMonitor();
+            const runningUnitNum = getRunningUnitNumber(mon);
+            return units.map(u => {
+              const rawSp = mon.unitSprints?.[u.unitNumber];
+              const sp = rawSp ? computeUnitSprintStatus(rawSp, Date.now(), u) : null;
+              const blockedByOther = runningUnitNum !== null && runningUnitNum !== Number(u.unitNumber);
+              return (
+                <article
+                  key={u.unitNumber}
+                  className={`unit-card ${sp ? `has-sprint is-${sp.urgency}` : ''}`}
+                >
+                  <Link to={`/unit/${u.unitNumber}`} className="unit-card-main-link">
+                    <div className="unit-card-top">
+                      <span className="unit-badge">Unit {u.romanNumeral}</span>
+                      <span className="weight-badge">{u.questionWeightage} Questions</span>
                     </div>
-                    <span className="unit-pct">{sp ? `${sp.studyPct}%` : `${u.completionPct}%`}</span>
-                  </div>
-                </Link>
+                    <h3 className="unit-card-title">{u.title}</h3>
 
-                {sp ? (
-                  <div className="unit-sprint-footer-box">
-                    <div className="unit-sprint-meta-line">
-                      <span className={`unit-sprint-badge is-${sp.urgency}`}>
-                        Studied {sp.studyPct}% · Left {sp.remainingPct}%
-                      </span>
-                      <span className="unit-sprint-days">
-                        {sp.remainingDaysLabel}
-                      </span>
+                    <div className="unit-card-stats">
+                      <span><strong>{u.completedTopics}/{u.totalTopics}</strong> Topics</span>
+                      <span><strong>{u.mappedPyqCount}</strong> PYQs</span>
+                      <span><strong>{u.practiceCount}</strong> Practice</span>
                     </div>
-                    {sp.needsStudyFast && (
-                      <div className="unit-sprint-fast-hint">
-                        <Zap size={12} /> <strong>Study Fast!</strong> {sp.studyFastMessage}
+
+                    <div className="unit-progress-row">
+                      <div className="progress-bar-sm">
+                        <div className="progress-bar-fill" style={{ width: `${sp ? sp.studyPct : u.completionPct}%` }} />
                       </div>
-                    )}
-                    <div className="unit-card-footer unit-sprint-actions-row">
-                      {!sp.isCompleted && (sp.canExtend || sp.isOverdue || sp.remainingDaysExact <= 2) ? (
-                        <div className="unit-extend-btns">
-                          <span className="unit-ext-lbl"><CalendarPlus size={12} /> Extend:</span>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => {
-                              recordStudyHeartbeat();
-                              extendUnitSprintDays(u.unitNumber, 1);
-                            }}
-                          >
-                            +1d
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => {
-                              recordStudyHeartbeat();
-                              extendUnitSprintDays(u.unitNumber, 2);
-                            }}
-                          >
-                            +2d
-                          </button>
-                        </div>
-                      ) : (
-                        <span>
-                          {u.accuracyPct !== null ? `Accuracy: ${u.accuracyPct}%` : `${sp.subTabsDone}/${sp.subTabsTotal} sub-tabs`}
+                      <span className="unit-pct">{sp ? `${sp.studyPct}%` : `${u.completionPct}%`}</span>
+                    </div>
+                  </Link>
+
+                  {sp ? (
+                    <div className="unit-sprint-footer-box">
+                      <div className="unit-sprint-meta-line">
+                        <span className={`unit-sprint-badge is-${sp.urgency}`}>
+                          {sp.isPaused
+                            ? `Paused · Day ${sp.currentDayNum}/${sp.totalDays}${sp.stoppedDateLabel ? ` (${sp.stoppedDateLabel})` : ''}`
+                            : `Studied ${sp.studyPct}% · Left ${sp.remainingPct}%`}
                         </span>
+                        <span className="unit-sprint-days">
+                          {sp.isPaused ? `${sp.studyPct}% done` : sp.remainingDaysLabel}
+                        </span>
+                      </div>
+                      {sp.needsStudyFast && (
+                        <div className="unit-sprint-fast-hint">
+                          <Zap size={12} /> <strong>Study Fast!</strong> {sp.studyFastMessage}
+                        </div>
                       )}
-                      <Link to={sp.nextTab?.route || `/unit/${u.unitNumber}`} className="open-unit-link">
-                        {sp.isCompleted ? 'Revise Unit' : 'Continue Study'} <ArrowRight size={14} />
+                      <div className="unit-card-footer unit-sprint-actions-row">
+                        {!sp.isCompleted && (
+                          sp.isPaused ? (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              disabled={blockedByOther}
+                              onClick={() => {
+                                recordStudyHeartbeat();
+                                startUnitSprint(u.unitNumber, 4);
+                              }}
+                              title={blockedByOther ? `Stop Unit ${runningUnitNum} first to resume this unit` : 'Resume from frozen day'}
+                            >
+                              <Play size={12} /> {blockedByOther ? `Stop U${runningUnitNum} First` : `Resume D${sp.currentDayNum}`}
+                            </button>
+                          ) : (
+                            <div className="unit-extend-btns">
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => {
+                                  recordStudyHeartbeat();
+                                  stopUnitSprint(u.unitNumber);
+                                }}
+                                style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
+                                title="Stop this unit and freeze day count"
+                              >
+                                <Square size={11} fill="currentColor" /> Stop
+                              </button>
+                              {(sp.canExtend || sp.isOverdue || sp.remainingDaysExact <= 2) && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    onClick={() => {
+                                      recordStudyHeartbeat();
+                                      extendUnitSprintDays(u.unitNumber, 1);
+                                    }}
+                                  >
+                                    +1d
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    onClick={() => {
+                                      recordStudyHeartbeat();
+                                      extendUnitSprintDays(u.unitNumber, 2);
+                                    }}
+                                  >
+                                    +2d
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )
+                        )}
+                        <Link to={sp.nextTab?.route || `/unit/${u.unitNumber}`} className="open-unit-link">
+                          {sp.isCompleted ? 'Revise Unit' : sp.isPaused ? 'Open' : 'Continue'} <ArrowRight size={14} />
+                        </Link>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="unit-card-footer">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={blockedByOther}
+                        onClick={() => {
+                          recordStudyHeartbeat();
+                          startUnitSprint(u.unitNumber, 4);
+                        }}
+                        title={blockedByOther ? `Stop Unit ${runningUnitNum} first to start another unit` : 'Manually start 4-day sprint'}
+                      >
+                        <Play size={13} /> {blockedByOther ? `Stop U${runningUnitNum} First` : 'Start 4-Day Unit'}
+                      </button>
+                      <Link to={`/unit/${u.unitNumber}`} className="open-unit-link">
+                        Open Unit <ArrowRight size={14} />
                       </Link>
                     </div>
-                  </div>
-                ) : (
-                  <div className="unit-card-footer">
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => {
-                        recordStudyHeartbeat();
-                        startUnitSprint(u.unitNumber, 4);
-                      }}
-                    >
-                      <Play size={13} /> Start 4-Day Unit
-                    </button>
-                    <Link to={`/unit/${u.unitNumber}`} className="open-unit-link">
-                      Open Unit <ArrowRight size={14} />
-                    </Link>
-                  </div>
-                )}
-              </article>
-            );
-          })}
+                  )}
+                </article>
+              );
+            });
+          })()}
         </div>
       </section>
 

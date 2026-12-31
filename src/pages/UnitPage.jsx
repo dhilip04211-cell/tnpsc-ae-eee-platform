@@ -19,6 +19,7 @@ import {
   Activity,
   GraduationCap,
   Play,
+  Square,
   TrendingUp
 } from 'lucide-react';
 import { api } from '../utils/api';
@@ -26,7 +27,14 @@ import { useToast } from '../context/ToastContext';
 import YctPracticePanel from '../components/YctPracticePanel';
 import YctNotesPanel from '../components/YctNotesPanel';
 import UnitSprintBanner from '../components/UnitSprintBanner';
-import { computeUnitSprintStatus, loadStudyMonitor, startCountdownSession, startUnitSprint } from '../utils/studyMonitor';
+import {
+  computeUnitSprintStatus,
+  getRunningUnitNumber,
+  loadStudyMonitor,
+  startCountdownSession,
+  startUnitSprint,
+  stopUnitSprint
+} from '../utils/studyMonitor';
 import { recordStudyHeartbeat } from '../utils/studyNotifications';
 
 const UnitCheatSheetPanel = lazy(() => import('../components/UnitCheatSheetPanel'));
@@ -149,8 +157,11 @@ export default function UnitPage() {
   );
   const yctTotal = yctUnit?.totalQuestions || 0;
 
-  const unitSprintRaw = loadStudyMonitor().unitSprints?.[Number(unit.unitNumber)];
+  const monNow = loadStudyMonitor();
+  const unitSprintRaw = monNow.unitSprints?.[Number(unit.unitNumber)];
   const unitSprint = unitSprintRaw ? computeUnitSprintStatus(unitSprintRaw, Date.now(), unit) : null;
+  const runningUnitNum = getRunningUnitNumber(monNow);
+  const blockedByOther = runningUnitNum !== null && runningUnitNum !== Number(unit.unitNumber);
   void sprintTick;
 
   return (
@@ -164,25 +175,57 @@ export default function UnitPage() {
           <div className="unit-header-actions">
             <span className="weight-pill-lg">{unit.questionWeightage} Questions Weightage</span>
             {unitSprint ? (
-              <button
-                type="button"
-                className={`btn btn-sm ${unitSprint.needsStudyFast ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => document.getElementById('unit-sprint-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                title={unitSprint.studyFastMessage}
-              >
-                <TrendingUp size={15} />
-                Progress: {unitSprint.studyPct}% · {unitSprint.remainingPct}% left ({unitSprint.remainingDaysLabel})
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${unitSprint.needsStudyFast ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => document.getElementById('unit-sprint-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                  title={unitSprint.studyFastMessage}
+                >
+                  <TrendingUp size={15} />
+                  Progress: {unitSprint.studyPct}% · {unitSprint.remainingPct}% left ({unitSprint.remainingDaysLabel})
+                </button>
+                {!unitSprint.isCompleted && (
+                  unitSprint.isPaused ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={blockedByOther}
+                      onClick={() => {
+                        recordStudyHeartbeat();
+                        startUnitSprint(unit.unitNumber, 4);
+                      }}
+                      title={blockedByOther ? `Stop Unit ${runningUnitNum} first to resume this unit` : 'Resume from frozen day'}
+                    >
+                      <Play size={13} /> {blockedByOther ? `Stop Unit ${runningUnitNum} First` : `Resume Day ${unitSprint.currentDayNum}`}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        recordStudyHeartbeat();
+                        stopUnitSprint(unit.unitNumber);
+                      }}
+                      style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
+                    >
+                      <Square size={12} fill="currentColor" /> Stop Unit
+                    </button>
+                  )
+                )}
+              </>
             ) : (
               <button
                 type="button"
                 className="btn btn-secondary"
+                disabled={blockedByOther}
                 onClick={() => {
                   recordStudyHeartbeat();
                   startUnitSprint(unit.unitNumber, 4);
                 }}
+                title={blockedByOther ? `Stop Unit ${runningUnitNum} first to start another unit` : 'Manually start 4-day sprint'}
               >
-                <Play size={15} /> Start 4-Day Unit
+                <Play size={15} /> {blockedByOther ? `Stop Unit ${runningUnitNum} First` : 'Start 4-Day Unit'}
               </button>
             )}
             {hasAnimatedVideos && (

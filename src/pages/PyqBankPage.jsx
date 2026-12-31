@@ -71,17 +71,47 @@ export default function PyqBankPage() {
     api.getTopicsIndex().then(d => setTopicsIndex(d.topics || [])).catch(() => {});
   }, []);
 
-  const fetchPyqs = (pg = page) => {
+  const fetchPyqs = (pg = page, { silent = false } = {}) => {
     if (coreMatchTab === 'unmatched') {
       setResult({ total: 0, page: 1, totalPages: 1, items: [] });
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     api.getPyqs({ year, unit, topicId, status, verification, q, page: pg, limit: 15 })
       .then(setResult)
       .catch(console.error)
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!silent) setLoading(false);
+      });
+  };
+
+  const handleCardStatusChange = (patch) => {
+    if (!patch?.id) return;
+    setResult((prev) => ({
+      ...prev,
+      items: (prev.items || []).map((it) => {
+        if (it.id !== patch.id) return it;
+        if (patch.type === 'attempt') {
+          return {
+            ...it,
+            latestAttempt: {
+              ...(it.latestAttempt || {}),
+              selected_option: patch.selectedOption,
+              is_correct: patch.isCorrect ? 1 : 0,
+              attempted_at: new Date().toISOString()
+            }
+          };
+        }
+        if (patch.type === 'bookmark') {
+          return { ...it, bookmarked: patch.active };
+        }
+        if (patch.type === 'revision') {
+          return { ...it, inRevision: patch.active };
+        }
+        return it;
+      })
+    }));
   };
 
   useEffect(() => {
@@ -406,7 +436,7 @@ export default function PyqBankPage() {
                   pyq={item}
                   indexLabel={`#${(result.page - 1) * 15 + idx + 1}`}
                   defaultShowCrop={showAllCrops}
-                  onStatusChange={() => fetchPyqs(page)}
+                  onStatusChange={handleCardStatusChange}
                 />
               ))}
             </div>

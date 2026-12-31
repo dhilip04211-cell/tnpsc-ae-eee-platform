@@ -297,16 +297,75 @@ export function completeCountdownSession() {
 // 2. Persistent 4-Day Unit Sprints (Once started stays open, converts to Progress + Extend)
 // ---------------------------------------------------------------------------
 
+export function getRunningUnitSprint(monitorOverride = null) {
+  const cur = monitorOverride || loadStudyMonitor();
+  const list = Object.values(cur.unitSprints || {});
+  return list.find((sp) => sp && sp.startedAt && (sp.status === 'running' || !sp.status)) || null;
+}
+
+export function getRunningUnitNumber(monitorOverride = null) {
+  const sp = getRunningUnitSprint(monitorOverride);
+  return sp ? Number(sp.unitNumber) : null;
+}
+
+export function formatShortDate(dateKeyOrIso) {
+  if (!dateKeyOrIso) return '';
+  try {
+    const d = dateKeyOrIso.length === 10
+      ? new Date(`${dateKeyOrIso}T00:00:00`)
+      : new Date(dateKeyOrIso);
+    if (Number.isNaN(d.getTime())) return String(dateKeyOrIso);
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  } catch {
+    return String(dateKeyOrIso);
+  }
+}
+
 export function startUnitSprint(unitNumber, totalDaysOverride = null) {
   const n = Number(unitNumber);
   if (!n || n < 1 || n > 10) return loadStudyMonitor();
   const cur = loadStudyMonitor();
   const existing = cur.unitSprints?.[n];
-  if (existing && existing.startedAt) {
-    // Once a unit is started, keep it locked open and preserve existing progress
+
+  // Strict single active unit lock: block starting/resuming if another unit is currently running
+  const running = getRunningUnitSprint(cur);
+  if (running && Number(running.unitNumber) !== n) {
     return cur;
   }
 
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  // Resume a previously stopped/paused unit from its exact frozen active day & elapsed time
+  if (existing && existing.startedAt) {
+    const isAlreadyRunning = existing.status === 'running' || !existing.status;
+    if (isAlreadyRunning) return cur;
+
+    const totalDays = Math.max(1, Number(existing.totalDays || totalDaysOverride || DEFAULT_UNIT_SPRINT_DAYS[n] || 4));
+    const savedElapsedMs = Math.max(0, Number(existing.elapsedActiveMs || 0));
+    const remainingMs = Math.max(0, totalDays * 86400000 - savedElapsedMs);
+    const nextDeadlineIso = new Date(nowMs + remainingMs).toISOString();
+
+    return saveStudyMonitor({
+      ...cur,
+      unitSprints: {
+        ...(cur.unitSprints || {}),
+        [n]: {
+          ...existing,
+          totalDays,
+          status: 'running',
+          activeStartedAt: nowIso,
+          pausedAt: '',
+          elapsedActiveMs: savedElapsedMs,
+          deadlineAt: nextDeadlineIso,
+          lastActionAt: nowIso,
+          lastReminderAt: ''
+        }
+      }
+    });
+  }
+
+  // Brand-new manual start
   const totalDays = Math.max(
     1,
     Math.min(14, Math.floor(Number(totalDaysOverride || DEFAULT_UNIT_SPRINT_DAYS[n] || 4)))
@@ -314,8 +373,6 @@ export function startUnitSprint(unitNumber, totalDaysOverride = null) {
   const defs = getUnitSubTabDefinitions(n);
   const totalEstMinutes = defs.reduce((sum, t) => sum + t.estMinutes, 0);
   const baseMinutesPerDay = Math.ceil(totalEstMinutes / totalDays);
-  const nowMs = Date.now();
-  const nowIso = new Date(nowMs).toISOString();
   const deadlineIso = new Date(nowMs + totalDays * 86400000).toISOString();
 
   const subTabs = {};
@@ -331,12 +388,64 @@ export function startUnitSprint(unitNumber, totalDaysOverride = null) {
         unitNumber: n,
         totalDays,
         extendedDays: 0,
+        status: 'running',
         startedAt: nowIso,
+        activeStartedAt: nowIso,
+        elapsedActiveMs: 0,
+        pausedAt: '',
+        stoppedDateKey: '',
+        lastActionAt: nowIso,
         deadlineAt: deadlineIso,
         baseMinutesPerDay,
         subTabs,
         topics: {},
         lastReminderAt: ''
+      }
+    }
+  });
+}
+
+export function stopUnitSprint(unitNumber) {
+  const n = Number(unitNumber);
+  if (!n || n < 1 || n > 10) return loadStudyMonitor();
+  const cur = loadStudyMonitor();
+  const existing = cur.unitSprints?.[n];
+  if (!existing || !existing.startedAt) return cur;
+  if (existing.status === 'paused') return cur;
+
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const totalDays = Math.max(1, Number(existing.totalDays || 4));
+  const activeStartMs = new Date(existing.activeStartedAt || existing.startedAt).getTime();
+  const deltaMs = Number.isFinite(activeStartMs) ? Math.max(0, nowMs - activeStartMs) : 0;
+  const elapsedActiveMs = Math.max(0, Number(existing.elapsedActiveMs || 0) + deltaMs);
+  const remainingMs = Math.max(0, totalDays * 86400000 - elapsedActiveMs);
+
+  // Also pause any running countdown timer that belongs to this unit
+  let activeSession = cur.activeSession;
+  if (activeSession && Number(activeSession.unitNumber) === n && activeSession.status === 'running') {
+    activeSession = {
+      ...activeSession,
+      remainingSec: getLiveRemainingSec(activeSession, nowMs),
+      status: 'paused',
+      lastTickAt: nowIso
+    };
+  }
+
+  return saveStudyMonitor({
+    ...cur,
+    activeSession,
+    unitSprints: {
+      ...(cur.unitSprints || {}),
+      [n]: {
+        ...existing,
+        status: 'paused',
+        activeStartedAt: '',
+        elapsedActiveMs,
+        pausedAt: nowIso,
+        stoppedDateKey: getLocalDateKey(new Date(nowMs)),
+        deadlineAt: new Date(nowMs + remainingMs).toISOString(),
+        lastActionAt: nowIso
       }
     }
   });
@@ -348,14 +457,21 @@ export function extendUnitSprintDays(unitNumber, addDays = 1) {
   const cur = loadStudyMonitor();
   const existing = cur.unitSprints?.[n];
   if (!existing || !existing.startedAt) {
-    return startUnitSprint(n, 4 + Math.max(1, Math.floor(Number(addDays || 1))));
+    // Manual-only start: never auto-start a unit sprint on extend
+    return cur;
   }
   const add = Math.max(1, Math.min(7, Math.floor(Number(addDays || 1))));
   const nowMs = Date.now();
-  const baseDeadlineMs = existing.deadlineAt ? new Date(existing.deadlineAt).getTime() : nowMs;
-  const nextDeadlineMs = Math.max(nowMs, baseDeadlineMs) + add * 86400000;
+  const nowIso = new Date(nowMs).toISOString();
   const nextTotalDays = Math.max(1, Number(existing.totalDays || 4)) + add;
   const nextExtendedDays = Number(existing.extendedDays || 0) + add;
+  const isPaused = existing.status === 'paused';
+
+  let nextDeadlineIso = existing.deadlineAt;
+  if (!isPaused) {
+    const baseDeadlineMs = existing.deadlineAt ? new Date(existing.deadlineAt).getTime() : nowMs;
+    nextDeadlineIso = new Date(Math.max(nowMs, baseDeadlineMs) + add * 86400000).toISOString();
+  }
 
   return saveStudyMonitor({
     ...cur,
@@ -365,7 +481,8 @@ export function extendUnitSprintDays(unitNumber, addDays = 1) {
         ...existing,
         totalDays: nextTotalDays,
         extendedDays: nextExtendedDays,
-        deadlineAt: new Date(nextDeadlineMs).toISOString(),
+        deadlineAt: nextDeadlineIso,
+        lastActionAt: nowIso,
         lastReminderAt: ''
       }
     }
@@ -376,10 +493,9 @@ export function toggleUnitSprintSubTab(unitNumber, subTabId) {
   const n = Number(unitNumber);
   const cur = loadStudyMonitor();
   const existing = cur.unitSprints?.[n];
-  if (!existing) {
-    // Auto-start 4-day sprint if user checks a sub-tab directly
-    startUnitSprint(n, DEFAULT_UNIT_SPRINT_DAYS[n] || 4);
-    return toggleUnitSprintSubTab(n, subTabId);
+  if (!existing || !existing.startedAt) {
+    // Manual-only start: never auto-start a sprint when checking a sub-tab
+    return cur;
   }
   const prevSub = existing.subTabs?.[subTabId] || {};
   const nextDone = !prevSub.done;
@@ -394,6 +510,7 @@ export function toggleUnitSprintSubTab(unitNumber, subTabId) {
       ...(cur.unitSprints || {}),
       [n]: {
         ...existing,
+        lastActionAt: new Date().toISOString(),
         subTabs: { ...(existing.subTabs || {}), [subTabId]: nextSub }
       }
     }
@@ -410,19 +527,26 @@ export function resetUnitSprint(unitNumber) {
 }
 
 export function computeUnitSprintStatus(sprint, nowMs = Date.now(), unitMeta = null) {
-  if (!sprint || !sprint.unitNumber) return null;
+  if (!sprint || !sprint.unitNumber || !sprint.startedAt) return null;
   const defs = getUnitSubTabDefinitions(sprint.unitNumber);
   const totalDays = Math.max(1, Number(sprint.totalDays || 4));
   const extendedDays = Math.max(0, Number(sprint.extendedDays || 0));
-  const startedMs = new Date(sprint.startedAt).getTime();
-  const deadlineMs = new Date(sprint.deadlineAt).getTime();
+  const isPaused = sprint.status === 'paused';
+  const isRunning = !isPaused;
+  const savedElapsedMs = Math.max(0, Number(sprint.elapsedActiveMs || 0));
+  const activeStartMs = new Date(sprint.activeStartedAt || sprint.startedAt).getTime();
+  const liveDeltaMs = isRunning && Number.isFinite(activeStartMs) ? Math.max(0, nowMs - activeStartMs) : 0;
 
-  const elapsedMs = Math.max(0, nowMs - startedMs);
-  const remainingMs = Math.max(0, deadlineMs - nowMs);
+  const elapsedMs = Math.max(0, savedElapsedMs + liveDeltaMs);
+  const remainingMs = Math.max(0, totalDays * 86400000 - elapsedMs);
   const elapsedDays = Math.min(totalDays, elapsedMs / 86400000);
   const remainingDaysExact = remainingMs / 86400000;
   const remainingHours = Math.ceil(remainingMs / 3600000);
   const currentDayNum = Math.min(totalDays, Math.floor(elapsedDays) + 1);
+  const stoppedDateKey = sprint.stoppedDateKey || '';
+  const stoppedDateLabel = isPaused
+    ? formatShortDate(stoppedDateKey || sprint.pausedAt)
+    : '';
 
   const tabs = defs.map((d) => {
     const st = sprint.subTabs?.[d.id] || {};
@@ -492,7 +616,7 @@ export function computeUnitSprintStatus(sprint, nowMs = Date.now(), unitMeta = n
   }
 
   const expectedPct = Math.min(100, Math.round((elapsedDays / totalDays) * 100));
-  const needsStudyFast = !isCompleted && (
+  const needsStudyFast = isRunning && !isCompleted && (
     isOverdue ||
     remainingDaysExact <= 1.25 ||
     studyPct + 10 < expectedPct ||
@@ -505,7 +629,7 @@ export function computeUnitSprintStatus(sprint, nowMs = Date.now(), unitMeta = n
   );
 
   let urgency = 'on_track';
-  let statusLabel = 'On Track';
+  let statusLabel = 'Running';
   let compressionMessage = `${studyPct}% studied · ${remainingPct}% left · ${remainingDaysLabel}. Target ${formatMinutesReadable(requiredMinutesPerDay)}/day inside ${totalDays} days.`;
   let studyFastMessage = `Keep steady: ${studyPct}% studied, ${remainingPct}% remaining (${remainingDaysLabel}).`;
 
@@ -514,10 +638,18 @@ export function computeUnitSprintStatus(sprint, nowMs = Date.now(), unitMeta = n
     statusLabel = 'Completed (100% Studied)';
     compressionMessage = `All ${subTabsTotal} sub-tabs completed (${totalDays}d sprint${extendedDays > 0 ? `, extended +${extendedDays}d` : ''})!`;
     studyFastMessage = `Unit ${sprint.unitNumber} 100% studied inside your ${totalDays}-day plan!`;
+  } else if (isPaused) {
+    urgency = 'paused';
+    const dayNote = `Day ${currentDayNum} of ${totalDays}`;
+    const whenNote = stoppedDateLabel ? ` · Stopped on ${stoppedDateLabel}` : '';
+    remainingDaysLabel = `Paused · ${dayNote}`;
+    statusLabel = `Stopped on Day ${currentDayNum}${whenNote}`;
+    compressionMessage = `Paused at ${dayNote}${whenNote}. Timer is frozen — tap Resume whenever you are ready to continue (${daysRemainingCeil || 1} day(s) left).`;
+    studyFastMessage = `Paused at ${dayNote}${whenNote}. ${remainingPct}% remaining.`;
   } else if (isOverdue) {
     urgency = 'critical';
     statusLabel = `${totalDays}-Day Window Ended — Extend or Finish Fast`;
-    compressionMessage = `4-day limit reached with ${remainingPct}% still remaining (${studyPct}% studied). Study fast today or tap Extend Days (+1d / +2d).`;
+    compressionMessage = `${totalDays}-day limit reached with ${remainingPct}% still remaining (${studyPct}% studied). Study fast today or tap Extend Days (+1d / +2d).`;
     studyFastMessage = `Study Fast! ${totalDays} days finished with ${remainingPct}% left — complete now or extend deadline.`;
   } else if (remainingDaysExact <= 1.25 || extraMinutesPerDay >= 45) {
     urgency = 'critical';
@@ -533,6 +665,12 @@ export function computeUnitSprintStatus(sprint, nowMs = Date.now(), unitMeta = n
 
   return {
     unitNumber: sprint.unitNumber,
+    status: isPaused ? 'paused' : 'running',
+    isRunning,
+    isPaused,
+    stoppedDateKey,
+    stoppedDateLabel,
+    elapsedActiveMs: elapsedMs,
     totalDays,
     extendedDays,
     currentDayNum,
@@ -563,7 +701,8 @@ export function computeUnitSprintStatus(sprint, nowMs = Date.now(), unitMeta = n
     compressionMessage,
     studyFastMessage,
     deadlineAt: sprint.deadlineAt,
-    startedAt: sprint.startedAt
+    startedAt: sprint.startedAt,
+    pausedAt: sprint.pausedAt || ''
   };
 }
 
@@ -698,7 +837,7 @@ export async function checkMonitorAndWellbeingAlerts() {
     for (const key of Object.keys(cur.unitSprints || {})) {
       const sp = cur.unitSprints[key];
       const status = computeUnitSprintStatus(sp, nowMs);
-      if (!status || status.isCompleted || !status.needsStudyFast) continue;
+      if (!status || status.isPaused || status.isCompleted || !status.needsStudyFast) continue;
       const lastMs = sp.lastReminderAt ? new Date(sp.lastReminderAt).getTime() : 0;
       const intervalMs = (status.isOverdue || status.remainingDaysExact <= 1.25)
         ? 2 * 60 * 60 * 1000
@@ -955,7 +1094,7 @@ export function buildMonitorAnalytics({ units = [], recentMocks = [], attendance
     .map((sp) => computeUnitSprintStatus(sp, Date.now(), unitByNum[Number(sp.unitNumber)] || null))
     .filter(Boolean)
     .sort((a, b) => {
-      const rank = { critical: 0, tight: 1, on_track: 2, completed: 3 };
+      const rank = { critical: 0, tight: 1, on_track: 2, paused: 3, completed: 4 };
       return (rank[a.urgency] ?? 9) - (rank[b.urgency] ?? 9);
     });
 
