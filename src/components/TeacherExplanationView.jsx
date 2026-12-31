@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
-  ArrowRight,
+  BookOpen,
+  Calculator,
   Compass,
   Database,
+  GitBranch,
   GraduationCap,
   HelpCircle,
   Lightbulb,
   Loader2,
   MessageSquarePlus,
   RefreshCw,
+  Ruler,
   Send,
   Sparkles,
   Table2,
@@ -18,18 +21,11 @@ import {
 } from 'lucide-react';
 import { getExplainApiBase, isApiAvailable } from '../utils/runtimeEnv';
 import { getLocalTeacherEntry, saveLocalTeacherEntry } from '../utils/teacherLocalDb';
+import { MathInline, MathSymbol, MathUnit, TextbookFormulaBlock } from '../utils/teacherMath';
+import TeacherDiagram from './TeacherDiagrams';
 
 // Session memory cache keyed by `${questionId}|${lang}` so switching views is instantaneous
 const explainMemoryCache = new Map();
-
-const TONE_PALETTE = {
-  blue: { bg: '#eff6ff', border: '#3b82f6', text: '#1d4ed8', badge: '#2563eb' },
-  green: { bg: '#ecfdf5', border: '#10b981', text: '#047857', badge: '#059669' },
-  amber: { bg: '#fffbeb', border: '#f59e0b', text: '#b45309', badge: '#d97706' },
-  purple: { bg: '#f5f3ff', border: '#8b5cf6', text: '#6d28d9', badge: '#7c3aed' },
-  rose: { bg: '#fff1f2', border: '#f43f5e', text: '#be123c', badge: '#e11d48' },
-  teal: { bg: '#f0fdfa', border: '#14b8a6', text: '#0f766e', badge: '#0d9488' }
-};
 
 function renderSmartCell(raw) {
   const txt = String(raw ?? '').trim();
@@ -39,7 +35,7 @@ function renderSmartCell(raw) {
   if (/^(false|wrong|incorrect|no|invalid|trap|fail)$/i.test(txt)) {
     return <span className="tchr-cell-chip is-false">{txt}</span>;
   }
-  return txt;
+  return <MathInline text={txt} />;
 }
 
 function TeacherTable({ table, compact = false }) {
@@ -57,7 +53,7 @@ function TeacherTable({ table, compact = false }) {
           <thead>
             <tr>
               {table.headers.map((h, i) => (
-                <th key={i}>{h}</th>
+                <th key={i}><MathInline text={h} /></th>
               ))}
             </tr>
           </thead>
@@ -76,217 +72,130 @@ function TeacherTable({ table, compact = false }) {
   );
 }
 
-function WaveformSvg({ kind }) {
-  // Crisp, XSS-safe classic EEE waveform schematics
-  const W = 520;
-  const H = 170;
-  const midY = 92;
+/**
+ * Full textbook-grade formula breakdown card:
+ * - Clean KaTeX equation plate with equation number & Copy button
+ * - Detailed "How This Formula Came" origin explanation
+ * - Ordered intermediate LaTeX derivation lines
+ * - "Every Letter Explained" symbol glossary table (Symbol | What It Describes | Unit | Role)
+ * - Unit check & Special case exam note
+ */
+function FormulaBreakdownCard({ formula, index }) {
+  const [highlightSym, setHighlightSym] = useState(null);
+  if (!formula || !formula.latex) return null;
 
-  const axis = (
-    <>
-      <line x1="36" y1="18" x2="36" y2={H - 22} stroke="#94a3b8" strokeWidth="1.5" />
-      <line x1="36" y1={midY} x2={W - 22} y2={midY} stroke="#94a3b8" strokeWidth="1.5" />
-      <line x1="36" y1={midY} x2={W - 22} y2={midY} stroke="#cbd5e1" strokeWidth="1" strokeDasharray="3 4" />
-    </>
-  );
-
-  if (kind === 'phase_lead' || kind === 'phase_lag') {
-    const isLead = kind === 'phase_lead';
-    const ptsV = [];
-    const ptsI = [];
-    const shift = isLead ? 0.9 : -0.9;
-    for (let x = 0; x <= 440; x += 6) {
-      const th = (x / 440) * Math.PI * 3;
-      ptsV.push(`${40 + x},${(midY - Math.sin(th) * 52).toFixed(1)}`);
-      ptsI.push(`${40 + x},${(midY - Math.sin(th + shift) * 40).toFixed(1)}`);
-    }
-    return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="tchr-wave-svg" role="img" aria-label={kind}>
-        {axis}
-        <polyline points={ptsV.join(' ')} fill="none" stroke="#2563eb" strokeWidth="3" strokeLinecap="round" />
-        <polyline points={ptsI.join(' ')} fill="none" stroke="#10b981" strokeWidth="2.8" strokeDasharray="7 4" strokeLinecap="round" />
-        <rect x="330" y="14" width="166" height="28" rx="8" fill="#f8fafc" stroke="#cbd5e1" />
-        <line x1="342" y1="28" x2="362" y2="28" stroke="#2563eb" strokeWidth="3" />
-        <text x="368" y="32" fontSize="11" fill="#1e293b" fontWeight="700">V (ref)</text>
-        <line x1="414" y1="28" x2="434" y2="28" stroke="#10b981" strokeWidth="2.8" strokeDasharray="5 3" />
-        <text x="440" y="32" fontSize="11" fill="#047857" fontWeight="700">{isLead ? 'I leads' : 'I lags'}</text>
-        <text x="44" y="30" fontSize="11" fill="#475569" fontWeight="600">Amplitude</text>
-        <text x={W - 48} y={H - 8} fontSize="11" fill="#475569" fontWeight="600">ωt →</text>
-      </svg>
-    );
-  }
-
-  if (kind === 'step_response') {
-    const pts = [];
-    for (let x = 0; x <= 440; x += 6) {
-      const t = x / 70;
-      const yVal = 1 - Math.exp(-0.55 * t) * Math.cos(1.8 * t);
-      pts.push(`${40 + x},${(142 - yVal * 82).toFixed(1)}`);
-    }
-    return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="tchr-wave-svg" role="img" aria-label="Step response">
-        <line x1="36" y1="18" x2="36" y2="146" stroke="#94a3b8" strokeWidth="1.5" />
-        <line x1="36" y1="142" x2={W - 22} y2="142" stroke="#94a3b8" strokeWidth="1.5" />
-        <line x1="36" y1="60" x2={W - 22} y2="60" stroke="#f59e0b" strokeWidth="1.5" strokeDasharray="6 4" />
-        <polyline points={pts.join(' ')} fill="none" stroke="#7c3aed" strokeWidth="3" strokeLinecap="round" />
-        <text x="44" y="54" fontSize="11" fill="#b45309" fontWeight="700">Target / Steady State</text>
-        <text x="155" y="29" fontSize="11" fill="#e11d48" fontWeight="700">Peak Overshoot</text>
-        <text x={W - 48} y={H - 8} fontSize="11" fill="#475569" fontWeight="600">t →</text>
-      </svg>
-    );
-  }
-
-  if (kind === 'resonance') {
-    const pts = [];
-    for (let x = 0; x <= 440; x += 6) {
-      const d = (x - 220) / 55;
-      const yVal = 1 / (1 + d * d);
-      pts.push(`${40 + x},${(142 - yVal * 108).toFixed(1)}`);
-    }
-    return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="tchr-wave-svg" role="img" aria-label="Resonance curve">
-        <line x1="36" y1="18" x2="36" y2="146" stroke="#94a3b8" strokeWidth="1.5" />
-        <line x1="36" y1="142" x2={W - 22} y2="142" stroke="#94a3b8" strokeWidth="1.5" />
-        <line x1="260" y1="30" x2="260" y2="142" stroke="#10b981" strokeWidth="1.5" strokeDasharray="5 4" />
-        <line x1="204" y1="65" x2="316" y2="65" stroke="#f59e0b" strokeWidth="2" />
-        <polyline points={pts.join(' ')} fill="none" stroke="#2563eb" strokeWidth="3" strokeLinecap="round" />
-        <text x="266" y="42" fontSize="11" fill="#047857" fontWeight="700">f₀ (Max I)</text>
-        <text x="228" y="59" fontSize="10" fill="#b45309" fontWeight="700">BW = f₂ − f₁</text>
-        <text x={W - 44} y={H - 8} fontSize="11" fill="#475569" fontWeight="600">f →</text>
-      </svg>
-    );
-  }
-
-  if (kind === 'bh_loop') {
-    return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="tchr-wave-svg" role="img" aria-label="B-H hysteresis loop">
-        <line x1="260" y1="14" x2="260" y2="152" stroke="#94a3b8" strokeWidth="1.5" />
-        <line x1="90" y1="84" x2="430" y2="84" stroke="#94a3b8" strokeWidth="1.5" />
-        <path
-          d="M 160 132 C 210 132 238 118 260 46 C 282 32 325 32 360 32 C 310 32 282 48 260 120 C 238 134 195 132 160 132 Z"
-          fill="rgba(124, 58, 237, 0.14)"
-          stroke="#7c3aed"
-          strokeWidth="3"
-        />
-        <text x="268" y="26" fontSize="11" fill="#1e293b" fontWeight="700">+B</text>
-        <text x="415" y="76" fontSize="11" fill="#1e293b" fontWeight="700">+H</text>
-        <text x="268" y="54" fontSize="10" fill="#047857" fontWeight="700">Retentivity</text>
-        <text x="172" y="78" fontSize="10" fill="#e11d48" fontWeight="700">Coercivity</text>
-      </svg>
-    );
-  }
-
-  if (kind === 'rectifier') {
-    const pts = [];
-    for (let x = 0; x <= 440; x += 5) {
-      const th = (x / 440) * Math.PI * 4;
-      const yVal = Math.abs(Math.sin(th));
-      pts.push(`${40 + x},${(138 - yVal * 88).toFixed(1)}`);
-    }
-    return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="tchr-wave-svg" role="img" aria-label="Full-wave rectified output">
-        <line x1="36" y1="20" x2="36" y2="146" stroke="#94a3b8" strokeWidth="1.5" />
-        <line x1="36" y1="138" x2={W - 22} y2="138" stroke="#94a3b8" strokeWidth="1.5" />
-        <polyline points={pts.join(' ')} fill="none" stroke="#0d9488" strokeWidth="3" strokeLinecap="round" />
-        <text x="44" y="34" fontSize="11" fill="#0f766e" fontWeight="700">Full-Wave Output |sin(ωt)|</text>
-        <text x={W - 48} y={H - 8} fontSize="11" fill="#475569" fontWeight="600">ωt →</text>
-      </svg>
-    );
-  }
-
-  if (kind === 'square') {
-    return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="tchr-wave-svg" role="img" aria-label="Square wave">
-        {axis}
-        <polyline
-          points="44,92 44,42 150,42 150,142 256,142 256,42 362,42 362,142 468,142 468,92"
-          fill="none"
-          stroke="#f59e0b"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        <text x="48" y="32" fontSize="11" fill="#b45309" fontWeight="700">Switching / Pulse Waveform</text>
-        <text x={W - 48} y={H - 8} fontSize="11" fill="#475569" fontWeight="600">t →</text>
-      </svg>
-    );
-  }
-
-  // Default: sine wave
-  const pts = [];
-  for (let x = 0; x <= 440; x += 6) {
-    const th = (x / 440) * Math.PI * 3;
-    pts.push(`${40 + x},${(midY - Math.sin(th) * 56).toFixed(1)}`);
-  }
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="tchr-wave-svg" role="img" aria-label="Sine wave">
-      {axis}
-      <polyline points={pts.join(' ')} fill="none" stroke="#2563eb" strokeWidth="3" strokeLinecap="round" />
-      <text x="44" y="28" fontSize="11" fill="#1d4ed8" fontWeight="700">Sinusoidal Reference</text>
-      <text x={W - 48} y={H - 8} fontSize="11" fill="#475569" fontWeight="600">ωt →</text>
-    </svg>
-  );
-}
-
-function TeacherDiagram({ diagram }) {
-  if (!diagram || diagram.type === 'none') return null;
-  const nodes = Array.isArray(diagram.nodes) ? diagram.nodes : [];
-  const edges = Array.isArray(diagram.edges) ? diagram.edges : [];
-  const showWave = diagram.type === 'waveform' && diagram.waveformKind && diagram.waveformKind !== 'none';
-
-  if (!showWave && nodes.length === 0) return null;
+  const hasDeriv = Array.isArray(formula.derivationSteps) && formula.derivationSteps.length > 0;
+  const hasVars = Array.isArray(formula.variables) && formula.variables.length > 0;
 
   return (
-    <div className="tchr-diagram-card">
-      <div className="tchr-section-label is-purple">
-        <Sparkles size={13} />
-        <span>{diagram.title || 'Visual Engineering Diagram'}</span>
+    <div className="tchr-fcard">
+      <div className="tchr-fcard-head">
+        <span className="tchr-fcard-idx">Formula {index + 1}</span>
+        <strong className="tchr-fcard-title">{formula.label || 'Governing Formula'}</strong>
       </div>
 
-      {showWave && (
-        <div className="tchr-wave-wrap">
-          <WaveformSvg kind={diagram.waveformKind} />
-        </div>
-      )}
+      <TextbookFormulaBlock
+        latex={formula.latex}
+        eqNumber={index + 1}
+      />
 
-      {nodes.length > 0 && (
-        <div className={`tchr-diagram-nodes is-${diagram.type === 'comparison' ? 'comparison' : 'flow'}`}>
-          {nodes.map((node, idx) => {
-            const p = TONE_PALETTE[node.tone] || TONE_PALETTE.blue;
-            return (
-              <React.Fragment key={idx}>
-                <div
-                  className="tchr-dnode"
-                  style={{
-                    background: p.bg,
-                    borderColor: p.border,
-                    color: p.text
-                  }}
-                >
-                  <span className="tchr-dnode-num" style={{ background: p.badge }}>
-                    {diagram.type === 'comparison' ? idx + 1 : idx + 1}
-                  </span>
-                  <strong className="tchr-dnode-title">{node.label}</strong>
-                  {node.sublabel && <span className="tchr-dnode-sub">{node.sublabel}</span>}
-                </div>
-                {diagram.type !== 'comparison' && idx < nodes.length - 1 && (
-                  <div className="tchr-dedge" aria-hidden="true">
-                    {edges[idx] ? <span className="tchr-dedge-lbl">{edges[idx]}</span> : null}
-                    <ArrowRight size={17} />
+      {/* How this formula came */}
+      {(formula.howItCame || hasDeriv) && (
+        <div className="tchr-fcard-deriv">
+          <div className="tchr-section-label is-indigo">
+            <BookOpen size={13} />
+            <span>How This Formula Came (Origin &amp; Derivation)</span>
+          </div>
+          {formula.howItCame && (
+            <p className="tchr-fcard-story">
+              <MathInline text={formula.howItCame} />
+            </p>
+          )}
+          {hasDeriv && (
+            <ol className="tchr-deriv-chain">
+              {formula.derivationSteps.map((st, si) => (
+                <li key={si} className="tchr-deriv-step">
+                  <span className="tchr-deriv-num">{si + 1}</span>
+                  <div className="tchr-deriv-body">
+                    {st.note && (
+                      <div className="tchr-deriv-note">
+                        <MathInline text={st.note} />
+                      </div>
+                    )}
+                    {st.latex && (
+                      <div className="tchr-deriv-eq">
+                        <TextbookFormulaBlock latex={st.latex} compact allowCopy={false} />
+                      </div>
+                    )}
                   </div>
-                )}
-              </React.Fragment>
-            );
-          })}
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
       )}
 
-      {diagram.caption && <p className="tchr-diagram-cap">{diagram.caption}</p>}
+      {/* Every letter explained */}
+      {hasVars && (
+        <div className="tchr-sym-section">
+          <div className="tchr-section-label is-blue">
+            <Ruler size={13} />
+            <span>Every Letter &amp; Constant Explained</span>
+          </div>
+          <div className="tchr-table-scroll">
+            <table className="tchr-table tchr-sym-table">
+              <thead>
+                <tr>
+                  <th>Letter</th>
+                  <th>What It Describes</th>
+                  <th>SI Unit</th>
+                  <th>Role / Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                {formula.variables.map((v, vi) => (
+                  <tr
+                    key={vi}
+                    className={highlightSym === vi ? 'is-row-active' : ''}
+                    onMouseEnter={() => setHighlightSym(vi)}
+                    onMouseLeave={() => setHighlightSym(null)}
+                    onClick={() => setHighlightSym(highlightSym === vi ? null : vi)}
+                  >
+                    <td className="tchr-sym-cell">
+                      <MathSymbol symbol={v.symbol} />
+                    </td>
+                    <td><MathInline text={v.name} /></td>
+                    <td className="tchr-sym-unit"><MathUnit unit={v.unit} /></td>
+                    <td className="tchr-sym-role"><MathInline text={v.role || '—'} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Extra textbook checks: unit sanity & special case */}
+      {(formula.unitCheck || formula.specialCase) && (
+        <div className="tchr-fcard-meta">
+          {formula.unitCheck && (
+            <div className="tchr-fmeta-box is-unit">
+              <strong>Unit Check:</strong> <MathInline text={formula.unitCheck} />
+            </div>
+          )}
+          {formula.specialCase && (
+            <div className="tchr-fmeta-box is-case">
+              <strong>Exam Special Case:</strong> <MathInline text={formula.specialCase} />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 /**
- * Normalize legacy v1 string steps / wrong options smoothly so old caches never break.
+ * Normalize legacy v1/v2 saved entries smoothly so old caches keep working with crisp KaTeX math.
  */
 function normalizeExplanationData(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -306,14 +215,28 @@ function normalizeExplanationData(raw) {
         return { option: w?.option || '', reason: w?.reason || '' };
       })
     : [];
+  const formulas = Array.isArray(raw.formulas)
+    ? raw.formulas.filter((f) => f && f.latex)
+    : [];
+  const whatIfRules = Array.isArray(raw.whatIfRules)
+    ? raw.whatIfRules.filter((w) => w && w.change && w.effect)
+    : [];
+  const miniExample =
+    raw.miniExample && (raw.miniExample.title || raw.miniExample.calculationLatex || raw.miniExample.result)
+      ? raw.miniExample
+      : null;
+
   return {
     originReason: raw.originReason || '',
     hook: raw.hook || '',
     conceptBridge: raw.conceptBridge || '',
     relatedFormula: raw.relatedFormula || '',
+    formulas,
     stepByStep: steps.filter((s) => s.detail),
     summaryTable: raw.summaryTable || null,
     diagram: raw.diagram || null,
+    whatIfRules,
+    miniExample,
     highlights: Array.isArray(raw.highlights) ? raw.highlights.filter(Boolean) : [],
     whyOthersWrong: wrongs.filter((w) => w.reason),
     examShortcut: raw.examShortcut || ''
@@ -321,15 +244,15 @@ function normalizeExplanationData(raw) {
 }
 
 const DOUBT_CHIPS = [
+  'Derive every formula step-by-step from scratch',
+  'Explain every symbol and unit in detail',
   'Give a simple numerical example',
-  'Why is this formula valid from origin?',
-  'Compare with a similar tricky exam question',
   'Explain this simply in Tamil + English'
 ];
 
 /**
  * High-impact, persistent AI Teacher Explanation + Follow-Up Extra Doubt Q&A widget.
- * Saves every explanation and every extra doubt permanently in local SQLite (`teacher_explanations` & `teacher_doubts`).
+ * Saves every explanation and every extra doubt permanently in local IndexedDB & local SQLite.
  */
 export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) {
   const questionId = String(q?.id || '');
@@ -562,7 +485,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
           language: lang,
           doubt: text,
           previousOriginReason: entry.explanation?.originReason || '',
-          previousFormula: entry.explanation?.relatedFormula || '',
+          previousFormula: entry.explanation?.relatedFormula || entry.explanation?.formulas?.[0]?.latex || '',
           priorDoubts: Array.isArray(entry.doubts) ? entry.doubts.slice(-6) : []
         })
       });
@@ -605,10 +528,12 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
 
   const data = entry?.explanation || null;
   const doubts = entry?.doubts || [];
+  const hasRichFormulas = Boolean(data?.formulas?.length > 0);
+  const isLegacyEntry = Boolean(data && !hasRichFormulas && data.relatedFormula);
   const ctaLabel = savedExists
     ? 'Open Saved Teacher Explanation'
     : meta?.isDerivation || meta?.isShortExp
-    ? 'Teacher Explanation (Origin + Table + Diagram)'
+    ? 'Teacher Explanation (Formulas + Symbols + Diagram)'
     : 'Teacher Explanation';
 
   if (!questionText) return null;
@@ -635,8 +560,8 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
 
         <div className="tchr-bar-actions">
           {savedExists && (
-            <span className="tchr-saved-badge" title="Saved in local SQLite database — loads instantly">
-              <Database size={12} /> Saved in Local DB{doubts.length ? ` · ${doubts.length} Doubt${doubts.length > 1 ? 's' : ''}` : ''}
+            <span className="tchr-saved-meta" title="Saved in local database — loads instantly">
+              <Database size={12} /> Saved locally{doubts.length ? ` · ${doubts.length} doubt${doubts.length > 1 ? 's' : ''}` : ''}
             </span>
           )}
 
@@ -648,7 +573,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
               onClick={() => fetchExplanation(lang, false)}
             >
               {loading ? <Loader2 size={14} className="yct-spin" /> : <GraduationCap size={15} />}
-              {loading ? 'Generating Origin Explanation…' : ctaLabel}
+              {loading ? 'Generating Textbook Explanation…' : ctaLabel}
             </button>
           ) : (
             <>
@@ -657,7 +582,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
                 className="yct-teacher-refresh"
                 disabled={loading}
                 onClick={() => fetchExplanation(lang, true)}
-                title="Regenerate a fresh explanation and update local SQLite"
+                title="Regenerate with textbook formulas, full symbol legends & interactive diagram"
               >
                 {loading ? <Loader2 size={13} className="yct-spin" /> : <RefreshCw size={13} />}
                 Refresh
@@ -688,17 +613,34 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
             <div className="tchr-card-title">
               <GraduationCap size={18} />
               <div>
-                <strong>AI Teacher Deep Explanation</strong>
+                <strong>AI Teacher Textbook Explanation</strong>
                 <span>
-                  {lang === 'ta-en' ? 'Tamil + English' : 'English'} · Origin-First Breakdown · Table · Diagram
+                  {lang === 'ta-en' ? 'Tamil + English' : 'English'} · Origin · Formulas &amp; Symbols · Diagram
                 </span>
               </div>
             </div>
-            <span className={`tchr-source-pill ${entry?.cached ? 'is-db' : 'is-new'}`}>
+            <span className={`tchr-source-meta ${entry?.cached ? 'is-db' : 'is-new'}`}>
               <Database size={12} />
-              {entry?.cached ? 'Loaded from Local SQL' : 'Saved to Local SQL'}
+              {entry?.cached ? 'Loaded locally' : 'Saved locally'}
             </span>
           </div>
+
+          {isLegacyEntry && (
+            <div className="tchr-upgrade-banner">
+              <span>
+                Showing an earlier saved note. Tap to generate full textbook derivations, every-letter symbol legends, and interactive diagrams.
+              </span>
+              <button
+                type="button"
+                className="tchr-upgrade-btn"
+                disabled={loading}
+                onClick={() => fetchExplanation(lang, true)}
+              >
+                {loading ? <Loader2 size={13} className="yct-spin" /> : <Sparkles size={13} />}
+                Upgrade to Textbook Format
+              </button>
+            </div>
+          )}
 
           {/* 1. ORIGIN — WHY THIS ANSWER CAME */}
           {data.originReason && (
@@ -707,7 +649,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
                 <Compass size={14} />
                 <span>Origin — Why This Answer Came</span>
               </div>
-              <p>{data.originReason}</p>
+              <p><MathInline text={data.originReason} /></p>
             </div>
           )}
 
@@ -718,7 +660,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
                 <Lightbulb size={14} />
                 <span>Real-World Intuition</span>
               </div>
-              <p>{data.hook}</p>
+              <p><MathInline text={data.hook} /></p>
             </div>
           )}
 
@@ -729,25 +671,80 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
                 <Sparkles size={14} />
                 <span>Connect the Dots</span>
               </div>
-              <p>{data.conceptBridge}</p>
+              <p><MathInline text={data.conceptBridge} /></p>
             </div>
           )}
 
-          {/* 4. Governing Formula Highlight Box */}
-          {data.relatedFormula && (
-            <div className="tchr-formula-box">
-              <span className="tchr-formula-label">Core Governing Formula / Rule</span>
-              <code>{data.relatedFormula}</code>
+          {/* 4. Full Textbook Formula Breakdown Cards OR clean KaTeX fallback */}
+          {hasRichFormulas ? (
+            <div className="tchr-formulas-group">
+              {data.formulas.map((f, idx) => (
+                <FormulaBreakdownCard key={idx} formula={f} index={idx} />
+              ))}
             </div>
+          ) : (
+            data.relatedFormula && (
+              <TextbookFormulaBlock
+                latex={data.relatedFormula}
+                label="Core Governing Formula / Rule"
+                eqNumber={1}
+              />
+            )
           )}
 
-          {/* 5. Colorful Visual Diagram (Pure React SVG) */}
+          {/* 5. Innovative High-Contrast Interactive Diagram */}
           <TeacherDiagram diagram={data.diagram} />
 
-          {/* 6. Colorful Structured Summary / Comparison / Truth Table */}
+          {/* 6. "What If?" Proportionality Rules */}
+          {data.whatIfRules?.length > 0 && (
+            <div className="tchr-whatif-wrap">
+              <div className="tchr-section-label is-purple">
+                <GitBranch size={14} />
+                <span>What-If Proportionality Checks (Quick Exam Logic)</span>
+              </div>
+              <div className="tchr-whatif-grid">
+                {data.whatIfRules.map((rule, idx) => (
+                  <div key={idx} className="tchr-whatif-card">
+                    <div className="tchr-whatif-change"><MathInline text={rule.change} /></div>
+                    <div className="tchr-whatif-arrow">→ <MathInline text={rule.effect} /></div>
+                    {rule.reason && <div className="tchr-whatif-reason"><MathInline text={rule.reason} /></div>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 7. Quick Worked Numerical Sanity Check */}
+          {data.miniExample && (
+            <div className="tchr-example-card">
+              <div className="tchr-section-label is-teal">
+                <Calculator size={14} />
+                <span>{data.miniExample.title || 'Quick Numerical Check'}</span>
+              </div>
+              {data.miniExample.given && (
+                <div className="tchr-example-given">
+                  <strong>Given:</strong> <MathInline text={data.miniExample.given} />
+                </div>
+              )}
+              {data.miniExample.calculationLatex && (
+                <TextbookFormulaBlock
+                  latex={data.miniExample.calculationLatex}
+                  compact
+                  allowCopy={false}
+                />
+              )}
+              {data.miniExample.result && (
+                <div className="tchr-example-result">
+                  <strong>Result:</strong> <MathInline text={data.miniExample.result} />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 8. Colorful Structured Summary / Comparison / Truth Table */}
           <TeacherTable table={data.summaryTable} />
 
-          {/* 7. Detailed Numbered Step-by-Step Cards with Result Highlights */}
+          {/* 9. Detailed Numbered Step-by-Step Cards with Result Highlights */}
           {data.stepByStep?.length > 0 && (
             <div className="tchr-steps-wrap">
               <div className="tchr-section-label is-blue">
@@ -759,7 +756,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
                     ? 'List-I ⇄ List-II Matching & Reason'
                     : meta?.isAssertion
                     ? 'Assertion & Reason Verification'
-                    : 'Detailed Step-by-Step Derivation'}
+                    : 'Detailed Step-by-Step Solution'}
                 </span>
               </div>
               <div className="tchr-steps-list">
@@ -768,10 +765,14 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
                     <span className="tchr-step-num">{idx + 1}</span>
                     <div className="tchr-step-body">
                       <div className="tchr-step-head">
-                        {step.title && <strong>{step.title}</strong>}
-                        {step.highlight && <span className="tchr-step-hl">{step.highlight}</span>}
+                        {step.title && <strong><MathInline text={step.title} /></strong>}
+                        {step.highlight && (
+                          <span className="tchr-step-hl">
+                            <MathInline text={step.highlight} />
+                          </span>
+                        )}
                       </div>
-                      <p>{step.detail}</p>
+                      <p><MathInline text={step.detail} /></p>
                     </div>
                   </div>
                 ))}
@@ -779,7 +780,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
             </div>
           )}
 
-          {/* 8. Key Highlight Chips */}
+          {/* 10. Key Highlight Points */}
           {data.highlights?.length > 0 && (
             <div className="tchr-highlights-wrap">
               <div className="tchr-section-label is-teal">
@@ -790,14 +791,14 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
                 {data.highlights.map((hl, idx) => (
                   <div key={idx} className="tchr-hl-chip">
                     <span className="tchr-hl-dot" />
-                    <span>{hl}</span>
+                    <span><MathInline text={hl} /></span>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {/* 9. Why Wrong Options Are Traps */}
+          {/* 11. Why Wrong Options Are Traps */}
           {data.whyOthersWrong?.length > 0 && (
             <div className="tchr-block is-traps">
               <div className="tchr-section-label is-rose">
@@ -808,30 +809,30 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
                 {data.whyOthersWrong.map((w, idx) => (
                   <div key={idx} className="tchr-trap-row">
                     {w.option && <span className="tchr-trap-opt">{w.option}</span>}
-                    <span>{w.reason}</span>
+                    <span><MathInline text={w.reason} /></span>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {/* 10. 10-Second Exam Shortcut */}
+          {/* 12. 10-Second Exam Shortcut */}
           {data.examShortcut && (
             <div className="tchr-block is-shortcut">
               <div className="tchr-section-label is-emerald">
                 <Zap size={14} />
                 <span>10-Second AE Exam Shortcut</span>
               </div>
-              <p>{data.examShortcut}</p>
+              <p><MathInline text={data.examShortcut} /></p>
             </div>
           )}
 
-          {/* 11. Interactive Follow-Up Extra Doubt Q&A (Saved in Local SQLite!) */}
+          {/* 13. Interactive Follow-Up Extra Doubt Q&A (Saved in Local DB!) */}
           <div className="tchr-doubts-panel">
             <div className="tchr-doubts-head">
               <MessageSquarePlus size={15} />
               <strong>Still Have an Extra Doubt? Ask Teacher</strong>
-              <span className="tchr-doubts-sub">Every new doubt &amp; answer is saved in Local SQLite</span>
+              <span className="tchr-doubts-sub">Saved locally with every new answer</span>
             </div>
 
             {doubts.length > 0 && (
@@ -844,29 +845,55 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
                     </div>
                     <div className="tchr-doubt-a">
                       {item.answer?.directAnswer && (
-                        <p className="tchr-doubt-direct">{item.answer.directAnswer}</p>
+                        <p className="tchr-doubt-direct">
+                          <MathInline text={item.answer.directAnswer} />
+                        </p>
                       )}
                       {item.answer?.originExplanation && (
                         <div className="tchr-doubt-origin">
-                          <strong>Why (Origin):</strong> {item.answer.originExplanation}
+                          <strong>Why (Origin):</strong> <MathInline text={item.answer.originExplanation} />
                         </div>
                       )}
                       {item.answer?.formulaOrRule && (
-                        <div className="tchr-formula-box is-mini">
-                          <code>{item.answer.formulaOrRule}</code>
+                        <TextbookFormulaBlock
+                          latex={item.answer.formulaOrRule}
+                          label="Formula / Rule"
+                          compact
+                        />
+                      )}
+                      {Array.isArray(item.answer?.variables) && item.answer.variables.length > 0 && (
+                        <div className="tchr-table-scroll">
+                          <table className="tchr-table tchr-sym-table">
+                            <thead>
+                              <tr>
+                                <th>Letter</th>
+                                <th>What It Describes</th>
+                                <th>Unit</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {item.answer.variables.map((v, vi) => (
+                                <tr key={vi}>
+                                  <td className="tchr-sym-cell"><MathSymbol symbol={v.symbol} /></td>
+                                  <td><MathInline text={v.name} /></td>
+                                  <td className="tchr-sym-unit"><MathUnit unit={v.unit} /></td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       )}
                       {item.answer?.keyPoints?.length > 0 && (
                         <ul className="tchr-doubt-points">
                           {item.answer.keyPoints.map((kp, kIdx) => (
-                            <li key={kIdx}>{kp}</li>
+                            <li key={kIdx}><MathInline text={kp} /></li>
                           ))}
                         </ul>
                       )}
                       <TeacherTable table={item.answer?.miniTable} compact />
                       {item.answer?.takeaway && (
                         <div className="tchr-doubt-takeaway">
-                          <Zap size={12} /> <span>{item.answer.takeaway}</span>
+                          <Zap size={12} /> <span><MathInline text={item.answer.takeaway} /></span>
                         </div>
                       )}
                     </div>
