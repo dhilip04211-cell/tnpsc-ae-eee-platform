@@ -57,9 +57,17 @@ export function setActiveAccountUid(uid) {
   }
 }
 
-export function emitAccountSwitched(uid = '') {
+export function emitAccountSwitched(uid = '', meta = {}) {
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('ae-eee-account-switched', { detail: { uid, at: Date.now() } }));
+    window.dispatchEvent(
+      new CustomEvent('ae-eee-account-switched', {
+        detail: {
+          uid: String(uid || ''),
+          at: Date.now(),
+          ...meta
+        }
+      })
+    );
   }
 }
 
@@ -249,7 +257,13 @@ export function loadAccountVault(uid) {
 /**
  * Applies a full account snapshot to active working keys and notifies all open panels to reload.
  */
-export function applyStudySnapshot(snapshot, uid = '') {
+export function applyStudySnapshot(snapshot, uid = '', options = {}) {
+  const prevUid = getActiveAccountUid();
+  const nextUid = String(uid || '');
+  const isAccountChange =
+    typeof options?.isAccountChange === 'boolean'
+      ? options.isAccountChange
+      : Boolean(prevUid && nextUid && prevUid !== nextUid);
   const safe = snapshot || {};
   writeJson(WORKSPACE_STORE_KEY, {
     ...createDefaultWorkspaceStore(),
@@ -323,7 +337,7 @@ export function applyStudySnapshot(snapshot, uid = '') {
 
   emitSyllabusStateChanged('restore');
   emitAllDomainUpdates();
-  emitAccountSwitched(uid);
+  emitAccountSwitched(nextUid, { prevUid, isAccountChange });
 }
 
 /**
@@ -345,8 +359,9 @@ export function clearActiveStudyKeys() {
   localStorage.removeItem(MONITOR_BACKUP_KEY);
   localStorage.removeItem(STUDY_EXTRAS_BACKUP_KEY);
   localStorage.removeItem(AU_LINKS_BM_KEY);
+  const prevUid = getActiveAccountUid();
   setActiveAccountUid('');
   emitSyllabusStateChanged('restore');
   emitAllDomainUpdates();
-  emitAccountSwitched('');
+  emitAccountSwitched('', { prevUid, isAccountChange: true });
 }

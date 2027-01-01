@@ -32,6 +32,7 @@ import { recordMistake } from '../utils/mistakeNotebook';
 import { recordGoalActivity } from '../utils/studyGoals';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { warmClientYctDoc } from '../utils/clientYctPdf';
+import { getActiveAccountUid } from '../utils/accountStorage';
 
 const PROGRESS_KEY = 'ae_eee_yct1_progress_v1';
 const PAGE_SIZE = 20;
@@ -98,6 +99,7 @@ export default function YctPracticePanel({
 
   // Persistent progress
   const [progress, setProgress] = useState(() => loadProgress());
+  const [filterProgressSnap, setFilterProgressSnap] = useState(() => loadProgress());
   const [confirmReset, setConfirmReset] = useState(false);
 
   // Quick 25-Q Quiz state
@@ -153,6 +155,7 @@ export default function YctPracticePanel({
   }, [onIndexLoaded]);
 
   const isSwitchingAccountRef = useRef(false);
+  const activeUidRef = useRef(getActiveAccountUid());
 
   useEffect(() => {
     if (isSwitchingAccountRef.current) {
@@ -164,9 +167,25 @@ export default function YctPracticePanel({
   }, [progress]);
 
   useEffect(() => {
-    const onAccountSwitch = () => {
-      isSwitchingAccountRef.current = true;
-      setProgress(loadProgress());
+    const onAccountSwitch = (event) => {
+      const nextUid = String(event?.detail?.uid ?? getActiveAccountUid());
+      const explicitChange = event?.detail?.isAccountChange;
+      const prevUid = activeUidRef.current;
+      const isRealAccountSwitch =
+        explicitChange === true ||
+        (explicitChange !== false &&
+          Boolean((prevUid && nextUid && prevUid !== nextUid) || (prevUid && !nextUid)));
+      activeUidRef.current = nextUid;
+
+      const fresh = loadProgress();
+      setProgress(prev => {
+        if (JSON.stringify(prev) === JSON.stringify(fresh)) return prev;
+        isSwitchingAccountRef.current = true;
+        return fresh;
+      });
+      if (isRealAccountSwitch) {
+        setFilterProgressSnap(fresh);
+      }
     };
     window.addEventListener('ae-eee-account-switched', onAccountSwitch);
     return () => window.removeEventListener('ae-eee-account-switched', onAccountSwitch);
@@ -185,6 +204,7 @@ export default function YctPracticePanel({
     setSelectedTopicSlug(slug);
     setSubtopicFilter(initialSubtopic);
     setStatusFilter('all');
+    setFilterProgressSnap(progress);
     setSearchQuery('');
     setPage(1);
     setRevealedIds({});
@@ -286,7 +306,9 @@ export default function YctPracticePanel({
   };
 
   const handleResetProgress = () => {
-    setProgress({ answers: {}, bookmarks: {} });
+    const empty = { answers: {}, bookmarks: {} };
+    setProgress(empty);
+    setFilterProgressSnap(empty);
     setRevealedIds({});
     setConfirmReset(false);
   };
@@ -351,10 +373,10 @@ export default function YctPracticePanel({
     return topicData.questions.filter(q => {
       if (bookFilter !== 'all' && q.bookPart !== bookFilter) return false;
       if (subtopicFilter !== 'all' && q.subtopic !== subtopicFilter) return false;
-      const ans = progress.answers[q.id];
+      const ans = filterProgressSnap.answers[q.id];
       if (statusFilter === 'unattempted' && ans) return false;
       if (statusFilter === 'wrong' && (!ans || ans.isCorrect)) return false;
-      if (statusFilter === 'bookmarked' && !progress.bookmarks[q.id]) return false;
+      if (statusFilter === 'bookmarked' && !filterProgressSnap.bookmarks[q.id]) return false;
       if (statusFilter === 'tricky' && !classifyQuestionStructure(q).isTricky) return false;
       if (statusFilter === 'diagram' && !classifyQuestionStructure(q).isDiagram) return false;
       if (qLower) {
@@ -363,7 +385,20 @@ export default function YctPracticePanel({
       }
       return true;
     });
-  }, [topicData, bookFilter, subtopicFilter, statusFilter, searchQuery, progress]);
+  }, [topicData, bookFilter, subtopicFilter, statusFilter, searchQuery, filterProgressSnap]);
+
+  const filterListDirty = useMemo(() => {
+    if (statusFilter === 'all') return false;
+    if (filterProgressSnap === progress) return false;
+    if (statusFilter === 'bookmarked') {
+      return JSON.stringify(filterProgressSnap.bookmarks || {}) !== JSON.stringify(progress.bookmarks || {});
+    }
+    return JSON.stringify(filterProgressSnap.answers || {}) !== JSON.stringify(progress.answers || {});
+  }, [statusFilter, filterProgressSnap, progress]);
+  const refreshFilterList = () => {
+    setFilterProgressSnap(progress);
+    setPage(1);
+  };
 
   const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -964,7 +999,7 @@ export default function YctPracticePanel({
               <button
                 type="button"
                 className={`yct-filter-chip ${subtopicFilter === 'all' ? 'active' : ''}`}
-                onClick={() => { setSubtopicFilter('all'); setPage(1); }}
+                onClick={() => { setSubtopicFilter('all'); setFilterProgressSnap(progress); setPage(1); }}
               >
                 All Subtopics ({activeTopicMeta.total})
               </button>
@@ -973,7 +1008,7 @@ export default function YctPracticePanel({
                   key={st.title}
                   type="button"
                   className={`yct-filter-chip ${subtopicFilter === st.title ? 'active' : ''}`}
-                  onClick={() => { setSubtopicFilter(st.title); setPage(1); }}
+                  onClick={() => { setSubtopicFilter(st.title); setFilterProgressSnap(progress); setPage(1); }}
                 >
                   {st.title} ({st.count})
                 </button>
@@ -996,7 +1031,11 @@ export default function YctPracticePanel({
               <Filter size={14} />
               <select
                 value={statusFilter}
-                onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
+                onChange={e => {
+                  setStatusFilter(e.target.value);
+                  setFilterProgressSnap(progress);
+                  setPage(1);
+                }}
                 aria-label="Filter by attempt status"
               >
                 <option value="all">All Status</option>
@@ -1014,9 +1053,21 @@ export default function YctPracticePanel({
             )}
           </div>
 
-          <div className="yct-result-count">
-            Showing {filteredQuestions.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1}–
-            {Math.min(safePage * PAGE_SIZE, filteredQuestions.length)} of {filteredQuestions.length} matching questions
+          <div className="yct-result-count" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span>
+              Showing {filteredQuestions.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1}–
+              {Math.min(safePage * PAGE_SIZE, filteredQuestions.length)} of {filteredQuestions.length} matching questions
+            </span>
+            {filterListDirty && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={refreshFilterList}
+                title="Re-apply status filter with your latest attempts"
+              >
+                <RotateCcw size={13} /> Refresh List
+              </button>
+            )}
           </div>
 
           {loadingTopic ? (

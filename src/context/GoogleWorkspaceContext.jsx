@@ -156,12 +156,12 @@ export function GoogleWorkspaceProvider({ children }) {
     });
   }, []);
 
-  const applySnapshotAndState = useCallback((snapshot, uid) => {
+  const applySnapshotAndState = useCallback((snapshot, uid, options = {}) => {
     const prevApplying = applyingRemoteRef.current;
     applyingRemoteRef.current = true;
     suppressNextSyncRef.current = true;
     try {
-      applyStudySnapshot(snapshot, uid);
+      applyStudySnapshot(snapshot, uid, options);
       const nextWs = {
         ...createDefaultWorkspaceStore(),
         ...(snapshot?.workspaceStore || {})
@@ -457,7 +457,9 @@ export function GoogleWorkspaceProvider({ children }) {
             : null;
 
         if (localVault) {
-          applySnapshotAndState(localVault, authedUser.uid);
+          applySnapshotAndState(localVault, authedUser.uid, {
+            isAccountChange: Boolean(prevUid && prevUid !== authedUser.uid)
+          });
           setLastBackupStats(buildBackupStats(localVault));
         } else if (prevUid && prevUid !== authedUser.uid) {
           clearActiveStudyKeys();
@@ -502,7 +504,7 @@ export function GoogleWorkspaceProvider({ children }) {
 
           applyingRemoteRef.current = true;
           try {
-            applySnapshotAndState(mergedSnap, authedUser.uid);
+            applySnapshotAndState(mergedSnap, authedUser.uid, { isAccountChange: false });
           } finally {
             applyingRemoteRef.current = false;
           }
@@ -560,7 +562,7 @@ export function GoogleWorkspaceProvider({ children }) {
       }
       const currentSnap = snapshotAllStudyData(storeRef.current);
       const mergedSnap = mergeStudySnapshots(currentSnap, remote.snapshot);
-      applySnapshotAndState(mergedSnap, currentUser.uid);
+      applySnapshotAndState(mergedSnap, currentUser.uid, { isAccountChange: false });
       const bridgedSyllabus = await syncSyllabusBridge(currentUser.uid, mergedSnap.syllabusLocalState);
       const finalSnap = bridgedSyllabus
         ? { ...mergedSnap, syllabusLocalState: bridgedSyllabus }
@@ -618,7 +620,7 @@ export function GoogleWorkspaceProvider({ children }) {
 
         applyingRemoteRef.current = true;
         try {
-          applySnapshotAndState(mergedSnap, uid);
+          applySnapshotAndState(mergedSnap, uid, { isAccountChange: false });
         } finally {
           applyingRemoteRef.current = false;
         }

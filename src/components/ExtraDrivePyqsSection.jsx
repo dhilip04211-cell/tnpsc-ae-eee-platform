@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Bookmark,
@@ -32,6 +32,7 @@ import {
   toggleExtraPyqRevision
 } from '../utils/extraPyqProgress';
 import { recordMistake } from '../utils/mistakeNotebook';
+import { getActiveAccountUid } from '../utils/accountStorage';
 import MathText from './MathText';
 
 const PAGE_SIZE = 15;
@@ -56,28 +57,58 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
   const [page, setPage] = useState(1);
 
   const [progress, setProgress] = useState(() => loadExtraPyqProgress());
+  const [filterProgressSnap, setFilterProgressSnap] = useState(() => loadExtraPyqProgress());
   const [revealed, setRevealed] = useState({});
   const [pdfModal, setPdfModal] = useState(null);
 
+  const activeUidRef = useRef(getActiveAccountUid());
+  const prevUrlFilterKeyRef = useRef(
+    `${searchParams.get('match') === 'unmatched' ? 'unmatched' : 'matched'}|${searchParams.get('paper') || 'all'}|${searchParams.get('match') === 'unmatched' ? 'all' : (searchParams.get('unit') || 'all')}`
+  );
+
   // Reload persisted progress if Firebase live sync updates localStorage from another device
   useEffect(() => {
-    const syncLocal = () => setProgress(loadExtraPyqProgress());
+    const syncLocal = () => {
+      const fresh = loadExtraPyqProgress();
+      setProgress((prev) => (JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh));
+    };
+    const onAccountSwitch = (event) => {
+      const nextUid = String(event?.detail?.uid ?? getActiveAccountUid());
+      const explicitChange = event?.detail?.isAccountChange;
+      const prevUid = activeUidRef.current;
+      const isRealAccountSwitch =
+        explicitChange === true ||
+        (explicitChange !== false &&
+          Boolean((prevUid && nextUid && prevUid !== nextUid) || (prevUid && !nextUid)));
+      activeUidRef.current = nextUid;
+
+      const fresh = loadExtraPyqProgress();
+      setProgress((prev) => (JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh));
+      if (isRealAccountSwitch) {
+        setFilterProgressSnap(fresh);
+      }
+    };
     window.addEventListener('ae-eee-state-changed', syncLocal);
-    window.addEventListener('ae-eee-account-switched', syncLocal);
+    window.addEventListener('ae-eee-account-switched', onAccountSwitch);
     return () => {
       window.removeEventListener('ae-eee-state-changed', syncLocal);
-      window.removeEventListener('ae-eee-account-switched', syncLocal);
+      window.removeEventListener('ae-eee-account-switched', onAccountSwitch);
     };
   }, []);
 
   useEffect(() => {
     const m = searchParams.get('match') === 'unmatched' ? 'unmatched' : 'matched';
     const p = searchParams.get('paper') || 'all';
-    const u = searchParams.get('unit') || 'all';
+    const u = m === 'unmatched' ? 'all' : (searchParams.get('unit') || 'all');
+    const nextKey = `${m}|${p}|${u}`;
     setMatchTab(m);
     setPaperFilter(p);
-    setUnitFilter(m === 'unmatched' ? 'all' : u);
-    setPage(1);
+    setUnitFilter(u);
+    if (prevUrlFilterKeyRef.current !== nextKey) {
+      prevUrlFilterKeyRef.current = nextKey;
+      setFilterProgressSnap(loadExtraPyqProgress());
+      setPage(1);
+    }
   }, [searchParams]);
 
   const updateDriveParams = ({ match = matchTab, paper = paperFilter, unit = unitFilter } = {}) => {
@@ -181,9 +212,9 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
         return false;
       }
 
-      const att = progress.attempts?.[item.id];
-      const isBm = Boolean(progress.bookmarks?.[item.id]);
-      const isRev = Boolean(progress.revision?.[item.id]);
+      const att = filterProgressSnap.attempts?.[item.id];
+      const isBm = Boolean(filterProgressSnap.bookmarks?.[item.id]);
+      const isRev = Boolean(filterProgressSnap.revision?.[item.id]);
       if (statusFilter === 'attempted' && !att) return false;
       if (statusFilter === 'unattempted' && att) return false;
       if (statusFilter === 'correct' && !(att && att.isCorrect)) return false;
@@ -202,7 +233,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
       }
       return true;
     });
-  }, [matchTab, matchedAll, unmatchedAll, paperFilter, unitFilter, verificationFilter, statusFilter, progress, q]);
+  }, [matchTab, matchedAll, unmatchedAll, paperFilter, unitFilter, verificationFilter, statusFilter, filterProgressSnap, q]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -257,8 +288,16 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setQ(searchInput);
+    setFilterProgressSnap(progress);
     setPage(1);
   };
+
+  const refreshFilterList = () => {
+    setFilterProgressSnap(progress);
+    setPage(1);
+  };
+
+  const filterListDirty = statusFilter !== 'all' && filterProgressSnap !== progress;
 
   const unitRomanByNum = useMemo(() => {
     const map = {};
@@ -434,6 +473,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
               value={paperFilter}
               onChange={(e) => {
                 setPaperFilter(e.target.value);
+                setFilterProgressSnap(progress);
                 setPage(1);
                 updateDriveParams({ paper: e.target.value });
               }}
@@ -461,6 +501,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                 const nextMatch = e.target.value;
                 setMatchTab(nextMatch);
                 if (nextMatch === 'unmatched') setUnitFilter('all');
+                setFilterProgressSnap(progress);
                 setPage(1);
                 updateDriveParams({ match: nextMatch, unit: nextMatch === 'unmatched' ? 'all' : unitFilter });
               }}
@@ -477,6 +518,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
                 value={unitFilter}
                 onChange={(e) => {
                   setUnitFilter(e.target.value);
+                  setFilterProgressSnap(progress);
                   setPage(1);
                   updateDriveParams({ unit: e.target.value });
                 }}
@@ -497,6 +539,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
+                setFilterProgressSnap(progress);
                 setPage(1);
               }}
             >
@@ -516,6 +559,7 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
               value={verificationFilter}
               onChange={(e) => {
                 setVerificationFilter(e.target.value);
+                setFilterProgressSnap(progress);
                 setPage(1);
               }}
             >
@@ -531,6 +575,16 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
           Showing <strong>{pageItems.length}</strong> of <strong>{filtered.length}</strong>{' '}
           {matchTab === 'unmatched' ? 'syllabus-unmatched' : 'syllabus-matched'} questions (Page {safePage} of {totalPages})
         </span>
+        {filterListDirty && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={refreshFilterList}
+            title="Re-apply status filter with your latest attempts"
+          >
+            <RotateCcw size={13} /> Refresh List
+          </button>
+        )}
       </div>
 
       {loading ? (
