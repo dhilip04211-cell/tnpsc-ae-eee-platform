@@ -146,5 +146,14 @@ check('Mobile viewport containment CSS rules are present', () => {
   assert(css.includes('overflow-x: clip'), 'Missing overflow-x: clip mobile containment rule in styles.css');
 });
 
+check('Resume-where-you-left-off tracker and App hook are wired', async () => {
+  const tracker = await import('../src/utils/resumeTracker.js');
+  assert(typeof tracker.captureAndSaveResumePosition === 'function', 'Missing captureAndSaveResumePosition');
+  assert(typeof tracker.markQuestionAttended === 'function', 'Missing markQuestionAttended');
+  assert(typeof tracker.scrollToResumeAnchor === 'function', 'Missing scrollToResumeAnchor');
+  const appSrc = fs.readFileSync(path.join(root, 'src', 'App.jsx'), 'utf8');
+  assert(appSrc.includes('ResumeWhereLeftOff'), 'ResumeWhereLeftOff not mounted in App.jsx');
+});
+
 console.log(`\nSmoke test summary: ${passed} passed, ${failed} failed.`);
 if (failed > 0) process.exit(1);

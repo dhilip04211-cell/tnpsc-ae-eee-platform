@@ -4,6 +4,7 @@ import { Bookmark, CheckCircle2, XCircle, AlertTriangle, HelpCircle, RotateCcw, 
 import MathText from './MathText';
 import { api } from '../utils/api';
 import { recordMistake } from '../utils/mistakeNotebook';
+import { markQuestionAttended } from '../utils/resumeTracker';
 import { PyqPdfCropBlock, PyqPdfPageModal } from './PyqPdfEnhancers';
 import { TeacherExplainBox } from './TeacherExplanationView.jsx';
 import { getPyqDrivePreviewUrl, getPyqDriveViewUrl, resolvePyqPaper } from '../data/pyqDrivePapers';
@@ -55,9 +56,16 @@ export default function PyqCard({
     });
   };
 
+  const resumeId = `core-pyq-${pyq.kind === 'practice' ? 'p' : 'q'}-${pyq.id}`;
+
   const handleSelect = async (optKey) => {
     if (!interactive || submitting) return;
     setSelected(optKey);
+    markQuestionAttended({
+      anchorId: resumeId,
+      snippet: pyq.questionText || '',
+      label: indexLabel ? `${pyq.topicTitle || 'PYQ'} · ${indexLabel}` : (pyq.topicTitle || 'PYQ')
+    });
     setSubmitting(true);
     try {
       const kind = pyq.kind === 'practice' ? 'practice' : 'pyq';
@@ -153,7 +161,7 @@ export default function PyqCard({
   const optionKeys = ['A', 'B', 'C', 'D', ...(pyq.options?.E ? ['E'] : [])];
 
   return (
-    <article className="pyq-card">
+    <article className="pyq-card" data-resume-id={resumeId} id={resumeId}>
       <div className="pyq-card-header">
         <div className="pyq-meta-left">
           {indexLabel && <span className="q-index-pill">{indexLabel}</span>}
@@ -276,7 +284,14 @@ export default function PyqCard({
         <button
           type="button"
           className="btn-link"
-          onClick={() => setShowSolution(s => !s)}
+          onClick={() => {
+            markQuestionAttended({
+              anchorId: resumeId,
+              snippet: pyq.questionText || '',
+              label: indexLabel ? `${pyq.topicTitle || 'PYQ'} · ${indexLabel}` : (pyq.topicTitle || 'PYQ')
+            });
+            setShowSolution(s => !s);
+          }}
         >
           {effectiveShowSolution ? 'Hide Answer & Explanation' : 'View Answer & Explanation'}
         </button>

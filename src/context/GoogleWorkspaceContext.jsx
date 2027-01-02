@@ -47,6 +47,11 @@ import {
   buildBackupStats
 } from '../utils/firebaseBackup';
 import { mergeStudySnapshots } from '../utils/mergeSnapshots';
+import {
+  captureAndSaveResumePosition,
+  clearSessionResumeHandled,
+  getResumePosition
+} from '../utils/resumeTracker';
 
 const GoogleWorkspaceContext = createContext(null);
 
@@ -275,7 +280,10 @@ export function GoogleWorkspaceProvider({ children }) {
         ...(rawNotif ? { notifications: rawNotif } : {}),
         ...(rawMon ? { studyMonitor: rawMon } : {}),
         ...(rawExt ? { studyExtras: rawExt } : {}),
-        ...(sp.auLinkBookmarks ? { auLinkBookmarks: sp.auLinkBookmarks } : {})
+        ...(sp.auLinkBookmarks ? { auLinkBookmarks: sp.auLinkBookmarks } : {}),
+        ...(sp.lastResumePosition?.route
+          ? { lastResumePosition: { route: sp.lastResumePosition.route, anchorId: sp.lastResumePosition.anchorId || '' } }
+          : {})
       };
       const slim = {
         wsNotes: ws.notes || [],
@@ -533,6 +541,14 @@ export function GoogleWorkspaceProvider({ children }) {
           setSyncStatus('local_saved');
           if (hasAnyStudyData(finalSnap) && enabledPref) {
             scheduleLiveSync(1200);
+          }
+        }
+
+        // After sign-in / vault hydration finishes, auto-open & scroll to the exact saved paragraph/question
+        if (isFreshLogin && typeof window !== 'undefined') {
+          const resumePos = getResumePosition();
+          if (resumePos && (resumePos.route !== '/' || resumePos.scrollY > 140 || resumePos.anchorId)) {
+            window.dispatchEvent(new CustomEvent('ae-eee-restore-resume', { detail: { ...resumePos, force: true } }));
           }
         }
       } finally {
@@ -854,10 +870,33 @@ export function GoogleWorkspaceProvider({ children }) {
 
   const signOut = useCallback(async () => {
     const curUser = userRef.current;
+    // Capture the exact paragraph or question currently on screen before signing out
+    const lastPos = captureAndSaveResumePosition();
     if (curUser?.uid) {
-      saveAccountVault(curUser.uid, snapshotAllStudyData(storeRef.current));
+      const snap = snapshotAllStudyData(storeRef.current);
+      if (lastPos) {
+        snap.smartPlan = { ...(snap.smartPlan || {}), lastResumePosition: lastPos };
+      }
+      saveAccountVault(curUser.uid, snap);
+      if (typeof navigator !== 'undefined' && navigator.onLine && autoBackupEnabledRef.current) {
+        try {
+          await Promise.race([
+            saveFirebaseBackup({
+              uid: curUser.uid,
+              snapshot: snap,
+              backupType: 'live',
+              autoBackupEnabled: autoBackupEnabledRef.current,
+              existingAutoBackupDateKey: autoBackupDateKeyRef.current
+            }),
+            new Promise((resolve) => setTimeout(resolve, 1800))
+          ]);
+        } catch {
+          // Best-effort sync on sign-out; local vault already holds the latest exact spot
+        }
+      }
     }
 
+    clearSessionResumeHandled();
     await firebaseLogout();
     clearActiveStudyKeys();
     const blank = createDefaultWorkspaceStore();

@@ -5,6 +5,7 @@ import { ToastProvider } from './context/ToastContext';
 import GoogleAuthGate from './components/GoogleAuthGate';
 import Layout from './components/Layout';
 import ErrorBoundary from './components/ErrorBoundary';
+import ResumeWhereLeftOff from './components/ResumeWhereLeftOff';
 import DashboardPage from './pages/DashboardPage';
 
 // Lazy-loaded routes for faster initial load (Code Splitting)
@@ -72,6 +73,7 @@ export default function App() {
       <GoogleWorkspaceProvider>
         <GoogleAuthGate>
           <BrowserRouter>
+            <ResumeWhereLeftOff />
             <Layout>
               <GuardedRoutes />
             </Layout>

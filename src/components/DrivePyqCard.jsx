@@ -20,6 +20,7 @@ import {
   toggleExtraPyqRevision
 } from '../utils/extraPyqProgress';
 import { recordMistake } from '../utils/mistakeNotebook';
+import { markQuestionAttended } from '../utils/resumeTracker';
 import MathText from './MathText';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -70,8 +71,15 @@ export default function DrivePyqCard({
     });
   };
 
+  const resumeId = `drive-pyq-${item.id}`;
+
   const handleSelectOption = (optKey) => {
     if (lockAfterAttempt && chosen) return;
+    markQuestionAttended({
+      anchorId: resumeId,
+      snippet: item.questionText || '',
+      label: `${item.paperLabel || 'Drive PYQ'} · Q.${item.questionNumber || ''}`
+    });
     const isCorrect = answerKey ? optKey === answerKey : false;
     const nextProgress = recordExtraPyqAttempt(item.id, optKey, isCorrect);
     setRevealed(true);
@@ -110,7 +118,7 @@ export default function DrivePyqCard({
   };
 
   return (
-    <article className="pyq-card">
+    <article className="pyq-card" data-resume-id={resumeId} id={resumeId}>
       <div className="pyq-card-header">
         <div className="pyq-meta-left">
           {indexLabel && <span className="q-index-pill">{indexLabel}</span>}
@@ -228,7 +236,14 @@ export default function DrivePyqCard({
         <button
           type="button"
           className="btn-link"
-          onClick={() => setRevealed((prev) => !prev)}
+          onClick={() => {
+            markQuestionAttended({
+              anchorId: resumeId,
+              snippet: item.questionText || '',
+              label: `${item.paperLabel || 'Drive PYQ'} · Q.${item.questionNumber || ''}`
+            });
+            setRevealed((prev) => !prev);
+          }}
         >
           {isRevealed ? 'Hide Answer & Explanation' : 'View Answer & Explanation'}
         </button>

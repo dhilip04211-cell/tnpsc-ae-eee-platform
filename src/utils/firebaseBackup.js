@@ -393,6 +393,9 @@ export async function saveFirebaseBackup({
       if (sp.auLinkBookmarks && typeof sp.auLinkBookmarks === 'object') {
         out.auLinkBookmarks = sp.auLinkBookmarks;
       }
+      if (sp.lastResumePosition && typeof sp.lastResumePosition === 'object' && sp.lastResumePosition.route) {
+        out.lastResumePosition = sp.lastResumePosition;
+      }
       return out;
     })(),
     theme: snapshot.theme === 'dark' ? 'dark' : 'light'

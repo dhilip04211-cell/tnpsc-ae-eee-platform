@@ -744,6 +744,17 @@ export function mergeStudySnapshots(localSnap, remoteSnap) {
               ...(localSnap.smartPlan?.auLinkBookmarks || {})
             }
           }
+        : {}),
+      ...(localSnap.smartPlan?.lastResumePosition || remoteSnap.smartPlan?.lastResumePosition
+        ? {
+            lastResumePosition: (() => {
+              const lp = localSnap.smartPlan?.lastResumePosition;
+              const rp = remoteSnap.smartPlan?.lastResumePosition;
+              if (!lp) return rp;
+              if (!rp) return lp;
+              return toMs(lp.updatedAt) >= toMs(rp.updatedAt) ? lp : rp;
+            })()
+          }
         : {})
     }
   };

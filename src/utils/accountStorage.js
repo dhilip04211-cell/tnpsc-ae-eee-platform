@@ -4,6 +4,7 @@ import {
   createDefaultWorkspaceStore,
   emitSyllabusStateChanged
 } from './studyStore';
+import { RESUME_POS_KEY } from './resumeTracker';
 
 export const YCT_PROGRESS_KEY = 'ae_eee_yct1_progress_v1';
 export const EXTRA_PYQ_PROGRESS_KEY = 'ae_eee_extra_pyq_progress_v1';
@@ -106,6 +107,7 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
   const studyMonitor = readJson(MONITOR_BACKUP_KEY, null);
   const studyExtras = readJson(STUDY_EXTRAS_BACKUP_KEY, null);
   const auLinkBookmarks = readJson(AU_LINKS_BM_KEY, null);
+  const lastResumePosition = readJson(RESUME_POS_KEY, null);
   let theme = 'light';
   try {
     theme = localStorage.getItem(THEME_KEY) || 'light';
@@ -161,7 +163,10 @@ export function snapshotAllStudyData(workspaceStoreOverride = null) {
       ...(studyNotif && typeof studyNotif === 'object' ? { notifications: studyNotif } : {}),
       ...(studyMonitor && typeof studyMonitor === 'object' ? { studyMonitor } : {}),
       ...(studyExtras && typeof studyExtras === 'object' ? { studyExtras } : {}),
-      ...(auLinkBookmarks && typeof auLinkBookmarks === 'object' ? { auLinkBookmarks } : {})
+      ...(auLinkBookmarks && typeof auLinkBookmarks === 'object' ? { auLinkBookmarks } : {}),
+      ...(lastResumePosition && typeof lastResumePosition === 'object' && lastResumePosition.route
+        ? { lastResumePosition }
+        : {})
     },
     theme: theme === 'dark' ? 'dark' : 'light'
   };
@@ -327,6 +332,16 @@ export function applyStudySnapshot(snapshot, uid = '', options = {}) {
     if (safe.smartPlan.auLinkBookmarks && typeof safe.smartPlan.auLinkBookmarks === 'object') {
       writeJson(AU_LINKS_BM_KEY, safe.smartPlan.auLinkBookmarks);
     }
+    if (safe.smartPlan.lastResumePosition && typeof safe.smartPlan.lastResumePosition === 'object' && safe.smartPlan.lastResumePosition.route) {
+      const localPos = readJson(RESUME_POS_KEY, null);
+      const localMs = localPos?.updatedAt ? new Date(localPos.updatedAt).getTime() : 0;
+      const remoteMs = safe.smartPlan.lastResumePosition.updatedAt
+        ? new Date(safe.smartPlan.lastResumePosition.updatedAt).getTime()
+        : 0;
+      if (!localPos || remoteMs >= localMs) {
+        writeJson(RESUME_POS_KEY, safe.smartPlan.lastResumePosition);
+      }
+    }
   }
   if (safe.theme === 'dark' || safe.theme === 'light') {
     try {
@@ -359,6 +374,7 @@ export function clearActiveStudyKeys() {
   localStorage.removeItem(MONITOR_BACKUP_KEY);
   localStorage.removeItem(STUDY_EXTRAS_BACKUP_KEY);
   localStorage.removeItem(AU_LINKS_BM_KEY);
+  localStorage.removeItem(RESUME_POS_KEY);
   const prevUid = getActiveAccountUid();
   setActiveAccountUid('');
   emitSyllabusStateChanged('restore');
