@@ -8,8 +8,11 @@ import {
   explainQuestionDeeply,
   getSavedTeacherExplanation,
   askTeacherDoubt,
+  getSavedExpectedQuestions,
+  getOrGenerateExpectedQuestions,
   isTeacherConfigured
 } from './teacher.js';
+import { normalizeTeacherLanguage } from '../api/_teacherCore.js';
 import { getYctPdfStatus, renderYctPage, renderYctCrop } from './yctPdf.js';
 import { listPyqPapersStatus, renderPyqPage, renderPyqCrop } from './pyqPdf.js';
 import { verifyFirebaseIdToken, getAccountBackup, saveAccountBackup } from './accountBackup.js';
@@ -2230,7 +2233,7 @@ const server = http.createServer(async (req, res) => {
           const result = getSavedTeacherExplanation({
             questionId: urlObj.searchParams.get('questionId') || '',
             question: urlObj.searchParams.get('question') || '',
-            language: urlObj.searchParams.get('language') === 'ta-en' ? 'ta-en' : 'en'
+            language: normalizeTeacherLanguage(urlObj.searchParams.get('language'))
           });
           return sendJson(res, 200, result);
         } catch (err) {
@@ -2255,7 +2258,7 @@ const server = http.createServer(async (req, res) => {
             subtopic: body?.subtopic,
             chapter: body?.chapter,
             bookPart: body?.bookPart,
-            language: body?.language === 'ta-en' ? 'ta-en' : 'en',
+            language: normalizeTeacherLanguage(body?.language),
             forceRefresh: Boolean(body?.forceRefresh)
           });
           return sendJson(res, 200, result);
@@ -2275,7 +2278,7 @@ const server = http.createServer(async (req, res) => {
             question: body?.question || '',
             options: body?.options || {},
             correctKey: body?.correctKey || '',
-            language: body?.language === 'ta-en' ? 'ta-en' : 'en',
+            language: normalizeTeacherLanguage(body?.language),
             doubt: body?.doubt || '',
             previousOriginReason: body?.previousOriginReason || '',
             previousFormula: body?.previousFormula || '',
@@ -2286,6 +2289,43 @@ const server = http.createServer(async (req, res) => {
           const status = Number(err?.statusCode || err?.status || 502);
           return sendJson(res, status >= 400 && status < 600 ? status : 502, {
             error: err?.message || 'Failed to answer follow-up doubt.'
+          });
+        }
+      }
+      if (req.method === 'GET' && pathname === '/api/explain/expected/saved') {
+        try {
+          const result = getSavedExpectedQuestions({
+            questionId: urlObj.searchParams.get('questionId') || '',
+            question: urlObj.searchParams.get('question') || '',
+            language: normalizeTeacherLanguage(urlObj.searchParams.get('language'))
+          });
+          return sendJson(res, 200, result);
+        } catch (err) {
+          return sendJson(res, 500, {
+            found: false,
+            error: err?.message || 'Failed to read saved expected questions.'
+          });
+        }
+      }
+      if (req.method === 'POST' && pathname === '/api/explain/expected') {
+        const body = await readJsonBody(req);
+        try {
+          const result = await getOrGenerateExpectedQuestions({
+            questionId: body?.questionId || '',
+            question: body?.question || '',
+            options: body?.options || {},
+            correctKey: body?.correctKey || '',
+            shortExplanation: body?.shortExplanation || '',
+            unitTitle: body?.unitTitle || '',
+            topicTitle: body?.topicTitle || '',
+            language: normalizeTeacherLanguage(body?.language),
+            forceRefresh: Boolean(body?.forceRefresh)
+          });
+          return sendJson(res, 200, result);
+        } catch (err) {
+          const status = Number(err?.statusCode || err?.status || 502);
+          return sendJson(res, status >= 400 && status < 600 ? status : 502, {
+            error: err?.message || 'Failed to generate expected questions.'
           });
         }
       }

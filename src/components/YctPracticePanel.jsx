@@ -284,7 +284,9 @@ export default function YctPracticePanel({
         selectedOption: optKey,
         explanation: q.explanation || '',
         bookPart: q.bookPart || '',
-        page: q.page || null
+        page: q.page || null,
+        volume: q.volume || '',
+        yctNumber: q.yctNumber ?? null
       });
     }
     if (practiceMode === 'study') {

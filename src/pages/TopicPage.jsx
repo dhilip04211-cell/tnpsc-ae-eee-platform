@@ -21,6 +21,10 @@ import MathText, { FormulaBlock } from '../components/MathText';
 import PyqCard from '../components/PyqCard';
 import DiagramRenderer from '../components/DiagramRenderer';
 import { TeacherExplainBox } from '../components/TeacherExplanationView.jsx';
+import { PyqPdfCropBlock, PyqPdfPageModal } from '../components/PyqPdfEnhancers';
+import { loadExtraDrivePyqs, selectDrivePyqsForTopic } from '../utils/extraPyqLoader';
+import { recordMistake } from '../utils/mistakeNotebook';
+import { recordExtraPyqAttempt } from '../utils/extraPyqProgress';
 
 export default function TopicPage() {
   const { slug } = useParams();
@@ -31,6 +35,10 @@ export default function TopicPage() {
   const [practiceAnswers, setPracticeAnswers] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [pyqSourceTab, setPyqSourceTab] = useState('all'); // 'all' | 'core' | 'drive'
+  const [driveBank, setDriveBank] = useState([]);
+  const [driveAnswers, setDriveAnswers] = useState({});
+  const [drivePdfModal, setDrivePdfModal] = useState(null);
   const studyStartRef = useRef(Date.now());
 
   const loadTopic = (yr = yearFilter) => {
@@ -50,8 +58,17 @@ export default function TopicPage() {
     studyStartRef.current = Date.now();
     loadTopic('all');
     setYearFilter('all');
+    setDriveAnswers({});
+
+    let active = true;
+    loadExtraDrivePyqs().then((bank) => {
+      if (active && Array.isArray(bank?.questions)) {
+        setDriveBank(bank.questions);
+      }
+    });
 
     return () => {
+      active = false;
       const elapsedSec = Math.round((Date.now() - studyStartRef.current) / 1000);
       if (elapsedSec >= 5) {
         api.updateTopicProgress(slug, { addStudySeconds: Math.min(elapsedSec, 3600) }).catch(() => {});
@@ -113,6 +130,35 @@ export default function TopicPage() {
   if (!data) return null;
 
   const { topic, subtopics, progress, explanation, formulas, pyqs, practiceCount, prevTopic, nextTopic } = data;
+  const matchedDrivePyqs = selectDrivePyqsForTopic(driveBank, topic?.unitNumber, topic?.title, 25);
+
+  const handleDriveOption = (item, optKey) => {
+    if (driveAnswers[item.id]) return;
+    const answerKey = item.verifiedAnswer || item.pdfTick || null;
+    const isCorrect = answerKey ? optKey === answerKey : false;
+    setDriveAnswers((prev) => ({ ...prev, [item.id]: { selected: optKey, isCorrect, revealed: true } }));
+    recordExtraPyqAttempt(item.id, optKey, isCorrect);
+    if (answerKey && !isCorrect) {
+      recordMistake({
+        id: item.id,
+        source: 'extra_pyq',
+        unitNumber: item.unitNumber || topic?.unitNumber || null,
+        topicTitle: item.paperLabel || topic?.title || '7 Drive PYQ',
+        questionText: item.questionText || '',
+        options: item.options || {},
+        correctOption: answerKey,
+        selectedOption: optKey,
+        explanation: item.explanation || '',
+        paperSlug: item.paperSlug || '',
+        driveFileId: item.driveFileId || '',
+        sourcePdf: item.sourcePdf || '',
+        pdfPage: item.pdfPage ?? null,
+        questionNumber: item.questionNumber ?? null,
+        y0: item.y0 ?? null,
+        y1: item.y1 ?? null
+      });
+    }
+  };
 
   const practiceStats = practiceSet
     ? {
@@ -405,34 +451,199 @@ export default function TopicPage() {
         )}
       </section>
 
-      {/* SECTION D: RELATED PREVIOUS-YEAR QUESTIONS */}
+      {/* SECTION D: RELATED PREVIOUS-YEAR QUESTIONS (CORE 2024–26 + 7 DRIVE PYQs) */}
       <section id="section-pyqs" className="learning-section">
         <div className="section-title-bar">
-          <h2><FileQuestion size={20} /> D. Related Previous-Year Questions (2024, 2025, 2026)</h2>
+          <h2>
+            <FileQuestion size={20} /> D. Related Previous-Year Questions (Core + 7 Drive PYQs)
+          </h2>
           <div className="year-filter-tabs">
-            {['all', '2024', '2025', '2026'].map(yr => (
+            {[
+              { id: 'all', label: `All (${pyqs.length + matchedDrivePyqs.length})` },
+              { id: 'core', label: `Core 2024–26 (${pyqs.length})` },
+              { id: 'drive', label: `7 Drive PYQs (${matchedDrivePyqs.length})` }
+            ].map((tab) => (
               <button
-                key={yr}
+                key={tab.id}
                 type="button"
-                className={`filter-tab ${yearFilter === yr ? 'active' : ''}`}
-                onClick={() => handleYearChange(yr)}
+                className={`filter-tab ${pyqSourceTab === tab.id ? 'active' : ''}`}
+                onClick={() => setPyqSourceTab(tab.id)}
               >
-                {yr === 'all' ? 'All Years' : yr}
+                {tab.label}
               </button>
             ))}
           </div>
         </div>
 
-        {pyqs.length === 0 ? (
-          <div className="empty-mini">
-            No PYQs matched this year filter for "{topic.title}". Switch to "All Years" or try Topic Practice below!
-          </div>
-        ) : (
-          <div className="pyq-list">
-            {pyqs.map((pyq, i) => (
-              <PyqCard key={pyq.id} pyq={pyq} indexLabel={`PYQ #${i + 1}`} />
+        {(pyqSourceTab === 'all' || pyqSourceTab === 'core') && (
+          <div className="topic-pyq-year-row">
+            {['all', '2024', '2025', '2026'].map((yr) => (
+              <button
+                key={yr}
+                type="button"
+                className={`chip-toggle ${yearFilter === yr ? 'active' : ''}`}
+                onClick={() => handleYearChange(yr)}
+              >
+                {yr === 'all' ? 'All Core Years' : yr}
+              </button>
             ))}
           </div>
+        )}
+
+        {(pyqSourceTab === 'all' || pyqSourceTab === 'core') && pyqs.length > 0 && (
+          <div className="pyq-list">
+            {pyqs.map((pyq, i) => (
+              <PyqCard key={`core-${pyq.id}`} pyq={pyq} indexLabel={`PYQ #${i + 1}`} />
+            ))}
+          </div>
+        )}
+
+        {(pyqSourceTab === 'all' || pyqSourceTab === 'drive') && matchedDrivePyqs.length > 0 && (
+          <div className="topic-drive-pyqs-wrap">
+            {pyqSourceTab === 'all' && (
+              <div className="topic-drive-subhead">
+                <strong>7 Drive PYQs — Unit {topic.romanNumeral} Matched Questions</strong>
+                <Link to={`/pyq?tab=drive&unit=${topic.unitNumber}`} className="btn-link">
+                  Browse all in 7 Drive PYQs →
+                </Link>
+              </div>
+            )}
+            <div className="pyq-list">
+              {matchedDrivePyqs.map((item, idx) => {
+                const state = driveAnswers[item.id] || {};
+                const answerKey = item.verifiedAnswer || item.pdfTick || null;
+                const isRevealed = Boolean(state.revealed || state.selected);
+                const optKeys = ['A', 'B', 'C', 'D'].filter((k) => item.options?.[k] !== undefined && item.options[k] !== '');
+
+                return (
+                  <article key={`drive-${item.id}`} className="pyq-card">
+                    <div className="pyq-card-header">
+                      <div className="pyq-meta-left">
+                        <span className="q-index-pill">Drive Q{item.questionNumber || idx + 1}</span>
+                        <span className="badge badge-purple">{item.paperLabel || '7 Drive PYQ'}</span>
+                        <span className="badge badge-blue">Unit {topic.romanNumeral}</span>
+                        {item.verificationStatus === 'verified' && (
+                          <span className="badge badge-green">Verified</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="pyq-question-body">
+                      <MathText text={item.questionText || ''} />
+                    </div>
+
+                    {optKeys.length > 0 && (
+                      <div className="pyq-options-grid">
+                        {optKeys.map((ok) => {
+                          const isSel = state.selected === ok;
+                          const isRight = isRevealed && answerKey && ok === answerKey;
+                          const isWrong = isRevealed && isSel && answerKey && ok !== answerKey;
+                          let cls = 'option-btn';
+                          if (isRight) cls += ' option-correct';
+                          else if (isWrong) cls += ' option-wrong';
+                          return (
+                            <button
+                              key={ok}
+                              type="button"
+                              className={cls}
+                              disabled={Boolean(state.selected)}
+                              onClick={() => handleDriveOption(item, ok)}
+                            >
+                              <span className="option-key">{ok}</span>
+                              <span className="option-text"><MathText text={String(item.options[ok])} /></span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="pyq-card-footer">
+                      <span className="muted-text" style={{ fontSize: '0.8rem' }}>
+                        {item.paperLabel} · Matched to Unit {topic.romanNumeral}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-link"
+                        onClick={() =>
+                          setDriveAnswers((prev) => ({
+                            ...prev,
+                            [item.id]: { ...(prev[item.id] || {}), revealed: !isRevealed }
+                          }))
+                        }
+                      >
+                        {isRevealed ? 'Hide Answer & Explanation' : 'View Answer & Explanation'}
+                      </button>
+                    </div>
+
+                    {isRevealed && (
+                      <div className="pyq-solution-box">
+                        <div className="solution-header">
+                          <div>
+                            <strong>Verified Answer: </strong>
+                            {answerKey ? (
+                              <span className="answer-pill">Option ({answerKey})</span>
+                            ) : (
+                              <span className="badge badge-gray">Check Original Crop</span>
+                            )}
+                          </div>
+                          {state.selected && answerKey && (
+                            <span className={state.isCorrect ? 'status-pass' : 'status-fail'}>
+                              {state.isCorrect ? 'Correct!' : 'Incorrect'}
+                            </span>
+                          )}
+                        </div>
+                        {item.explanation && (
+                          <div className="solution-explanation">
+                            <strong>Technical Explanation:</strong>
+                            <MathText text={item.explanation} />
+                          </div>
+                        )}
+                        <PyqPdfCropBlock
+                          source={{
+                            paperSlug: item.paperSlug,
+                            driveFileId: item.driveFileId,
+                            source_pdf: item.sourcePdf,
+                            pdf_page: item.pdfPage,
+                            question_number: item.questionNumber,
+                            y0: item.y0,
+                            y1: item.y1
+                          }}
+                          autoOpen={true}
+                          variant="answer"
+                          label="Original Scanned Question Crop"
+                          onOpenFullPage={(payload) => setDrivePdfModal(payload)}
+                        />
+                        <TeacherExplainBox
+                          q={{
+                            id: `extra-${item.id}`,
+                            question: item.questionText || '',
+                            options: item.options || {},
+                            correctKey: answerKey || '',
+                            explanation: item.explanation || '',
+                            sourceLabel: item.paperLabel || ''
+                          }}
+                          unitTitle={`Unit ${topic.romanNumeral}`}
+                          topicTitle={topic.title || ''}
+                        />
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {((pyqSourceTab === 'core' && pyqs.length === 0) ||
+          (pyqSourceTab === 'drive' && matchedDrivePyqs.length === 0) ||
+          (pyqSourceTab === 'all' && pyqs.length === 0 && matchedDrivePyqs.length === 0)) && (
+          <div className="empty-mini">
+            No PYQs matched this filter for "{topic.title}". Switch tabs or try Topic Practice below!
+          </div>
+        )}
+
+        {drivePdfModal && (
+          <PyqPdfPageModal modal={drivePdfModal} onClose={() => setDrivePdfModal(null)} />
         )}
       </section>
 

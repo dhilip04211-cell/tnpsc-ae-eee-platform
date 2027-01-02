@@ -1,11 +1,14 @@
 import { getDb } from './db.js';
 import {
   TEACHER_MODEL,
+  generateExpectedQuestions,
   generateStructuredDoubtAnswer,
   generateStructuredExplanation,
   hasValidGeminiKey,
   makeCacheKey,
-  makeQuestionHash
+  makeExpectedCacheKey,
+  makeQuestionHash,
+  normalizeTeacherLanguage
 } from '../api/_teacherCore.js';
 
 let tablesEnsured = false;
@@ -39,8 +42,21 @@ function ensureTeacherTables() {
       model TEXT NOT NULL DEFAULT 'gemini-3.5-flash-lite',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS teacher_expected_questions (
+      cache_key TEXT PRIMARY KEY,
+      question_id TEXT NOT NULL DEFAULT '',
+      question_hash TEXT NOT NULL,
+      language TEXT NOT NULL DEFAULT 'en',
+      has_world_data INTEGER NOT NULL DEFAULT 0,
+      world_note TEXT NOT NULL DEFAULT '',
+      payload_json TEXT NOT NULL,
+      model TEXT NOT NULL DEFAULT 'gemini-3.5-flash-lite',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
     CREATE INDEX IF NOT EXISTS idx_teacher_exp_qid ON teacher_explanations(question_id, language);
     CREATE INDEX IF NOT EXISTS idx_teacher_doubts_key ON teacher_doubts(explanation_key, id);
+    CREATE INDEX IF NOT EXISTS idx_teacher_expected_qid ON teacher_expected_questions(question_id, language);
   `);
   tablesEnsured = true;
   return db;
@@ -88,7 +104,7 @@ export function getTeacherModelName() {
  */
 export function getSavedTeacherExplanation({ questionId = '', question = '', language = 'en' }) {
   const db = ensureTeacherTables();
-  const safeLang = language === 'ta-en' ? 'ta-en' : 'en';
+  const safeLang = normalizeTeacherLanguage(language);
   const cacheKey = makeCacheKey({ questionId, question, language: safeLang });
 
   let row = db
@@ -150,7 +166,7 @@ export async function explainQuestionDeeply({
   const cleanQ = String(question || '').trim();
   const rawKey = String(correctKey || '').toUpperCase().trim();
   const safeKey = ['A', 'B', 'C', 'D'].includes(rawKey) ? rawKey : '';
-  const safeLang = language === 'ta-en' ? 'ta-en' : 'en';
+  const safeLang = normalizeTeacherLanguage(language);
   const safeOpts = options && typeof options === 'object' ? options : {};
 
   if (!cleanQ) {
@@ -252,7 +268,7 @@ export async function askTeacherDoubt({
   }
 
   const db = ensureTeacherTables();
-  const safeLang = language === 'ta-en' ? 'ta-en' : 'en';
+  const safeLang = normalizeTeacherLanguage(language);
   const lookupKey = String(explanationKey || '').trim() || makeCacheKey({ questionId, question, language: safeLang });
 
   const parentRow = db
@@ -353,5 +369,144 @@ export async function askTeacherDoubt({
     savedInDb: true,
     storageMode: 'sqlite',
     model
+  };
+}
+
+export function getSavedExpectedQuestions({ questionId = '', question = '', language = 'en' }) {
+  const db = ensureTeacherTables();
+  const safeLang = normalizeTeacherLanguage(language);
+  const cacheKey = makeExpectedCacheKey({ questionId, question, language: safeLang });
+
+  let row = db
+    .prepare(
+      `SELECT cache_key, language, has_world_data, world_note, payload_json, model, created_at, updated_at
+       FROM teacher_expected_questions
+       WHERE cache_key = ?`
+    )
+    .get(cacheKey);
+
+  if (!row && questionId) {
+    row = db
+      .prepare(
+        `SELECT cache_key, language, has_world_data, world_note, payload_json, model, created_at, updated_at
+         FROM teacher_expected_questions
+         WHERE question_id = ? AND language = ?
+         ORDER BY updated_at DESC
+         LIMIT 1`
+      )
+      .get(String(questionId).trim(), safeLang);
+  }
+
+  if (!row) {
+    return { found: false, expectedKey: cacheKey, questions: [], hasWorldLevelData: false, worldToRegionalNote: '' };
+  }
+
+  let questions = [];
+  try {
+    const parsed = JSON.parse(row.payload_json);
+    questions = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.questions) ? parsed.questions : [];
+  } catch {
+    return { found: false, expectedKey: cacheKey, questions: [], hasWorldLevelData: false, worldToRegionalNote: '' };
+  }
+
+  return {
+    found: true,
+    cached: true,
+    expectedKey: row.cache_key,
+    language: row.language,
+    hasWorldLevelData: Boolean(row.has_world_data),
+    worldToRegionalNote: row.world_note || '',
+    questions,
+    model: row.model,
+    savedAt: row.updated_at || row.created_at
+  };
+}
+
+export async function getOrGenerateExpectedQuestions({
+  questionId = '',
+  question,
+  options = {},
+  correctKey = '',
+  shortExplanation = '',
+  unitTitle = '',
+  topicTitle = '',
+  language = 'en',
+  forceRefresh = false
+}) {
+  const cleanQ = String(question || '').trim();
+  if (!cleanQ) {
+    const err = new Error('Valid question text is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const safeLang = normalizeTeacherLanguage(language);
+  const rawKey = String(correctKey || '').toUpperCase().trim();
+  const safeKey = ['A', 'B', 'C', 'D'].includes(rawKey) ? rawKey : '';
+  const db = ensureTeacherTables();
+  const cacheKey = makeExpectedCacheKey({ questionId, question: cleanQ, language: safeLang });
+
+  if (!forceRefresh) {
+    const saved = getSavedExpectedQuestions({ questionId, question: cleanQ, language: safeLang });
+    if (saved.found && saved.questions.length > 0) {
+      return {
+        expectedKey: saved.expectedKey,
+        language: safeLang,
+        cached: true,
+        savedInDb: true,
+        storageMode: 'sqlite',
+        model: saved.model,
+        hasWorldLevelData: saved.hasWorldLevelData,
+        worldToRegionalNote: saved.worldToRegionalNote,
+        questions: saved.questions,
+        savedAt: saved.savedAt
+      };
+    }
+  }
+
+  const { data, model } = await generateExpectedQuestions({
+    question: cleanQ,
+    options: options && typeof options === 'object' ? options : {},
+    correctKey: safeKey,
+    shortExplanation,
+    unitTitle,
+    topicTitle,
+    language: safeLang
+  });
+
+  const qHash = makeQuestionHash(cleanQ);
+  db.prepare(
+    `INSERT INTO teacher_expected_questions (
+      cache_key, question_id, question_hash, language, has_world_data, world_note,
+      payload_json, model, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+    ON CONFLICT(cache_key) DO UPDATE SET
+      has_world_data = excluded.has_world_data,
+      world_note = excluded.world_note,
+      payload_json = excluded.payload_json,
+      model = excluded.model,
+      updated_at = datetime('now')`
+  ).run(
+    cacheKey,
+    String(questionId || '').trim().slice(0, 120),
+    qHash,
+    safeLang,
+    data.hasWorldLevelData ? 1 : 0,
+    String(data.worldToRegionalNote || '').slice(0, 500),
+    JSON.stringify(data.questions || []),
+    model
+  );
+
+  return {
+    expectedKey: cacheKey,
+    language: safeLang,
+    cached: false,
+    savedInDb: true,
+    storageMode: 'sqlite',
+    model,
+    hasWorldLevelData: Boolean(data.hasWorldLevelData),
+    worldToRegionalNote: data.worldToRegionalNote || '',
+    questions: data.questions || [],
+    savedAt: new Date().toISOString()
   };
 }

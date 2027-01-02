@@ -23,6 +23,8 @@ import ExamScratchpad from '../components/ExamScratchpad';
 import { TeacherExplainBox } from '../components/TeacherExplanationView.jsx';
 import { recordMistake } from '../utils/mistakeNotebook';
 import { getNoteDeepLink } from '../utils/yctNotesMap';
+import { YctPdfCropBlock, PdfPagePreviewModal, resolveSourcePdf } from '../components/YctQuestionEnhancers';
+import { PyqPdfCropBlock, PyqPdfPageModal } from '../components/PyqPdfEnhancers';
 import { addTrap, saveMockPostMortem } from '../utils/studyExtras';
 import { getLocalDateKey } from '../utils/studyGoals';
 
@@ -60,6 +62,8 @@ export default function ExamRunnerPage() {
   const [reviewFilter, setReviewFilter] = useState('all');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
+  const [yctPdfModal, setYctPdfModal] = useState(null);
+  const [pyqPdfModal, setPyqPdfModal] = useState(null);
   const [strictMode, setStrictMode] = useState(false);
 
   const latestRef = useRef({
@@ -265,7 +269,17 @@ export default function ExamRunnerPage() {
             selectedOption: chosen,
             explanation: item.explanation || '',
             bookPart: item.bookPart || item.sourceLabel || '',
-            page: item.yctPage || item.sources?.[0]?.pdf_page || null
+            page: item.yctPage || item.sources?.[0]?.pdf_page || null,
+            volume: item.volume || '',
+            yctNumber: item.yctNumber ?? null,
+            paperSlug: item.paperSlug || item.sources?.[0]?.paperSlug || '',
+            driveFileId: item.driveFileId || item.sources?.[0]?.driveFileId || '',
+            sourcePdf: item.sourcePdf || item.sources?.[0]?.source_pdf || '',
+            pdfPage: item.pdfPage ?? item.sources?.[0]?.pdf_page ?? null,
+            questionNumber: item.questionNumber ?? item.sources?.[0]?.question_number ?? null,
+            y0: item.y0 ?? item.sources?.[0]?.y0 ?? null,
+            y1: item.y1 ?? item.sources?.[0]?.y1 ?? null,
+            sources: item.sources || null
           });
           syncedMistakes += 1;
         }
@@ -527,6 +541,51 @@ export default function ExamRunnerPage() {
                       )}
                     </div>
                     <MathText text={q.explanation} />
+                    {q.kind === 'yct' && q.yctPage && (
+                      <YctPdfCropBlock
+                        q={{
+                          id: q.id,
+                          volume: q.volume || 'Vol-I',
+                          page: q.yctPage,
+                          yctNumber: q.yctNumber,
+                          question: q.questionText
+                        }}
+                        part="answer"
+                        autoOpen={false}
+                        onOpenFullPage={(yq) => {
+                          const src = resolveSourcePdf(yq.volume);
+                          setYctPdfModal({
+                            title: src.title,
+                            volumeKey: src.volumeKey,
+                            totalPages: src.totalPages,
+                            previewUrl: src.previewUrl,
+                            viewUrl: src.viewUrl,
+                            page: yq.page,
+                            yctNumber: yq.yctNumber
+                          });
+                        }}
+                      />
+                    )}
+                    {(q.kind === 'pyq' || q.kind === 'extra_pyq') &&
+                      (q.sources?.[0] || q.paperSlug || q.pdfPage) && (
+                        <PyqPdfCropBlock
+                          source={
+                            q.sources?.[0] || {
+                              paperSlug: q.paperSlug,
+                              driveFileId: q.driveFileId,
+                              source_pdf: q.sourcePdf,
+                              pdf_page: q.pdfPage,
+                              question_number: q.questionNumber,
+                              y0: q.y0,
+                              y1: q.y1
+                            }
+                          }
+                          autoOpen={false}
+                          variant="answer"
+                          label="Original Scanned Question Crop"
+                          onOpenFullPage={(payload) => setPyqPdfModal(payload)}
+                        />
+                      )}
                     <TeacherExplainBox
                       q={{
                         id: `${q.kind || 'exam'}-${q.id}`,
@@ -543,6 +602,8 @@ export default function ExamRunnerPage() {
             })}
           </div>
         </section>
+        {yctPdfModal && <PdfPagePreviewModal modal={yctPdfModal} onClose={() => setYctPdfModal(null)} />}
+        {pyqPdfModal && <PyqPdfPageModal modal={pyqPdfModal} onClose={() => setPyqPdfModal(null)} />}
       </div>
     );
   }

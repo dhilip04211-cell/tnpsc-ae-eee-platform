@@ -59,37 +59,121 @@ const UNICODE_TO_TEX = [
   [/²/g, '^2'],
   [/³/g, '^3'],
   [/⁴/g, '^4'],
-  [/⁻/g, '^-']
+  [/⁵/g, '^5'],
+  [/⁶/g, '^6'],
+  [/⁷/g, '^7'],
+  [/⁸/g, '^8'],
+  [/⁹/g, '^9'],
+  [/⁻/g, '^-'],
+  [/⁺/g, '^+']
 ];
 
+const LATEX_CMD_RE = /\\(frac|dfrac|tfrac|sqrt|sum|int|oint|prod|lim|left|right|text|mathrm|mathbf|mathit|overline|underline|hat|vec|bar|dot|ddot|times|cdot|div|pm|mp|Omega|omega|Phi|phi|varphi|theta|alpha|beta|gamma|delta|Delta|varepsilon|epsilon|mu|pi|eta|rho|sigma|Sigma|tau|lambda|Lambda|le|ge|neq|approx|equiv|propto|infty|angle|circ|sin|cos|tan|cot|sec|csc|log|ln|exp|max|min|begin|end|Rightarrow|Leftrightarrow|rightarrow|leftarrow|to|implies|partial|nabla)\b/;
+
 /**
- * Converts plain Unicode textbook math strings (like legacy saved formulas:
- * `N_s = 120f/P`, `Z = √(R² + X²)`, `Φ = B·A`) into clean KaTeX LaTeX.
- * Leaves genuine LaTeX (containing backslashes like \frac or \sqrt) untouched.
+ * Balances unmatched `{` / `}` braces so KaTeX never throws raw red fallback text
+ * when an LLM omits or adds one trailing brace in a derivation.
+ */
+function balanceBraces(tex) {
+  let depth = 0;
+  let out = '';
+  for (let i = 0; i < tex.length; i++) {
+    const ch = tex[i];
+    if (ch === '\\' && (tex[i + 1] === '{' || tex[i + 1] === '}')) {
+      out += tex[i] + tex[i + 1];
+      i++;
+      continue;
+    }
+    if (ch === '{') {
+      depth++;
+      out += ch;
+    } else if (ch === '}') {
+      if (depth > 0) {
+        depth--;
+        out += ch;
+      }
+      // silently drop stray closing brace
+    } else {
+      out += ch;
+    }
+  }
+  if (depth > 0) out += '}'.repeat(depth);
+  return out;
+}
+
+/**
+ * Detects whether a prose snippet contains naked LaTeX commands without `$` delimiters.
+ */
+export function containsNakedLatex(str) {
+  if (!str) return false;
+  return LATEX_CMD_RE.test(str);
+}
+
+/**
+ * Converts plain Unicode textbook math strings, JSON-escaped LaTeX (`\\frac`),
+ * literal `\n` inside derivations, `\[...\]` / `\(...\)`, and multi-line derivations
+ * into crisp KaTeX LaTeX with notebook-quality alignment.
  */
 export function normalizeMathToLatex(raw) {
   let s = String(raw ?? '').trim();
   if (!s) return '';
 
-  // Strip surrounding $$...$$ or $...$
-  if (s.startsWith('$$') && s.endsWith('$$')) {
-    s = s.slice(2, -2).trim();
-  } else if (s.startsWith('$') && s.endsWith('$')) {
-    s = s.slice(1, -1).trim();
-  }
+  // Strip surrounding $$...$$, \[...\], \(...\), or $...$
+  if (s.startsWith('$$') && s.endsWith('$$')) s = s.slice(2, -2).trim();
+  else if (s.startsWith('\\[') && s.endsWith('\\]')) s = s.slice(2, -2).trim();
+  else if (s.startsWith('\\(') && s.endsWith('\\)')) s = s.slice(2, -2).trim();
+  else if (s.startsWith('$') && s.endsWith('$')) s = s.slice(1, -1).trim();
 
-  // Normalize unescaped doubled backslashes from JSON-like output only if clearly doubled command
+  // Fix JSON double-escaped LaTeX commands (e.g., \\frac -> \frac, \\text -> \text)
+  // while preserving row breaks `\\` followed by whitespace/newline in aligned/matrix envs
   s = s.replace(/\\\\([a-zA-Z]+)/g, '\\$1');
+  // Fix accidental literal `\n` string outside \neq / \nabla / \nu
+  s = s.replace(/\\n(?![a-zA-Z])/g, '\n');
+  // Fix accidentally eaten commands like `\t` + `imes` -> `\times`, `\r` + `ight` -> `\right`
+  s = s.replace(/\t(imes|heta|ext|o|au)\b/g, '\\t$1');
+  s = s.replace(/\r(ight|ho|angle)\b/g, '\\r$1');
+  s = s.replace(/\f(rac|orall)\b/g, '\\f$1');
 
-  const alreadyLatex = /\\(frac|sqrt|sum|int|left|right|text|mathrm|mathbf|overline|hat|vec|bar|times|cdot|Omega|Phi|phi|omega|theta|alpha|beta|gamma|delta|Delta|mu|pi|eta|rho|sigma|tau|le|ge|neq|approx|propto|angle|circ)\b/.test(s);
+  // Fix dangling `\frac` spacing like `\frac 1 2` is ok, keep valid commands intact
+  const alreadyLatex = LATEX_CMD_RE.test(s);
 
   // Convert √(...) or √x even in mixed strings
   s = s.replace(/√\s*\(([^()]+)\)/g, '\\sqrt{$1}');
   s = s.replace(/√\s*([A-Za-z0-9]+)/g, '\\sqrt{$1}');
 
+  // Normalize Unicode math symbols & super/subscripts
+  // First collapse multi-char Unicode superscripts like ⁻³ -> ^{-3}
+  const supChars = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-', '⁺': '+' };
+  s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]{2,}/g, (m) => `^{${m.split('').map((c) => supChars[c]).join('')}}`);
   for (const [re, rep] of UNICODE_TO_TEX) {
     s = s.replace(re, rep);
   }
+  // Collapse multi-char `^-3` if produced earlier
+  s = s.replace(/\^-([0-9]+)/g, '^{-$1}');
+
+  // Fix multi-line derivation equations (lines separated by \n without an explicit environment)
+  if (!/\\begin\{/.test(s) && s.includes('\n')) {
+    const eqLines = s
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (eqLines.length > 1) {
+      const alignedRows = eqLines.map((ln) => {
+        if (ln.includes('&')) return ln;
+        const eqIdx = ln.indexOf('=');
+        if (eqIdx > 0 && eqIdx < ln.length - 1 && !ln.slice(0, eqIdx).includes('=>')) {
+          return `${ln.slice(0, eqIdx).trim()} &= ${ln.slice(eqIdx + 1).trim()}`;
+        }
+        return `&${ln}`;
+      });
+      s = `\\begin{aligned}${alignedRows.join(' \\\\ ')}\\end{aligned}`;
+    } else {
+      s = eqLines[0] || '';
+    }
+  }
+
+  // Clean dangling backslashes at end of string
+  s = s.replace(/\\+\s*$/, '').trim();
 
   if (!alreadyLatex) {
     // Convert simple variable subscripts like N_s or V_rms -> N_{s}, V_{rms}
@@ -97,9 +181,10 @@ export function normalizeMathToLatex(raw) {
     // Convert plain simple fractions like (120f)/(P) or 120f/P when no spaces inside parts
     s = s.replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
     s = s.replace(/\b([0-9]*[A-Za-z\\{}^_]+)\s*\/\s*([0-9]*[A-Za-z\\{}^_]+)\b/g, (m, a, b) => {
-      // Avoid breaking units like rev/min or km/h or text words like AC/DC
-      if (/^(rev|min|sec|rad|km|hr|h|m|cm|mm|kg|g|W|kW|MW|AC|DC|RMS|rms|avg|and|or|per)$/i.test(a) &&
-          /^(min|sec|s|hr|h|m|cm|mm|DC|AC|Hz|m²|m2)$/i.test(b)) {
+      if (
+        /^(rev|min|sec|rad|km|hr|h|m|cm|mm|kg|g|W|kW|MW|AC|DC|RMS|rms|avg|and|or|per)$/i.test(a) &&
+        /^(min|sec|s|hr|h|m|cm|mm|DC|AC|Hz|m²|m2)$/i.test(b)
+      ) {
         return `${a}/${b}`;
       }
       if (/^[A-Za-z]{4,}$/.test(a) && /^[A-Za-z]{4,}$/.test(b)) {
@@ -111,7 +196,7 @@ export function normalizeMathToLatex(raw) {
     s = s.replace(/(?<!\\)\b(sin|cos|tan|cot|sec|csc|log|ln|max|min)\b/g, '\\$1');
   }
 
-  return s.trim();
+  return balanceBraces(s).trim();
 }
 
 export function renderLatexToHtml(latex, displayMode = false) {
@@ -130,28 +215,64 @@ export function renderLatexToHtml(latex, displayMode = false) {
   }
 }
 
+const NAKED_INLINE_TEX_RE = /(\\(?:frac|dfrac|tfrac)\{[^{}]*\}\{[^{}]*\}|\\sqrt(?:\[[^\]]*\])?\{[^{}]*\}|\\text\{[^{}]*\}(?:\^\{[^{}]*\}|\^-?[0-9]+)?|\\mathrm\{[^{}]*\}(?:\^\{[^{}]*\}|\^-?[0-9]+)?|\\(?:Omega|omega|Phi|phi|varphi|theta|alpha|beta|gamma|delta|Delta|varepsilon|mu|pi|eta|rho|sigma|Sigma|tau|lambda|Lambda|le|ge|neq|approx|equiv|propto|infty|times|cdot|div|pm|mp|angle|circ|Rightarrow|Leftrightarrow|rightarrow|leftarrow))/g;
+
+function renderPlainWithNakedTex(segment, baseKey) {
+  if (!segment || !segment.includes('\\')) return segment;
+  const out = [];
+  let last = 0;
+  let k = baseKey;
+  let m;
+  NAKED_INLINE_TEX_RE.lastIndex = 0;
+  while ((m = NAKED_INLINE_TEX_RE.exec(segment)) !== null) {
+    if (m.index > last) {
+      out.push(<React.Fragment key={`p${k++}`}>{segment.slice(last, m.index)}</React.Fragment>);
+    }
+    const html = renderLatexToHtml(m[0], false);
+    if (html) {
+      out.push(<span key={`x${k++}`} className="tchr-katex-inline" dangerouslySetInnerHTML={{ __html: html }} />);
+    } else {
+      out.push(<React.Fragment key={`f${k++}`}>{m[0]}</React.Fragment>);
+    }
+    last = NAKED_INLINE_TEX_RE.lastIndex;
+  }
+  if (last < segment.length) {
+    out.push(<React.Fragment key={`e${k++}`}>{segment.slice(last)}</React.Fragment>);
+  }
+  return out.length ? out : segment;
+}
+
 /**
  * Clean inline math + bold text renderer for prose paragraphs, tables, steps, and chips.
- * Supports $$...$$, $...$, **bold**, and `code`.
+ * Supports $$...$$, \[...\], \(...\), $...$, **bold**, `code`, and naked LaTeX tokens.
  */
 export function MathInline({ text, className = '' }) {
   const str = String(text ?? '');
   if (!str) return null;
 
   const nodes = useMemo(() => {
+    const cleaned = str.replace(/\\n(?![a-zA-Z])/g, '\n');
     const parts = [];
-    const regex = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\*\*[^*]+\*\*|`[^`]+`)/g;
+    const regex = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$|\*\*[^*]+\*\*|`[^`]+`)/g;
     let lastIdx = 0;
     let match;
     let key = 0;
 
-    while ((match = regex.exec(str)) !== null) {
+    while ((match = regex.exec(cleaned)) !== null) {
       if (match.index > lastIdx) {
-        parts.push(<React.Fragment key={key++}>{str.slice(lastIdx, match.index)}</React.Fragment>);
+        parts.push(
+          <React.Fragment key={key++}>
+            {renderPlainWithNakedTex(cleaned.slice(lastIdx, match.index), key * 100)}
+          </React.Fragment>
+        );
       }
       const token = match[0];
-      if (token.startsWith('$$') && token.endsWith('$$')) {
-        const html = renderLatexToHtml(token.slice(2, -2).trim(), true);
+      if (
+        (token.startsWith('$$') && token.endsWith('$$')) ||
+        (token.startsWith('\\[') && token.endsWith('\\]'))
+      ) {
+        const inner = token.slice(2, -2).trim();
+        const html = renderLatexToHtml(inner, true);
         parts.push(
           html ? (
             <span
@@ -160,11 +281,14 @@ export function MathInline({ text, className = '' }) {
               dangerouslySetInnerHTML={{ __html: html }}
             />
           ) : (
-            <span key={key++} className="tchr-math-fallback">{token.slice(2, -2).trim()}</span>
+            <span key={key++} className="tchr-math-fallback">{inner}</span>
           )
         );
-      } else if (token.startsWith('$') && token.endsWith('$')) {
-        const raw = token.slice(1, -1).trim();
+      } else if (
+        (token.startsWith('$') && token.endsWith('$')) ||
+        (token.startsWith('\\(') && token.endsWith('\\)'))
+      ) {
+        const raw = token.startsWith('\\(') ? token.slice(2, -2).trim() : token.slice(1, -1).trim();
         const html = renderLatexToHtml(raw, false);
         parts.push(
           html ? (
@@ -185,8 +309,12 @@ export function MathInline({ text, className = '' }) {
       lastIdx = regex.lastIndex;
     }
 
-    if (lastIdx < str.length) {
-      parts.push(<React.Fragment key={key++}>{str.slice(lastIdx)}</React.Fragment>);
+    if (lastIdx < cleaned.length) {
+      parts.push(
+        <React.Fragment key={key++}>
+          {renderPlainWithNakedTex(cleaned.slice(lastIdx), key * 100)}
+        </React.Fragment>
+      );
     }
     return parts;
   }, [str]);
@@ -214,24 +342,34 @@ export function MathSymbol({ symbol }) {
  */
 export function MathUnit({ unit }) {
   const raw = String(unit ?? '').trim();
-  const hasTexOrExp = Boolean(raw && raw !== '—' && raw !== '-' && !raw.includes('$') && /\\[a-zA-Z]+|\^|_|\{|\}/.test(raw));
+  const normalized = useMemo(() => {
+    if (!raw || raw === '—' || raw === '-') return '';
+    return raw.replace(/\\\\([a-zA-Z]+)/g, '\\$1').replace(/^\$|\$$/g, '').trim();
+  }, [raw]);
+
+  const hasTexOrExp = Boolean(normalized && /\\[a-zA-Z]+|\^|_|\{|\}/.test(normalized));
   const html = useMemo(() => {
     if (!hasTexOrExp) return '';
-    let tex = raw.replace(/\\\\([a-zA-Z]+)/g, '\\$1');
+    let tex = normalized;
     if (!/\\(text|mathrm|operatorname)\s*\{/.test(tex) && !/\\(Omega|mu|pi|phi|theta|omega|alpha|beta|Delta)/.test(tex)) {
       tex = tex.replace(/\b([A-Za-z]{2,})\b/g, '\\mathrm{$1}');
     }
     return renderLatexToHtml(tex, false);
-  }, [raw, hasTexOrExp]);
+  }, [normalized, hasTexOrExp]);
 
   if (!raw || raw === '—' || raw === '-') return <span>—</span>;
-  if (raw.includes('$')) {
-    return <MathInline text={raw} className="tchr-unit-inline" />;
-  }
   if (hasTexOrExp && html) {
     return <span className="tchr-unit-katex" dangerouslySetInnerHTML={{ __html: html }} />;
   }
-  return <span className="tchr-unit-plain">{raw}</span>;
+  // Safe readable Unicode fallback if KaTeX wasn't needed or failed
+  const supMap = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', '+': '⁺' };
+  const pretty = normalized
+    .replace(/\\(?:text|mathrm|operatorname)\s*\{([^{}]+)\}/g, '$1')
+    .replace(/\^\{([0-9+-]+)\}/g, (_, e) => e.split('').map((c) => supMap[c] || c).join(''))
+    .replace(/\^(-?[0-9]+)/g, (_, e) => e.split('').map((c) => supMap[c] || c).join(''))
+    .replace(/\\Omega\b/g, 'Ω')
+    .replace(/\\mu\b/g, 'µ');
+  return <span className="tchr-unit-plain">{pretty}</span>;
 }
 
 /**

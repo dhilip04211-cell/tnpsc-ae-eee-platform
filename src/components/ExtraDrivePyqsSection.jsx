@@ -128,48 +128,31 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
     setLoading(true);
     setLoadError('');
 
-    const fetchJsonSafe = async (targetUrl, cacheMode = 'no-cache') => {
-      const r = await fetch(targetUrl, { cache: cacheMode });
-      if (!r.ok) return null;
-      const ct = (r.headers.get('content-type') || '').toLowerCase();
-      const txt = await r.text();
-      if (!ct.includes('application/json') && !txt.trim().startsWith('{')) {
-        return null;
-      }
-      try {
-        return JSON.parse(txt);
-      } catch {
-        return null;
-      }
-    };
-
-    (async () => {
-      let json = null;
-      if (isApiAvailable()) {
-        json = await fetchJsonSafe(`${getApiBase()}/pyq/extra`, 'no-store').catch(() => null);
-      }
-      if (!json || !Array.isArray(json.questions) || json.questions.length === 0) {
-        json = await fetchJsonSafe('/data/tnpsc-extra-pyqs.json', 'no-cache').catch(() => null);
-      }
-      if (!json || !Array.isArray(json.questions) || json.questions.length === 0) {
-        json = await fetchJsonSafe(`/data/tnpsc-extra-pyqs.json?v=${Date.now()}`, 'reload').catch(() => null);
-      }
-      if (!active) return;
-      if (json && Array.isArray(json.questions) && json.questions.length > 0) {
-        setData({
-          generatedAt: json.generatedAt || null,
-          papers: json.papers && !Array.isArray(json.papers) ? json.papers : {},
-          unmatchedPapers:
-            json.unmatchedPapers && !Array.isArray(json.unmatchedPapers) ? json.unmatchedPapers : {},
-          questions: json.questions
-        });
-      } else {
+    import('../utils/extraPyqLoader')
+      .then(({ loadExtraDrivePyqs }) => loadExtraDrivePyqs({ forceRefresh: reloadTick > 0 }))
+      .then((json) => {
+        if (!active) return;
+        if (json && Array.isArray(json.questions) && json.questions.length > 0) {
+          setData({
+            generatedAt: json.generatedAt || null,
+            papers: json.papers && !Array.isArray(json.papers) ? json.papers : {},
+            unmatchedPapers:
+              json.unmatchedPapers && !Array.isArray(json.unmatchedPapers) ? json.unmatchedPapers : {},
+            questions: json.questions
+          });
+        } else {
+          setData({ generatedAt: null, papers: {}, unmatchedPapers: {}, questions: [] });
+          setLoadError('Could not load extracted Drive PYQ bank. Check your connection and tap Retry.');
+        }
+      })
+      .catch(() => {
+        if (!active) return;
         setData({ generatedAt: null, papers: {}, unmatchedPapers: {}, questions: [] });
         setLoadError('Could not load extracted Drive PYQ bank. Check your connection and tap Retry.');
-      }
-    })().finally(() => {
-      if (active) setLoading(false);
-    });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     return () => {
       active = false;
@@ -270,7 +253,14 @@ export default function ExtraDrivePyqsSection({ units = [] }) {
         options: item.options || {},
         correctOption: answerKey,
         selectedOption: optKey,
-        explanation: item.explanation || ''
+        explanation: item.explanation || '',
+        paperSlug: item.paperSlug || '',
+        driveFileId: item.driveFileId || '',
+        sourcePdf: item.sourcePdf || '',
+        pdfPage: item.pdfPage ?? null,
+        questionNumber: item.questionNumber ?? null,
+        y0: item.y0 ?? null,
+        y1: item.y1 ?? null
       });
     }
   };

@@ -78,7 +78,8 @@ export default function PyqCard({
           options: pyq.options || {},
           correctOption: res.correctOption || pyq.verifiedAnswer || '',
           selectedOption: optKey,
-          explanation: res.explanation || pyq.explanation || ''
+          explanation: res.explanation || pyq.explanation || '',
+          sources: pyq.sources || null
         });
       }
       onStatusChange?.({

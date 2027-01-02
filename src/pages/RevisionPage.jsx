@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   RotateCcw,
@@ -19,6 +19,10 @@ import PyqCard from '../components/PyqCard';
 import YctNotesPanel from '../components/YctNotesPanel';
 import FormulaFlashcards from '../components/FormulaFlashcards';
 import { getNoteDeepLink } from '../utils/yctNotesMap';
+import { getActiveAccountUid } from '../utils/accountStorage';
+import { YctPdfCropBlock, PdfPagePreviewModal, resolveSourcePdf } from '../components/YctQuestionEnhancers';
+import { PyqPdfCropBlock, PyqPdfPageModal } from '../components/PyqPdfEnhancers';
+import { TeacherExplainBox } from '../components/TeacherExplanationView.jsx';
 import {
   loadMistakesStore,
   recordMistake,
@@ -26,7 +30,9 @@ import {
   removeMistake,
   getStageLabel,
   getReviewCountdownLabel,
+  getEffectiveNextReviewAt,
   isMistakeMastered,
+  isMistakeLearning,
   isMistakeDue,
   MASTERED_STREAK_TARGET
 } from '../utils/mistakeNotebook';
@@ -38,6 +44,9 @@ export default function RevisionPage() {
   const [serverMistakes, setServerMistakes] = useState([]);
   const [localMistakes, setLocalMistakes] = useState(() => loadMistakesStore().items || {});
   const [removedMistakes, setRemovedMistakes] = useState(() => loadMistakesStore().removedKeys || {});
+  const [filterMistakeKeys, setFilterMistakeKeys] = useState(null); // frozen key order while retrying on active filter
+  const [focusDeckKeys, setFocusDeckKeys] = useState(null); // frozen key order while stepping through Focus Deck
+  const activeUidRef = useRef(getActiveAccountUid());
   const [selectedTopicIds, setSelectedTopicIds] = useState([]);
   const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'topics');
   const [formulaViewMode, setFormulaViewMode] = useState('flashcards'); // 'sheet' | 'flashcards'
@@ -50,6 +59,8 @@ export default function RevisionPage() {
   const [creatingRetest, setCreatingRetest] = useState(false);
   const [retestError, setRetestError] = useState('');
   const [showTopicPicker, setShowTopicPicker] = useState(false);
+  const [yctPdfModal, setYctPdfModal] = useState(null);
+  const [pyqPdfModal, setPyqPdfModal] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const loadRevision = (topicIds = selectedTopicIds) => {
@@ -83,13 +94,30 @@ export default function RevisionPage() {
     loadRevision([]);
     const refreshMistakesLocal = () => {
       const ms = loadMistakesStore();
-      setLocalMistakes(ms.items || {});
-      setRemovedMistakes(ms.removedKeys || {});
+      const nextItems = ms.items || {};
+      const nextRemoved = ms.removedKeys || {};
+      setLocalMistakes((prev) => (JSON.stringify(prev) === JSON.stringify(nextItems) ? prev : nextItems));
+      setRemovedMistakes((prev) => (JSON.stringify(prev) === JSON.stringify(nextRemoved) ? prev : nextRemoved));
     };
-    const onSwitch = () => {
-      setSelectedTopicIds([]);
-      setRetryState({});
-      loadRevision([]);
+    const onSwitch = (event) => {
+      const nextUid = String(event?.detail?.uid ?? getActiveAccountUid());
+      const explicitChange = event?.detail?.isAccountChange;
+      const prevUid = activeUidRef.current;
+      const isRealAccountSwitch =
+        explicitChange === true ||
+        (explicitChange !== false &&
+          Boolean((prevUid && nextUid && prevUid !== nextUid) || (prevUid && !nextUid)));
+      activeUidRef.current = nextUid;
+      if (isRealAccountSwitch) {
+        setSelectedTopicIds([]);
+        setRetryState({});
+        setFilterMistakeKeys(null);
+        setFocusDeckKeys(null);
+        setFocusIndex(0);
+        loadRevision([]);
+      } else {
+        refreshMistakesLocal();
+      }
     };
     const onStateChange = (e) => {
       if (e?.detail?.kind === 'mistakes' || e?.detail?.kind === 'restore') {
@@ -146,6 +174,7 @@ export default function RevisionPage() {
           return;
         }
       }
+      const firstSrc = Array.isArray(m.sources) && m.sources.length > 0 ? m.sources[0] : null;
       if (existing) {
         map.set(key, {
           ...existing,
@@ -155,6 +184,14 @@ export default function RevisionPage() {
           explanation: existing.explanation || m.explanation || '',
           topicTitle: existing.topicTitle || m.topicTitle || m.topic_title || '',
           unitNumber: existing.unitNumber || m.unitNumber || m.unit_number || null,
+          paperSlug: existing.paperSlug || firstSrc?.paperSlug || '',
+          driveFileId: existing.driveFileId || firstSrc?.driveFileId || '',
+          sourcePdf: existing.sourcePdf || firstSrc?.source_pdf || '',
+          pdfPage: existing.pdfPage ?? firstSrc?.pdf_page ?? null,
+          questionNumber: existing.questionNumber ?? firstSrc?.question_number ?? null,
+          y0: existing.y0 ?? firstSrc?.y0 ?? null,
+          y1: existing.y1 ?? firstSrc?.y1 ?? null,
+          sources: existing.sources || m.sources || null,
           sourceLabel: m.sourceLabel || (source === 'pyq' ? 'Official PYQ' : 'Generated Practice'),
           serverKind: source
         });
@@ -171,6 +208,15 @@ export default function RevisionPage() {
           correctOption: m.verifiedAnswer || m.correctOption || '',
           lastSelectedOption: m.latestAttempt?.selected_option || '',
           explanation: m.explanation || '',
+          page: firstSrc?.pdf_page ?? null,
+          paperSlug: firstSrc?.paperSlug || '',
+          driveFileId: firstSrc?.driveFileId || '',
+          sourcePdf: firstSrc?.source_pdf || '',
+          pdfPage: firstSrc?.pdf_page ?? null,
+          questionNumber: firstSrc?.question_number ?? null,
+          y0: firstSrc?.y0 ?? null,
+          y1: firstSrc?.y1 ?? null,
+          sources: m.sources || null,
           stage: 0,
           wrongCount: 1,
           correctStreak: 0,
@@ -181,29 +227,46 @@ export default function RevisionPage() {
       }
     });
 
-    return Array.from(map.values()).sort((a, b) => (a.nextReviewAt || 0) - (b.nextReviewAt || 0));
+    return Array.from(map.values()).sort(
+      (a, b) => getEffectiveNextReviewAt(a) - getEffectiveNextReviewAt(b)
+    );
   }, [localMistakes, removedMistakes, serverMistakes]);
 
   const mistakeCounts = useMemo(() => {
     const now = Date.now();
+    const newDue = unifiedMistakes.filter(m => !isMistakeMastered(m) && !isMistakeLearning(m)).length;
+    const learningItems = unifiedMistakes.filter(m => isMistakeLearning(m));
+    const learningDue = learningItems.filter(m => isMistakeDue(m, now)).length;
+    const learningScheduled = learningItems.length - learningDue;
     return {
       all: unifiedMistakes.length,
       due: unifiedMistakes.filter(m => !isMistakeMastered(m) && isMistakeDue(m, now)).length,
-      upcoming: unifiedMistakes.filter(m => !isMistakeMastered(m) && !isMistakeDue(m, now)).length,
+      newDue,
+      learningDue,
+      learningScheduled,
+      upcoming: learningItems.length,
       mastered: unifiedMistakes.filter(m => isMistakeMastered(m)).length
     };
   }, [unifiedMistakes]);
 
+  const matchesMistakeFilter = (m, stageFilter, sourceFilter, now) => {
+    if (sourceFilter !== 'all' && m.source !== sourceFilter) return false;
+    if (stageFilter === 'due') return !isMistakeMastered(m) && isMistakeDue(m, now);
+    if (stageFilter === 'upcoming') return isMistakeLearning(m);
+    if (stageFilter === 'mastered') return isMistakeMastered(m);
+    return true;
+  };
+
   const filteredMistakes = useMemo(() => {
     const now = Date.now();
-    return unifiedMistakes.filter((m) => {
-      if (mistakeSourceFilter !== 'all' && m.source !== mistakeSourceFilter) return false;
-      if (mistakeStageFilter === 'due') return !isMistakeMastered(m) && isMistakeDue(m, now);
-      if (mistakeStageFilter === 'upcoming') return !isMistakeMastered(m) && !isMistakeDue(m, now);
-      if (mistakeStageFilter === 'mastered') return isMistakeMastered(m);
-      return true;
-    });
-  }, [unifiedMistakes, mistakeStageFilter, mistakeSourceFilter]);
+    if (filterMistakeKeys && mistakeStageFilter !== 'all') {
+      const byKey = new Map(unifiedMistakes.map((m) => [m.key, m]));
+      return filterMistakeKeys
+        .map((k) => byKey.get(k))
+        .filter((m) => Boolean(m) && (mistakeSourceFilter === 'all' || m.source === mistakeSourceFilter));
+    }
+    return unifiedMistakes.filter((m) => matchesMistakeFilter(m, mistakeStageFilter, mistakeSourceFilter, now));
+  }, [unifiedMistakes, mistakeStageFilter, mistakeSourceFilter, filterMistakeKeys]);
 
   const dueQueue = useMemo(() => {
     const now = Date.now();
@@ -227,9 +290,33 @@ export default function RevisionPage() {
         selectedOption: item.lastSelectedOption || optionKey,
         explanation: item.explanation,
         bookPart: item.bookPart,
-        page: item.page
+        page: item.page,
+        volume: item.volume,
+        yctNumber: item.yctNumber,
+        paperSlug: item.paperSlug,
+        driveFileId: item.driveFileId,
+        sourcePdf: item.sourcePdf,
+        pdfPage: item.pdfPage,
+        questionNumber: item.questionNumber,
+        y0: item.y0,
+        y1: item.y1,
+        sources: item.sources
       });
     }
+    // Snapshot current visible keys before updating state so the retried card stays visible with feedback
+    if (focusMode && !focusDeckKeys) {
+      const baseDeck = dueQueue.length > 0 ? dueQueue : filteredMistakes;
+      setFocusDeckKeys(baseDeck.map((m) => m.key));
+    }
+    if (!filterMistakeKeys && mistakeStageFilter !== 'all') {
+      const now = Date.now();
+      setFilterMistakeKeys(
+        unifiedMistakes
+          .filter((m) => matchesMistakeFilter(m, mistakeStageFilter, mistakeSourceFilter, now))
+          .map((m) => m.key)
+      );
+    }
+
     const updated = markMistakeReviewed(item.key, isCorrect);
     const ms = loadMistakesStore();
     setLocalMistakes(ms.items || {});
@@ -267,6 +354,7 @@ export default function RevisionPage() {
     const ms = loadMistakesStore();
     setLocalMistakes(ms.items || {});
     setRemovedMistakes(ms.removedKeys || {});
+    setFilterMistakeKeys((prev) => (prev ? prev.filter((k) => k !== key) : prev));
   };
 
   const handleLaunchMistakeRetest = async () => {
@@ -288,6 +376,87 @@ export default function RevisionPage() {
 
   if (loading && !data) return <div className="loading-state">Loading revision workspace...</div>;
   if (!data) return null;
+
+  const openYctModal = (yq) => {
+    const src = resolveSourcePdf(yq.volume);
+    setYctPdfModal({
+      title: src.title,
+      volumeKey: src.volumeKey,
+      totalPages: src.totalPages,
+      previewUrl: src.previewUrl,
+      viewUrl: src.viewUrl,
+      page: yq.page,
+      yctNumber: yq.yctNumber
+    });
+  };
+
+  const renderMistakeStudyExtras = (item, isAnswered) => {
+    const isYct = item.source === 'yct';
+    const isPyq = item.source === 'pyq' || item.source === 'extra_pyq';
+
+    // Smart legacy fallback for YCT items saved before volume/yctNumber were persisted
+    const guessedVol =
+      item.volume ||
+      (/vol[\s._-]*(?:ii|2)/i.test(String(item.bookPart || item.id || '')) ? 'Vol-II' : 'Vol-I');
+    const numMatch = String(item.id || '').match(/(\d+)$/);
+    const guessedYctNum = item.yctNumber ?? (isYct && numMatch ? Number(numMatch[1]) : null);
+    const hasYctCrop = isYct && Boolean(item.page);
+
+    const pyqSourceObj =
+      (Array.isArray(item.sources) && item.sources[0]) ||
+      (item.paperSlug || item.pdfPage || item.sourcePdf
+        ? {
+            paperSlug: item.paperSlug || '',
+            driveFileId: item.driveFileId || '',
+            source_pdf: item.sourcePdf || '',
+            pdf_page: item.pdfPage ?? item.page ?? null,
+            question_number: item.questionNumber ?? null,
+            y0: item.y0 ?? null,
+            y1: item.y1 ?? null
+          }
+        : null);
+    const hasPyqCrop = isPyq && Boolean(pyqSourceObj && (pyqSourceObj.paperSlug || pyqSourceObj.pdf_page || pyqSourceObj.source_pdf));
+
+    return (
+      <div className="mistake-study-extras">
+        {hasYctCrop && (
+          <YctPdfCropBlock
+            q={{
+              id: item.id,
+              volume: guessedVol,
+              page: item.page,
+              yctNumber: guessedYctNum,
+              question: item.questionText
+            }}
+            part="answer"
+            autoOpen={Boolean(isAnswered)}
+            onOpenFullPage={openYctModal}
+          />
+        )}
+        {hasPyqCrop && (
+          <PyqPdfCropBlock
+            source={pyqSourceObj}
+            autoOpen={Boolean(isAnswered)}
+            variant="answer"
+            label="Original Scanned Question Crop"
+            onOpenFullPage={(payload) => setPyqPdfModal(payload)}
+          />
+        )}
+        <TeacherExplainBox
+          q={{
+            id: `${item.source}-${item.id}`,
+            question: item.questionText,
+            options: item.options || {},
+            correctKey: item.correctOption || '',
+            explanation: item.explanation || '',
+            sourceLabel: item.bookPart || item.topicTitle || ''
+          }}
+          unitTitle={item.unitNumber ? `Unit ${item.unitNumber}` : ''}
+          topicTitle={item.topicTitle || ''}
+        />
+      </div>
+    );
+  };
 
   const {
     allTopics,
@@ -389,7 +558,9 @@ export default function RevisionPage() {
                 type="button"
                 className={`btn ${focusMode ? 'btn-secondary' : 'btn-primary'}`}
                 onClick={() => {
-                  setFocusMode((f) => !f);
+                  const next = !focusMode;
+                  setFocusMode(next);
+                  setFocusDeckKeys(next && dueQueue.length > 0 ? dueQueue.map((m) => m.key) : null);
                   setFocusIndex(0);
                 }}
               >
@@ -409,8 +580,18 @@ export default function RevisionPage() {
           </div>
 
           <div className="sr-stats-strip">
-            <div className="sr-stat-pill is-due"><strong>{mistakeCounts.due}</strong><span>Due Now</span></div>
-            <div className="sr-stat-pill is-learning"><strong>{mistakeCounts.upcoming}</strong><span>Learning</span></div>
+            <div className="sr-stat-pill is-due">
+              <strong>{mistakeCounts.due}</strong>
+              <span>
+                Due Now{mistakeCounts.learningDue > 0 ? ` (${mistakeCounts.newDue} new · ${mistakeCounts.learningDue} re-check)` : ''}
+              </span>
+            </div>
+            <div className="sr-stat-pill is-learning">
+              <strong>{mistakeCounts.upcoming}</strong>
+              <span>
+                Learning (1–2/3){mistakeCounts.learningDue > 0 ? ` · ${mistakeCounts.learningDue} ready` : ''}
+              </span>
+            </div>
             <div className="sr-stat-pill is-mastered"><strong>{mistakeCounts.mastered}</strong><span>Mastered (3/3)</span></div>
             <div className="sr-stat-pill"><strong>{focusSessionStats.reviewed}</strong><span>Reviewed Today</span></div>
           </div>
@@ -418,7 +599,12 @@ export default function RevisionPage() {
           {retestError && <div className="mistake-error-banner">{retestError}</div>}
 
           {focusMode ? (() => {
-            const deck = dueQueue.length > 0 ? dueQueue : filteredMistakes;
+            const byKey = new Map(unifiedMistakes.map((m) => [m.key, m]));
+            const deck = focusDeckKeys
+              ? focusDeckKeys.map((k) => byKey.get(k)).filter(Boolean)
+              : dueQueue.length > 0
+                ? dueQueue
+                : filteredMistakes;
             const safeIdx = Math.min(focusIndex, Math.max(0, deck.length - 1));
             const curItem = deck[safeIdx];
             if (!curItem) {
@@ -429,7 +615,14 @@ export default function RevisionPage() {
                   <p className="muted-text">
                     Session: {focusSessionStats.reviewed} reviewed · {focusSessionStats.correct} correct · {focusSessionStats.masteredNow} newly mastered.
                   </p>
-                  <button type="button" className="btn btn-primary" onClick={() => setFocusMode(false)}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setFocusDeckKeys(null);
+                      setFocusMode(false);
+                    }}
+                  >
                     Back to Full Notebook
                   </button>
                 </div>
@@ -497,6 +690,8 @@ export default function RevisionPage() {
                   </div>
                 )}
 
+                {renderMistakeStudyExtras(curItem, Boolean(retry?.answered))}
+
                 <div className="sr-focus-nav">
                   <button
                     type="button"
@@ -511,18 +706,34 @@ export default function RevisionPage() {
                       <FileText size={14} /> Unit {curItem.unitNumber} Notes
                     </Link>
                   )}
+                  {focusDeckKeys && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        setFilterMistakeKeys(null);
+                        setFocusDeckKeys(dueQueue.length > 0 ? dueQueue.map((m) => m.key) : null);
+                        setFocusIndex(0);
+                      }}
+                      title="Refresh queue with remaining due cards"
+                    >
+                      <RotateCcw size={14} /> Refresh Queue ({dueQueue.length})
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-primary"
                     onClick={() => {
                       if (safeIdx + 1 >= deck.length) {
+                        setFilterMistakeKeys(null);
+                        setFocusDeckKeys(dueQueue.length > 0 ? dueQueue.map((m) => m.key) : null);
                         setFocusIndex(0);
                       } else {
                         setFocusIndex((i) => i + 1);
                       }
                     }}
                   >
-                    {safeIdx + 1 >= deck.length ? 'Restart Queue' : 'Next Card'}
+                    {safeIdx + 1 >= deck.length ? (dueQueue.length > 0 ? 'Refresh Queue' : 'Finish Queue') : 'Next Card'}
                   </button>
                 </div>
               </div>
@@ -541,11 +752,24 @@ export default function RevisionPage() {
                       key={f.key}
                       type="button"
                       className={`chip-toggle ${mistakeStageFilter === f.key ? 'active' : ''}`}
-                      onClick={() => setMistakeStageFilter(f.key)}
+                      onClick={() => {
+                        setMistakeStageFilter(f.key);
+                        setFilterMistakeKeys(null);
+                      }}
                     >
                       {f.label}
                     </button>
                   ))}
+                  {filterMistakeKeys && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setFilterMistakeKeys(null)}
+                      title="Refresh this list with your updated statuses"
+                    >
+                      <RotateCcw size={13} /> Refresh List
+                    </button>
+                  )}
                 </div>
 
                 <div className="mistake-chip-group">
@@ -666,6 +890,8 @@ export default function RevisionPage() {
                             )}
                           </div>
                         )}
+
+                        {renderMistakeStudyExtras(item, Boolean(retry?.answered))}
 
                         {item.unitNumber && (
                           <div className="mistake-card-footer">
@@ -837,6 +1063,8 @@ export default function RevisionPage() {
       {activeTab === 'yct-notes' && (
         <YctNotesPanel />
       )}
+      {yctPdfModal && <PdfPagePreviewModal modal={yctPdfModal} onClose={() => setYctPdfModal(null)} />}
+      {pyqPdfModal && <PyqPdfPageModal modal={pyqPdfModal} onClose={() => setPyqPdfModal(null)} />}
     </div>
   );
 }

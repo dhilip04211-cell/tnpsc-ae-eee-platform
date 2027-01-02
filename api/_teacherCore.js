@@ -2,7 +2,14 @@ import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 
 export const TEACHER_MODEL = process.env.GEMINI_TEACHER_MODEL || 'gemini-3.5-flash-lite';
-export const CACHE_VERSION = 'v3-textbook-math';
+export const CACHE_VERSION = 'v4-multilang-math';
+
+export function normalizeTeacherLanguage(lang) {
+  const raw = String(lang || '').toLowerCase().trim();
+  if (raw === 'ta' || raw === 'tamil') return 'ta';
+  if (raw === 'ta-en' || raw === 'tanglish' || raw === 'ta+en') return 'ta-en';
+  return 'en';
+}
 
 export function hasValidGeminiKey() {
   const key = String(process.env.GEMINI_API_KEY || '').trim();
@@ -283,6 +290,88 @@ export const DOUBT_SCHEMA = {
   required: ['directAnswer', 'originExplanation', 'formulaOrRule', 'variables', 'keyPoints', 'miniTable', 'takeaway']
 };
 
+export const EXPECTED_SCHEMA = {
+  type: 'object',
+  properties: {
+    hasWorldLevelData: {
+      type: 'boolean',
+      description: 'True if the source question involves world/global statistics, rankings, energy capacity, standards, records, policies, or international bodies.'
+    },
+    worldToRegionalNote: {
+      type: 'string',
+      description: 'Short note explaining how the world-level concept/data translates to India & Tamil Nadu / TANGEDCO exam questions. Empty string if purely local/theoretical.'
+    },
+    questions: {
+      type: 'array',
+      description: 'Exactly 4 high-yield expected TNPSC / TNEB AE (EEE, Code 400) MCQs with crisp textbook LaTeX math.',
+      items: {
+        type: 'object',
+        properties: {
+          scope: {
+            type: 'string',
+            enum: ['tamil_nadu', 'india', 'concept_twist', 'numerical', 'assertion_reason', 'match_or_statement']
+          },
+          scopeLabel: {
+            type: 'string',
+            description: 'Readable badge label like "Tamil Nadu / TANGEDCO", "India Level", "Numerical Twist", "Concept Variant", "Assertion & Reason".'
+          },
+          difficulty: {
+            type: 'string',
+            enum: ['easy', 'moderate', 'hard']
+          },
+          whyExpected: {
+            type: 'string',
+            description: 'One crisp sentence explaining why TNPSC/TNEB AE frequently asks this variation.'
+          },
+          question: {
+            type: 'string',
+            description: 'Complete exam-ready MCQ stem. Wrap inline math in $...$ LaTeX.'
+          },
+          options: {
+            type: 'object',
+            properties: {
+              A: { type: 'string' },
+              B: { type: 'string' },
+              C: { type: 'string' },
+              D: { type: 'string' }
+            },
+            required: ['A', 'B', 'C', 'D']
+          },
+          correctKey: {
+            type: 'string',
+            enum: ['A', 'B', 'C', 'D']
+          },
+          formulaLatex: {
+            type: 'string',
+            description: 'Pure textbook LaTeX WITHOUT $ delimiters (empty string if purely factual/conceptual).'
+          },
+          explanation: {
+            type: 'string',
+            description: 'Clear step-by-step textbook explanation proving the correct option. Use $...$ LaTeX for inline math.'
+          },
+          keyTakeaway: {
+            type: 'string',
+            description: 'Short 1-line memory fact or exam tip.'
+          }
+        },
+        required: [
+          'scope',
+          'scopeLabel',
+          'difficulty',
+          'whyExpected',
+          'question',
+          'options',
+          'correctKey',
+          'formulaLatex',
+          'explanation',
+          'keyTakeaway'
+        ]
+      }
+    }
+  },
+  required: ['hasWorldLevelData', 'worldToRegionalNote', 'questions']
+};
+
 export function makeQuestionHash(questionText) {
   return crypto
     .createHash('sha256')
@@ -292,17 +381,27 @@ export function makeQuestionHash(questionText) {
 }
 
 export function makeCacheKey({ questionId, question, language }) {
-  const safeLang = language === 'ta-en' ? 'ta-en' : 'en';
+  const safeLang = normalizeTeacherLanguage(language);
   const qHash = makeQuestionHash(question);
   const stableId = String(questionId || '').trim().slice(0, 120);
   const raw = `${CACHE_VERSION}|${safeLang}|${stableId || qHash}|${qHash}`;
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
+export function makeExpectedCacheKey({ questionId, question, language }) {
+  const safeLang = normalizeTeacherLanguage(language);
+  const qHash = makeQuestionHash(question);
+  const stableId = String(questionId || '').trim().slice(0, 120);
+  const raw = `expected|${CACHE_VERSION}|${safeLang}|${stableId || qHash}|${qHash}`;
+  return crypto.createHash('sha256').update(raw).digest('hex');
+}
+
 export function buildSystemInstruction(language) {
+  const safeLang = normalizeTeacherLanguage(language);
   const baseRules = [
     'ALWAYS start from the ORIGIN (first principles): explain the root physical law, definition, or cause that forces this answer to be true.',
     'TEXTBOOK LaTeX FORMULAS (CRITICAL): In dedicated `latex`, `formulaOrRule`, `calculationLatex`, `symbol`, and `node.formula` fields, write PURE, CLEAN textbook LaTeX WITHOUT `$` delimiters (e.g., `N_s = \\frac{120 f}{P}`, `Z = \\sqrt{R^2 + (X_L - X_C)^2}`, `\\Phi = B \\cdot A \\cos\\theta`). In prose fields (`originReason`, `conceptBridge`, `stepByStep.detail`, `howItCame`, table cells, `whatIfRules`, `highlights`, `whyOthersWrong`, `examShortcut`), wrap inline math in single `$...$` delimiters so the app renders crisp textbook equations.',
+    'SI UNITS RULE: In `variables[].unit`, write clean readable Unicode SI units such as `rpm`, `Hz`, `V`, `A`, `Ω`, `Wb`, `cm⁻³`, `m⁻³`, `m/s²`, `N·m`, `dimensionless`. NEVER write raw `\\text{...}` or `\\mathrm{...}` inside `unit`.',
     'POPULATE `formulas` THOROUGHLY: For EVERY governing formula or rule used, explain (a) `howItCame` from basic laws, (b) `derivationSteps` with intermediate LaTeX lines, (c) `variables` defining EVERY SINGLE letter, subscript, Greek symbol, and constant (e.g. `120`, `2\\pi`, `\\sqrt{3}`), (d) `unitCheck`, and (e) `specialCase`. Never leave a letter undefined!',
     'INCLUDE `whatIfRules` (2–4 crisp proportionality/change-effect rules) and `miniExample` (a tiny real-number sanity check whenever the topic is formula/numerical or quantitative).',
     'ALWAYS include a structured, scannable `summaryTable` (Statement Truth Table, Option Comparison, List-I ⇄ List-II Match, or Condition → Result) with 2–4 concise columns and 2–6 rows.',
@@ -311,7 +410,14 @@ export function buildSystemInstruction(language) {
     'Explain clearly why every wrong option fails or is a common TNPSC/TNEB AE trap.'
   ];
 
-  if (language === 'ta-en') {
+  if (safeLang === 'ta') {
+    return [
+      'You are an inspiring veteran TNPSC / TNEB Assistant Engineer (EEE, Subject Code 400) professor teaching in PURE, CLEAR TEXTBOOK TAMIL (தமிழ்). Write ALL prose, titles, step notes, table headers, explanations, and diagram descriptions in natural, easy-to-understand Tamil script. Keep mathematical equations, LaTeX commands, variable symbols, standard SI units, and official acronyms (AC, DC, TNPSC, TANGEDCO, IEEE, RMS) crisp and unchanged in Latin/LaTeX form.',
+      ...baseRules
+    ].join('\n');
+  }
+
+  if (safeLang === 'ta-en') {
     return [
       'You are an inspiring veteran TNPSC / TNEB Assistant Engineer (EEE, Subject Code 400) professor teaching in Tamil-English (simple, natural Tamil script mixed with standard English engineering terms, textbook LaTeX equations, and SI units).',
       ...baseRules
@@ -325,12 +431,20 @@ export function buildSystemInstruction(language) {
 }
 
 export function buildDoubtSystemInstruction(language) {
+  const safeLang = normalizeTeacherLanguage(language);
   const shared = [
     'Answer the exact doubt directly first, then explain WHY from first principles (origin).',
     'Write `formulaOrRule` and `variables[].symbol` in PURE textbook LaTeX WITHOUT `$` delimiters (e.g., `V_L = \\sqrt{3} V_{ph}`). Wrap inline math inside prose fields with `$...$`.',
+    'In `variables[].unit`, write clean readable Unicode SI units (e.g., `V`, `A`, `Ω`, `Hz`, `cm⁻³`, `dimensionless`). NEVER write raw `\\text{...}`.',
     'Whenever you include a formula, define EVERY letter/symbol inside `variables`. Include a compact `miniTable` only when it clarifies comparison/values.'
   ];
-  if (language === 'ta-en') {
+  if (safeLang === 'ta') {
+    return [
+      'You are a patient, crystal-clear TNPSC / TNEB AE (EEE, Code 400) professor answering a student\'s follow-up extra doubt in PURE, EASY TEXTBOOK TAMIL (தமிழ்). Keep LaTeX equations, symbols, and SI units crisp in standard form.',
+      ...shared
+    ].join('\n');
+  }
+  if (safeLang === 'ta-en') {
     return [
       'You are a patient, crystal-clear TNPSC / TNEB AE (EEE, Code 400) professor answering a student\'s follow-up extra doubt in Tamil-English (Tamil script + English engineering terms & SI units).',
       ...shared
@@ -339,6 +453,25 @@ export function buildDoubtSystemInstruction(language) {
   return [
     'You are a patient, crystal-clear TNPSC / TNEB AE (EEE, Code 400) professor answering a student\'s follow-up extra doubt.',
     ...shared
+  ].join('\n');
+}
+
+export function buildExpectedSystemInstruction(language) {
+  const safeLang = normalizeTeacherLanguage(language);
+  const langLine =
+    safeLang === 'ta'
+      ? 'Write ALL questions, options, scope notes, whyExpected notes, explanations, and keyTakeaways in PURE, CLEAR TEXTBOOK TAMIL (தமிழ்), keeping mathematical formulas/LaTeX/symbols/SI units and official acronyms (TNPSC, TANGEDCO, CEA, MNRE, IEEE, NTPC, AC, DC) crisp and accurate.'
+      : safeLang === 'ta-en'
+      ? 'Write questions, explanations, and takeaways in clear Tamil + English (natural Tamil script mixed with standard English engineering terms, LaTeX equations, and SI units).'
+      : 'Write in crisp, professional textbook English suitable for TNPSC / TNEB Assistant Engineer (EEE, Code 400) exams.';
+
+  return [
+    'You are a senior TNPSC / TNEB Assistant Engineer (EEE, Subject Code 400) paper setter creating 4 HIGH-YIELD EXPECTED EXAM MCQs directly inspired by the given source question.',
+    langLine,
+    'WORLD-TO-INDIA & TAMIL NADU RULE (CRITICAL): Carefully inspect the source question. Whenever it asks about WORLD/GLOBAL-level data, installed capacity, generation rankings, energy mix, emission/efficiency standards, records, international organizations, or global policy benchmarks, you MUST set `hasWorldLevelData: true` and MUST generate BOTH: (1) at least one **India-level** equivalent MCQ (`scope: "india"`, referencing CEA/MNRE/IS/NTPC/Grid-India/Indian Power Sector facts carefully — avoid inventing fragile exact decimal figures unless well-established; prefer durable well-known facts, rankings, milestones, or IS standards), AND (2) at least one **Tamil Nadu / TANGEDCO-level** equivalent MCQ (`scope: "tamil_nadu"`, referencing TANGEDCO/TNGECL/TNERC/Tamil Nadu renewable leader status, Neyveli Lignite, Kudankulam, Kalpakkam, Kayathar/Muppandal wind, Kamuthi solar, Mettur/Kundah hydro, or TN grid facts).',
+    'For pure core EEE theory/numerical questions (not world-level data), set `hasWorldLevelData: false` and craft 4 sharp exam-pattern variants: e.g., a formula/parameter reversal numerical, a conceptual twist/trap, an Assertion-Reason or multi-statement variant, and (if applicable) a practical Indian grid / TANGEDCO application question.',
+    'ACCURACY RULE: Ensure EXACTLY ONE option (A, B, C, or D) is unambiguously correct, double-check all arithmetic and units, and never leave LaTeX broken.',
+    'MATH FORMAT RULE: Write `formulaLatex` in PURE LaTeX WITHOUT `$` delimiters. Wrap inline math inside `question`, `options`, `explanation`, `whyExpected`, and `keyTakeaway` with single `$...$` delimiters.'
   ].join('\n');
 }
 
@@ -390,6 +523,20 @@ function sanitizeTable(tbl) {
   };
 }
 
+function cleanUnitString(raw) {
+  let u = asString(String(raw || ''), 80);
+  if (!u) return '';
+  const supMap = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', '+': '⁺' };
+  const toSup = (exp) => String(exp).split('').map((ch) => supMap[ch] || ch).join('');
+  u = u.replace(/\\\\([a-zA-Z]+)/g, '\\$1');
+  u = u.replace(/\\(?:text|mathrm|operatorname|unit)\s*\{([^{}]+)\}/g, '$1');
+  u = u.replace(/\\Omega\b/g, 'Ω').replace(/\\mu\b/g, 'µ').replace(/\\cdot\b/g, '·').replace(/\\times\b/g, '×');
+  u = u.replace(/\^\{([0-9+-]+)\}/g, (_, exp) => toSup(exp));
+  u = u.replace(/\^(-?[0-9]+)/g, (_, exp) => toSup(exp));
+  u = u.replace(/^\$|\$$/g, '').trim();
+  return u;
+}
+
 function sanitizeFormulas(list) {
   if (!Array.isArray(list)) return [];
   return list
@@ -413,7 +560,7 @@ function sanitizeFormulas(list) {
             .map((v) => ({
               symbol: asString(String(v?.symbol || ''), 60),
               name: asString(String(v?.name || ''), 140),
-              unit: asString(String(v?.unit || ''), 60),
+              unit: cleanUnitString(v?.unit || ''),
               role: asString(String(v?.role || ''), 200)
             }))
             .filter((v) => v.symbol && v.name)
@@ -560,7 +707,7 @@ export function sanitizeDoubtAnswer(parsed) {
         .map((v) => ({
           symbol: asString(String(v?.symbol || ''), 60),
           name: asString(String(v?.name || ''), 120),
-          unit: asString(String(v?.unit || ''), 50)
+          unit: cleanUnitString(v?.unit || '')
         }))
         .filter((v) => v.symbol && v.name)
     : [];
@@ -572,6 +719,65 @@ export function sanitizeDoubtAnswer(parsed) {
     keyPoints,
     miniTable: sanitizeTable(parsed?.miniTable),
     takeaway: asString(parsed?.takeaway, 440)
+  };
+}
+
+export function sanitizeExpectedQuestions(parsed) {
+  const allowedScopes = new Set([
+    'tamil_nadu',
+    'india',
+    'concept_twist',
+    'numerical',
+    'assertion_reason',
+    'match_or_statement'
+  ]);
+  const allowedDiff = new Set(['easy', 'moderate', 'hard']);
+  const defaultScopeLabel = {
+    tamil_nadu: 'Tamil Nadu / TANGEDCO',
+    india: 'India Level',
+    concept_twist: 'Concept Variant',
+    numerical: 'Numerical Twist',
+    assertion_reason: 'Assertion & Reason',
+    match_or_statement: 'Statement / Match'
+  };
+
+  const questions = Array.isArray(parsed?.questions)
+    ? parsed.questions
+        .slice(0, 6)
+        .map((q) => {
+          const scope = allowedScopes.has(q?.scope) ? q.scope : 'concept_twist';
+          const difficulty = allowedDiff.has(q?.difficulty) ? q.difficulty : 'moderate';
+          const rawKey = String(q?.correctKey || '').toUpperCase().trim();
+          const correctKey = ['A', 'B', 'C', 'D'].includes(rawKey) ? rawKey : 'A';
+          const opts = q?.options && typeof q.options === 'object' ? q.options : {};
+          const options = {
+            A: asString(String(opts.A ?? ''), 360),
+            B: asString(String(opts.B ?? ''), 360),
+            C: asString(String(opts.C ?? ''), 360),
+            D: asString(String(opts.D ?? ''), 360)
+          };
+          const question = asString(String(q?.question || ''), 900);
+          if (!question || (!options.A && !options.B)) return null;
+          return {
+            scope,
+            scopeLabel: asString(String(q?.scopeLabel || defaultScopeLabel[scope]), 60) || defaultScopeLabel[scope],
+            difficulty,
+            whyExpected: asString(String(q?.whyExpected || ''), 300),
+            question,
+            options,
+            correctKey,
+            formulaLatex: asString(String(q?.formulaLatex || ''), 360),
+            explanation: asString(String(q?.explanation || ''), 1600),
+            keyTakeaway: asString(String(q?.keyTakeaway || ''), 320)
+          };
+        })
+        .filter(Boolean)
+    : [];
+
+  return {
+    hasWorldLevelData: Boolean(parsed?.hasWorldLevelData),
+    worldToRegionalNote: asString(String(parsed?.worldToRegionalNote || ''), 500),
+    questions
   };
 }
 
@@ -626,7 +832,7 @@ export async function generateStructuredExplanation({
     throw err;
   }
 
-  const safeLang = language === 'ta-en' ? 'ta-en' : 'en';
+  const safeLang = normalizeTeacherLanguage(language);
   const systemInstruction = buildSystemInstruction(safeLang);
   const userPrompt = buildUserPrompt({
     question,
@@ -705,7 +911,7 @@ export async function generateStructuredDoubtAnswer({
     throw err;
   }
 
-  const safeLang = language === 'ta-en' ? 'ta-en' : 'en';
+  const safeLang = normalizeTeacherLanguage(language);
   const optLines = ['A', 'B', 'C', 'D', 'E']
     .filter((k) => options?.[k] !== undefined && String(options[k]).trim() !== '')
     .map((k) => `(${k}) ${options[k]}`)
@@ -756,4 +962,85 @@ export async function generateStructuredDoubtAnswer({
   }
 
   return { answer: cleanAnswer, model: TEACHER_MODEL };
+}
+
+export async function generateExpectedQuestions({
+  question,
+  options = {},
+  correctKey = '',
+  shortExplanation = '',
+  unitTitle = '',
+  topicTitle = '',
+  language = 'en'
+}) {
+  const ai = getAiClient();
+  if (!ai) {
+    const err = new Error(
+      'Expected questions service is not configured. Add GEMINI_API_KEY in your server/Vercel environment variables and redeploy.'
+    );
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const safeLang = normalizeTeacherLanguage(language);
+  const optLines = ['A', 'B', 'C', 'D', 'E']
+    .filter((k) => options?.[k] !== undefined && String(options[k]).trim() !== '')
+    .map((k) => `(${k}) ${options[k]}`)
+    .join('\n');
+
+  const ctx = [unitTitle, topicTitle].filter(Boolean).join(' · ');
+  const userPrompt = [
+    ctx ? `Syllabus Context: ${ctx}` : '',
+    `Source MCQ:\n${String(question || '').trim()}`,
+    optLines ? `Options:\n${optLines}` : '',
+    correctKey ? `Correct Answer: Option (${correctKey})` : '',
+    shortExplanation ? `Existing Brief Solution:\n${String(shortExplanation).trim().slice(0, 600)}` : '',
+    'Generate 4 high-yield expected TNPSC / TNEB AE (EEE, Code 400) MCQs. Remember: if the source question asks world/global-level data, installed capacity, standards, or rankings, explicitly generate BOTH India-level and Tamil Nadu / TANGEDCO-level equivalent expected questions!'
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: TEACHER_MODEL,
+          system_instruction: buildExpectedSystemInstruction(safeLang),
+          input: userPrompt,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: EXPECTED_SCHEMA
+          },
+          store: false
+        }),
+        27000,
+        'Expected questions'
+      );
+
+      const rawText = interaction?.output_text;
+      if (!rawText) {
+        throw new Error('Model returned an empty expected questions response.');
+      }
+
+      const clean = sanitizeExpectedQuestions(parseModelJson(rawText));
+      if (!clean.questions.length) {
+        throw new Error('Model returned no usable expected questions.');
+      }
+
+      return { data: clean, model: TEACHER_MODEL };
+    } catch (err) {
+      lastErr = err;
+      const code = Number(err?.statusCode || err?.status || 0);
+      if (code >= 400 && code < 500 && code !== 429) {
+        break;
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 350));
+      }
+    }
+  }
+
+  throw lastErr || new Error('Failed to generate expected questions.');
 }

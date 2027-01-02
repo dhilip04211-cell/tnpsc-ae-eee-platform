@@ -1,4 +1,4 @@
-import { generateStructuredDoubtAnswer, makeCacheKey } from '../_teacherCore.js';
+import { generateStructuredDoubtAnswer, makeCacheKey, normalizeTeacherLanguage } from '../_teacherCore.js';
 
 async function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Please type your doubt before asking the teacher.' });
     }
 
-    const safeLang = body?.language === 'ta-en' ? 'ta-en' : 'en';
+    const safeLang = normalizeTeacherLanguage(body?.language);
     const cleanQ = String(body?.question || '').trim();
     const explanationKey =
       String(body?.explanationKey || '').trim() ||

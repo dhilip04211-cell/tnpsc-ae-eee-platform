@@ -7,6 +7,18 @@
 
 function toMs(val) {
   if (!val) return 0;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (typeof val?.toDate === 'function') {
+    try {
+      const t = val.toDate().getTime();
+      return Number.isFinite(t) ? t : 0;
+    } catch {
+      return 0;
+    }
+  }
+  if (typeof val?.seconds === 'number') {
+    return val.seconds * 1000;
+  }
   const t = new Date(val).getTime();
   return Number.isFinite(t) ? t : 0;
 }
@@ -398,7 +410,17 @@ export function mergeStudySnapshots(localSnap, remoteSnap) {
     else {
       const rTs = toMs(rm.updatedAt || rm.lastReviewedAt || rm.lastAttemptedAt || rm.createdAt);
       const lTs = toMs(lm.updatedAt || lm.lastReviewedAt || lm.lastAttemptedAt || lm.createdAt);
-      winner = lTs >= rTs ? lm : rm;
+      if (lTs !== rTs) {
+        winner = lTs > rTs ? lm : rm;
+      } else {
+        const lStage = Math.max(Number(lm.stage || 0), Number(lm.box || 0), Number(lm.correctStreak || 0));
+        const rStage = Math.max(Number(rm.stage || 0), Number(rm.box || 0), Number(rm.correctStreak || 0));
+        if (lStage !== rStage) {
+          winner = lStage > rStage ? lm : rm;
+        } else {
+          winner = toMs(lm.nextReviewAt) >= toMs(rm.nextReviewAt) ? lm : rm;
+        }
+      }
     }
     if (!winner) continue;
     const itemMs = toMs(winner.updatedAt || winner.lastReviewedAt || winner.lastAttemptedAt || winner.createdAt);

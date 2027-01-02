@@ -3,29 +3,39 @@ import {
   AlertCircle,
   BookOpen,
   Calculator,
+  CheckCircle2,
   Compass,
   Database,
   GitBranch,
+  Globe,
   GraduationCap,
   HelpCircle,
   Lightbulb,
   Loader2,
+  MapPin,
   MessageSquarePlus,
   RefreshCw,
   Ruler,
   Send,
   Sparkles,
   Table2,
+  Target,
   XCircle,
   Zap
 } from 'lucide-react';
 import { getExplainApiBase, isApiAvailable } from '../utils/runtimeEnv';
-import { getLocalTeacherEntry, saveLocalTeacherEntry } from '../utils/teacherLocalDb';
+import {
+  getLocalExpectedEntry,
+  getLocalTeacherEntry,
+  saveLocalExpectedEntry,
+  saveLocalTeacherEntry
+} from '../utils/teacherLocalDb';
 import { MathInline, MathSymbol, MathUnit, TextbookFormulaBlock } from '../utils/teacherMath';
 import TeacherDiagram from './TeacherDiagrams';
 
-// Session memory cache keyed by `${questionId}|${lang}` so switching views is instantaneous
+// Session memory caches keyed by `${questionId}|${lang}` so switching views is instantaneous
 const explainMemoryCache = new Map();
+const expectedMemoryCache = new Map();
 
 function renderSmartCell(raw) {
   const txt = String(raw ?? '').trim();
@@ -243,16 +253,219 @@ function normalizeExplanationData(raw) {
   };
 }
 
-const DOUBT_CHIPS = [
-  'Derive every formula step-by-step from scratch',
-  'Explain every symbol and unit in detail',
-  'Give a simple numerical example',
-  'Explain this simply in Tamil + English'
-];
+const DOUBT_CHIPS_BY_LANG = {
+  en: [
+    'Derive every formula step-by-step from scratch',
+    'Explain every symbol and unit in detail',
+    'Give a simple numerical example',
+    'Explain this simply in Tamil + English'
+  ],
+  'ta-en': [
+    'Every formula step-by-step derivation சொல்லுங்க',
+    'எல்லா symbols & SI units detail-ஆ explain பண்ணுங்க',
+    'ஒரு simple numerical example குடுங்க',
+    'இதை pure Tamil-ல சுருக்கமா சொல்லுங்க'
+  ],
+  ta: [
+    'ஒவ்வொரு சூத்திரத்தையும் படிப்படியாக வருவித்துக் காட்டுக',
+    'அனைத்து குறியீடுகள் மற்றும் SI அலகுகளையும் விளக்குக',
+    'ஒரு எளிய கணக்கீட்டு எடுத்துக்காட்டு தருக',
+    'இதற்கான முக்கியத் தேர்வு குறிப்புகளைத் தருக'
+  ]
+};
+
+const LANG_LABEL = {
+  en: 'English',
+  'ta-en': 'Tamil + English',
+  ta: 'தமிழ் (Tamil)'
+};
+
+function getScopeBadgeClass(scope) {
+  if (scope === 'tamil_nadu') return 'tchr-exp-scope is-tn';
+  if (scope === 'india') return 'tchr-exp-scope is-india';
+  if (scope === 'numerical') return 'tchr-exp-scope is-num';
+  if (scope === 'assertion_reason' || scope === 'match_or_statement') return 'tchr-exp-scope is-stmt';
+  return 'tchr-exp-scope is-twist';
+}
+
+function ExpectedQuestionsPanel({ expectedEntry, lang, loading, onRefresh, onHide }) {
+  const [selectedMap, setSelectedMap] = useState({});
+  const [revealedMap, setRevealedMap] = useState({});
+  const questions = Array.isArray(expectedEntry?.questions) ? expectedEntry.questions : [];
+  if (!questions.length) return null;
+
+  const answeredCount = Object.keys(selectedMap).length;
+  const correctCount = questions.reduce(
+    (acc, eq, idx) => acc + (selectedMap[idx] && selectedMap[idx] === eq.correctKey ? 1 : 0),
+    0
+  );
+
+  return (
+    <div className="tchr-exp-panel" role="region" aria-label="Expected Exam Questions">
+      <div className="tchr-exp-head">
+        <div className="tchr-exp-title">
+          <Target size={18} />
+          <div>
+            <strong>
+              {lang === 'ta'
+                ? 'எதிர்பார்க்கப்படும் தேர்வு கேள்விகள்'
+                : 'AI Expected Exam Questions'}
+            </strong>
+            <span>
+              {LANG_LABEL[lang] || 'English'} · {questions.length} questions
+              {answeredCount > 0 ? ` · Score ${correctCount}/${answeredCount}` : ''}
+            </span>
+          </div>
+        </div>
+        <div className="tchr-exp-head-actions">
+          <span className={`tchr-source-meta ${expectedEntry?.cached ? 'is-db' : 'is-new'}`}>
+            <Database size={12} />
+            {expectedEntry?.cached ? 'Saved locally' : 'Saved locally'}
+          </span>
+          <button
+            type="button"
+            className="yct-teacher-refresh"
+            disabled={loading}
+            onClick={onRefresh}
+            title="Generate a fresh set of expected questions"
+          >
+            {loading ? <Loader2 size={13} className="yct-spin" /> : <RefreshCw size={13} />}
+            Refresh
+          </button>
+          <button type="button" className="yct-teacher-refresh" onClick={onHide}>
+            Hide
+          </button>
+        </div>
+      </div>
+
+      {expectedEntry.hasWorldLevelData && (
+        <div className="tchr-exp-regional-banner">
+          <Globe size={16} />
+          <div>
+            <strong>
+              {lang === 'ta'
+                ? 'உலகளாவிய தரவு கண்டறியப்பட்டது → இந்தியா & தமிழ்நாடு கேள்விகள் இணைக்கப்பட்டுள்ளன'
+                : 'World-level data detected → India & Tamil Nadu / TANGEDCO equivalents included'}
+            </strong>
+            {expectedEntry.worldToRegionalNote && (
+              <p><MathInline text={expectedEntry.worldToRegionalNote} /></p>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="tchr-exp-list">
+        {questions.map((eq, idx) => {
+          const picked = selectedMap[idx] || '';
+          const isRevealed = Boolean(revealedMap[idx] || picked);
+          const isCorrect = picked && picked === eq.correctKey;
+          const optKeys = ['A', 'B', 'C', 'D'].filter((k) => eq.options?.[k]);
+
+          return (
+            <article key={idx} className={`tchr-exp-card scope-${eq.scope || 'concept_twist'}`}>
+              <div className="tchr-exp-card-top">
+                <div className="tchr-exp-badges">
+                  <span className="tchr-exp-num">EQ {idx + 1}</span>
+                  <span className={getScopeBadgeClass(eq.scope)}>
+                    {(eq.scope === 'tamil_nadu' || eq.scope === 'india') && <MapPin size={11} />}
+                    {eq.scopeLabel || eq.scope}
+                  </span>
+                  <span className={`tchr-exp-diff is-${eq.difficulty || 'moderate'}`}>
+                    {eq.difficulty || 'moderate'}
+                  </span>
+                </div>
+                {picked && (
+                  <span className={`tchr-exp-verdict ${isCorrect ? 'is-ok' : 'is-bad'}`}>
+                    {isCorrect ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
+                    {isCorrect ? 'Correct' : `Ans: (${eq.correctKey})`}
+                  </span>
+                )}
+              </div>
+
+              {eq.whyExpected && (
+                <div className="tchr-exp-why">
+                  <Sparkles size={12} />
+                  <span><MathInline text={eq.whyExpected} /></span>
+                </div>
+              )}
+
+              <div className="tchr-exp-q">
+                <MathInline text={eq.question} />
+              </div>
+
+              <div className="tchr-exp-opts">
+                {optKeys.map((k) => {
+                  let cls = 'tchr-exp-opt';
+                  if (isRevealed) {
+                    if (k === eq.correctKey) cls += ' is-correct';
+                    else if (picked === k && k !== eq.correctKey) cls += ' is-wrong';
+                  }
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      className={cls}
+                      disabled={Boolean(picked)}
+                      onClick={() => {
+                        setSelectedMap((prev) => ({ ...prev, [idx]: k }));
+                        setRevealedMap((prev) => ({ ...prev, [idx]: true }));
+                      }}
+                    >
+                      <span className="tchr-exp-opt-key">{k}</span>
+                      <span className="tchr-exp-opt-text"><MathInline text={String(eq.options[k])} /></span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!isRevealed ? (
+                <div className="tchr-exp-actions">
+                  <button
+                    type="button"
+                    className="btn-link"
+                    onClick={() => setRevealedMap((prev) => ({ ...prev, [idx]: true }))}
+                  >
+                    {lang === 'ta' ? 'விடை மற்றும் விளக்கம் பார்க்க' : 'Show Answer & Explanation'}
+                  </button>
+                </div>
+              ) : (
+                <div className="tchr-exp-sol">
+                  <div className="tchr-exp-sol-head">
+                    <strong>
+                      {lang === 'ta' ? 'சரியான விடை:' : 'Correct Answer:'} ({eq.correctKey})
+                    </strong>
+                  </div>
+                  {eq.formulaLatex && (
+                    <TextbookFormulaBlock
+                      latex={eq.formulaLatex}
+                      compact
+                      allowCopy={true}
+                    />
+                  )}
+                  {eq.explanation && (
+                    <p className="tchr-exp-sol-text">
+                      <MathInline text={eq.explanation} />
+                    </p>
+                  )}
+                  {eq.keyTakeaway && (
+                    <div className="tchr-exp-takeaway">
+                      <Zap size={12} />
+                      <span><MathInline text={eq.keyTakeaway} /></span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /**
- * High-impact, persistent AI Teacher Explanation + Follow-Up Extra Doubt Q&A widget.
- * Saves every explanation and every extra doubt permanently in local IndexedDB & local SQLite.
+ * High-impact, persistent AI Teacher Explanation + Expected Questions + Follow-Up Doubt Q&A widget.
+ * Saves everything permanently in local IndexedDB & local SQLite across English, Tamil+English, and Tamil.
  */
 export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) {
   const questionId = String(q?.id || '');
@@ -267,6 +480,13 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
   const [error, setError] = useState('');
   const [entry, setEntry] = useState(() => explainMemoryCache.get(`${questionId}|en`) || null);
   const [savedExists, setSavedExists] = useState(() => explainMemoryCache.has(`${questionId}|en`));
+
+  // Expected Questions state
+  const [expExpanded, setExpExpanded] = useState(false);
+  const [expLoading, setExpLoading] = useState(false);
+  const [expError, setExpError] = useState('');
+  const [expEntry, setExpEntry] = useState(() => expectedMemoryCache.get(`${questionId}|en`) || null);
+  const [expSavedExists, setExpSavedExists] = useState(() => expectedMemoryCache.has(`${questionId}|en`));
 
   // Extra doubt Q&A state
   const [doubtInput, setDoubtInput] = useState('');
@@ -345,6 +565,152 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
       cancelled = true;
     };
   }, [questionId, questionText, lang]);
+
+  // Silently probe saved Expected Questions in IndexedDB & local SQLite
+  useEffect(() => {
+    const cacheKey = `${questionId}|${lang}`;
+    const mem = expectedMemoryCache.get(cacheKey) || null;
+    setExpEntry(mem);
+    setExpSavedExists(Boolean(mem));
+    setExpError('');
+
+    if (mem || !questionText) return undefined;
+    let cancelled = false;
+
+    const applySavedExp = (payload) => {
+      if (cancelled) return;
+      expectedMemoryCache.set(cacheKey, payload);
+      setExpEntry(payload);
+      setExpSavedExists(true);
+    };
+
+    getLocalExpectedEntry(questionId, questionText, lang)
+      .then((localRow) => {
+        if (cancelled) return;
+        if (localRow?.questions?.length > 0) {
+          applySavedExp({
+            expectedKey: localRow.expectedKey || '',
+            hasWorldLevelData: Boolean(localRow.hasWorldLevelData),
+            worldToRegionalNote: localRow.worldToRegionalNote || '',
+            questions: localRow.questions,
+            cached: true,
+            savedAt: localRow.savedAt || ''
+          });
+          return;
+        }
+        if (!isApiAvailable()) return;
+        const qs = new URLSearchParams({
+          questionId,
+          question: questionText.slice(0, 600),
+          language: lang
+        });
+        return fetch(`${getExplainApiBase()}/explain/expected/saved?${qs.toString()}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((json) => {
+            if (cancelled || !json?.found || !Array.isArray(json.questions) || !json.questions.length) return;
+            const payload = {
+              expectedKey: json.expectedKey || '',
+              hasWorldLevelData: Boolean(json.hasWorldLevelData),
+              worldToRegionalNote: json.worldToRegionalNote || '',
+              questions: json.questions,
+              cached: true,
+              savedAt: json.savedAt || ''
+            };
+            applySavedExp(payload);
+            saveLocalExpectedEntry({
+              questionId,
+              questionText,
+              lang,
+              ...payload
+            });
+          });
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [questionId, questionText, lang]);
+
+  const fetchExpectedQuestions = async (targetLang = lang, forceRefresh = false) => {
+    const cacheKey = `${questionId}|${targetLang}`;
+    setExpExpanded(true);
+
+    if (!forceRefresh && expectedMemoryCache.has(cacheKey)) {
+      setExpEntry(expectedMemoryCache.get(cacheKey));
+      setExpSavedExists(true);
+      setExpError('');
+      return;
+    }
+
+    if (!forceRefresh) {
+      const localRow = await getLocalExpectedEntry(questionId, questionText, targetLang);
+      if (localRow?.questions?.length > 0) {
+        const payload = {
+          expectedKey: localRow.expectedKey || '',
+          hasWorldLevelData: Boolean(localRow.hasWorldLevelData),
+          worldToRegionalNote: localRow.worldToRegionalNote || '',
+          questions: localRow.questions,
+          cached: true,
+          savedAt: localRow.savedAt || ''
+        };
+        expectedMemoryCache.set(cacheKey, payload);
+        setExpEntry(payload);
+        setExpSavedExists(true);
+        setExpError('');
+        return;
+      }
+    }
+
+    setExpLoading(true);
+    setExpError('');
+    try {
+      const res = await fetch(`${getExplainApiBase()}/explain/expected`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          questionId,
+          question: questionText,
+          options,
+          correctKey,
+          shortExplanation,
+          unitTitle,
+          topicTitle,
+          language: targetLang,
+          forceRefresh
+        })
+      });
+      const contentType = String(res.headers.get('content-type') || '');
+      const json = contentType.includes('application/json') ? await res.json().catch(() => ({})) : {};
+      if (!res.ok) {
+        throw new Error(json?.error || `Expected questions request failed (${res.status})`);
+      }
+      if (!Array.isArray(json?.questions) || !json.questions.length) {
+        throw new Error('Server returned no expected questions. Please retry.');
+      }
+      const payload = {
+        expectedKey: json.expectedKey || '',
+        hasWorldLevelData: Boolean(json.hasWorldLevelData),
+        worldToRegionalNote: json.worldToRegionalNote || '',
+        questions: json.questions,
+        cached: Boolean(json.cached),
+        savedAt: json.savedAt || new Date().toISOString()
+      };
+      expectedMemoryCache.set(cacheKey, payload);
+      setExpEntry(payload);
+      setExpSavedExists(true);
+      await saveLocalExpectedEntry({
+        questionId,
+        questionText,
+        lang: targetLang,
+        ...payload
+      });
+    } catch (err) {
+      setExpError(String(err?.message || 'Could not generate expected questions right now.'));
+    } finally {
+      setExpLoading(false);
+    }
+  };
 
   const fetchExplanation = async (targetLang = lang, forceRefresh = false) => {
     const cacheKey = `${questionId}|${targetLang}`;
@@ -530,10 +896,17 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
   const doubts = entry?.doubts || [];
   const hasRichFormulas = Boolean(data?.formulas?.length > 0);
   const isLegacyEntry = Boolean(data && !hasRichFormulas && data.relatedFormula);
+  const doubtChips = DOUBT_CHIPS_BY_LANG[lang] || DOUBT_CHIPS_BY_LANG.en;
   const ctaLabel = savedExists
-    ? 'Open Saved Teacher Explanation'
+    ? lang === 'ta'
+      ? 'சேமித்த ஆசிரியர் விளக்கம்'
+      : 'Open Saved Teacher Explanation'
     : meta?.isDerivation || meta?.isShortExp
-    ? 'Teacher Explanation (Formulas + Symbols + Diagram)'
+    ? lang === 'ta'
+      ? 'ஆசிரியர் விளக்கம் (சூத்திரம் + வரைபடம்)'
+      : 'Teacher Explanation (Formulas + Symbols + Diagram)'
+    : lang === 'ta'
+    ? 'ஆசிரியர் விளக்கம்'
     : 'Teacher Explanation';
 
   if (!questionText) return null;
@@ -556,6 +929,13 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
           >
             தமிழ் + Eng
           </button>
+          <button
+            type="button"
+            className={`yct-lang-btn ${lang === 'ta' ? 'active' : ''}`}
+            onClick={() => setLang('ta')}
+          >
+            தமிழ்
+          </button>
         </div>
 
         <div className="tchr-bar-actions">
@@ -573,7 +953,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
               onClick={() => fetchExplanation(lang, false)}
             >
               {loading ? <Loader2 size={14} className="yct-spin" /> : <GraduationCap size={15} />}
-              {loading ? 'Generating Textbook Explanation…' : ctaLabel}
+              {loading ? (lang === 'ta' ? 'விளக்கம் உருவாக்குகிறது…' : 'Generating Textbook Explanation…') : ctaLabel}
             </button>
           ) : (
             <>
@@ -596,6 +976,37 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            className={`tchr-expected-btn ${expExpanded && expEntry ? 'is-active' : ''}`}
+            disabled={expLoading}
+            onClick={() => {
+              if (expExpanded && expEntry) {
+                setExpExpanded(false);
+              } else {
+                fetchExpectedQuestions(lang, false);
+              }
+            }}
+            title="Generate expected TNPSC/TNEB AE exam questions (includes India & Tamil Nadu equivalents for world-level data)"
+          >
+            {expLoading ? <Loader2 size={14} className="yct-spin" /> : <Target size={14} />}
+            {expLoading
+              ? lang === 'ta'
+                ? 'கேள்விகள் உருவாக்குகிறது…'
+                : 'Predicting Questions…'
+              : expExpanded && expEntry
+              ? lang === 'ta'
+                ? 'கேள்விகளை மறை'
+                : 'Hide Expected Qs'
+              : expSavedExists
+              ? lang === 'ta'
+                ? 'எதிர்பார்க்கும் கேள்விகள் ✓'
+                : 'Expected Questions ✓'
+              : lang === 'ta'
+              ? 'எதிர்பார்க்கும் கேள்விகள்'
+              : 'Expected Questions'}
+          </button>
         </div>
       </div>
 
@@ -607,15 +1018,35 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
         </div>
       )}
 
+      {expError && (
+        <div className="yct-teacher-error" role="alert">
+          <AlertCircle size={15} />
+          <span>{expError}</span>
+          <button type="button" onClick={() => fetchExpectedQuestions(lang, false)}>Retry</button>
+        </div>
+      )}
+
+      {expExpanded && expEntry && (
+        <ExpectedQuestionsPanel
+          expectedEntry={expEntry}
+          lang={lang}
+          loading={expLoading}
+          onRefresh={() => fetchExpectedQuestions(lang, true)}
+          onHide={() => setExpExpanded(false)}
+        />
+      )}
+
       {expanded && data && (
         <div className="tchr-card">
           <div className="tchr-card-head">
             <div className="tchr-card-title">
               <GraduationCap size={18} />
               <div>
-                <strong>AI Teacher Textbook Explanation</strong>
+                <strong>
+                  {lang === 'ta' ? 'AI ஆசிரியர் பாடநூல் விளக்கம்' : 'AI Teacher Textbook Explanation'}
+                </strong>
                 <span>
-                  {lang === 'ta-en' ? 'Tamil + English' : 'English'} · Origin · Formulas &amp; Symbols · Diagram
+                  {LANG_LABEL[lang] || 'English'} · Origin · Formulas &amp; Symbols · Diagram
                 </span>
               </div>
             </div>
@@ -903,7 +1334,7 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
             )}
 
             <div className="tchr-doubt-chips">
-              {DOUBT_CHIPS.map((chip) => (
+              {doubtChips.map((chip) => (
                 <button
                   key={chip}
                   type="button"

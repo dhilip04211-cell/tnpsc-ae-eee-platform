@@ -1,4 +1,4 @@
-import { generateStructuredExplanation, makeCacheKey } from '../_teacherCore.js';
+import { generateStructuredExplanation, makeCacheKey, normalizeTeacherLanguage } from '../_teacherCore.js';
 
 function applyCors(res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -41,7 +41,7 @@ export default async function handler(req, res) {
     const cleanQ = String(body?.question || '').trim();
     const rawKey = String(body?.correctKey || '').toUpperCase().trim();
     const safeKey = ['A', 'B', 'C', 'D'].includes(rawKey) ? rawKey : '';
-    const safeLang = body?.language === 'ta-en' ? 'ta-en' : 'en';
+    const safeLang = normalizeTeacherLanguage(body?.language);
     const options = body?.options && typeof body.options === 'object' ? body.options : {};
 
     if (!cleanQ) {

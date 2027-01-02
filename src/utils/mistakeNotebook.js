@@ -10,18 +10,73 @@ import { emitSyllabusStateChanged } from './studyStore';
 export const MASTERED_STREAK_TARGET = 3;
 const INTERVAL_DAYS = [0, 1, 3, 7, 21];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function toEpochMs(val) {
+  if (!val) return 0;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (typeof val === 'string') {
+    const n = Number(val);
+    if (Number.isFinite(n) && n > 0) return n;
+    const t = new Date(val).getTime();
+    return Number.isFinite(t) ? t : 0;
+  }
+  if (typeof val?.toDate === 'function') {
+    try {
+      const t = val.toDate().getTime();
+      return Number.isFinite(t) ? t : 0;
+    } catch {
+      return 0;
+    }
+  }
+  if (typeof val?.seconds === 'number') {
+    return val.seconds * 1000;
+  }
+  return 0;
+}
+
+export function getMistakeStage(item) {
+  if (!item) return 0;
+  return Math.max(
+    Number(item.stage || 0),
+    Number(item.box || 0),
+    Number(item.correctStreak || 0)
+  );
+}
+
+export function getEffectiveNextReviewAt(item) {
+  if (!item) return 0;
+  const direct = toEpochMs(item.nextReviewAt);
+  if (direct > 0) return direct;
+  const stage = getMistakeStage(item);
+  if (stage >= 1) {
+    const reviewedAt = toEpochMs(item.lastReviewedAt || item.updatedAt);
+    if (reviewedAt > 0) {
+      const days = INTERVAL_DAYS[Math.min(4, stage)] || 21;
+      return reviewedAt + days * DAY_MS;
+    }
+  }
+  return 0;
+}
+
 export function isMistakeMastered(item) {
   if (!item) return false;
-  return Number(item.correctStreak || 0) >= MASTERED_STREAK_TARGET || Number(item.stage || 0) >= MASTERED_STREAK_TARGET;
+  return Number(item.correctStreak || 0) >= MASTERED_STREAK_TARGET || Math.max(Number(item.stage || 0), Number(item.box || 0)) >= MASTERED_STREAK_TARGET;
+}
+
+export function isMistakeLearning(item) {
+  if (!item || isMistakeMastered(item)) return false;
+  return getMistakeStage(item) > 0;
 }
 
 export function isMistakeDue(item, now = Date.now()) {
   if (!item) return false;
+  const nextAt = getEffectiveNextReviewAt(item);
   if (isMistakeMastered(item)) {
     // Mastered items only return for long-interval confidence checks
-    return Number(item.nextReviewAt || 0) > 0 && Number(item.nextReviewAt) <= now && Number(item.stage || 0) < 4;
+    return nextAt > 0 && nextAt <= now && Math.max(Number(item.stage || 0), Number(item.box || 0)) < 4;
   }
-  return Number(item.nextReviewAt || 0) <= now;
+  return nextAt <= now;
 }
 
 const MAX_REMOVED_KEYS = 500;
@@ -63,7 +118,7 @@ export function saveMistakesStore(store) {
 
 export function recordMistake({
   id,
-  source = 'yct', // 'yct' | 'pyq' | 'practice'
+  source = 'yct', // 'yct' | 'pyq' | 'extra_pyq' | 'practice'
   unitNumber = null,
   topicTitle = '',
   questionText = '',
@@ -72,7 +127,17 @@ export function recordMistake({
   selectedOption = '',
   explanation = '',
   bookPart = '',
-  page = null
+  page = null,
+  volume = '',
+  yctNumber = null,
+  paperSlug = '',
+  driveFileId = '',
+  sourcePdf = '',
+  pdfPage = null,
+  questionNumber = null,
+  y0 = null,
+  y1 = null,
+  sources = null
 }) {
   if (!id) return;
   const key = `${source}:${id}`;
@@ -81,6 +146,7 @@ export function recordMistake({
     delete store.removedKeys[key];
   }
   const prev = store.items[key] || {};
+  const firstSrc = Array.isArray(sources) && sources.length > 0 ? sources[0] : null;
   store.items[key] = {
     key,
     id: String(id),
@@ -94,6 +160,15 @@ export function recordMistake({
     explanation: String(explanation || prev.explanation || '').slice(0, 700),
     bookPart: bookPart || prev.bookPart || '',
     page: page ?? prev.page ?? null,
+    volume: volume || prev.volume || '',
+    yctNumber: yctNumber ?? prev.yctNumber ?? null,
+    paperSlug: paperSlug || firstSrc?.paperSlug || prev.paperSlug || '',
+    driveFileId: driveFileId || firstSrc?.driveFileId || prev.driveFileId || '',
+    sourcePdf: sourcePdf || firstSrc?.source_pdf || prev.sourcePdf || '',
+    pdfPage: pdfPage ?? firstSrc?.pdf_page ?? prev.pdfPage ?? null,
+    questionNumber: questionNumber ?? firstSrc?.question_number ?? prev.questionNumber ?? null,
+    y0: y0 ?? firstSrc?.y0 ?? prev.y0 ?? null,
+    y1: y1 ?? firstSrc?.y1 ?? prev.y1 ?? null,
     stage: 0,
     box: 0,
     wrongCount: (prev.wrongCount || 0) + 1,
@@ -159,11 +234,19 @@ export function getStageLabel(stage = 0, correctStreak = null) {
 
 export function getReviewCountdownLabel(item, now = Date.now()) {
   if (!item) return 'Due Now';
-  const nextAt = Number(item.nextReviewAt || 0);
+  const nextAt = getEffectiveNextReviewAt(item);
+  const box = Math.min(4, getMistakeStage(item));
   if (isMistakeMastered(item)) {
-    const diffDays = Math.max(0, Math.ceil((nextAt - now) / (24 * 60 * 60 * 1000)));
-    if (diffDays <= 0 && Number(item.stage || 0) < 4) return 'Mastered · Check due';
+    const diffDays = Math.max(0, Math.ceil((nextAt - now) / DAY_MS));
+    if (diffDays <= 0 && box < 4) return 'Mastered · Check due';
     return diffDays > 0 ? `Mastered · ${diffDays}d` : 'Mastered';
+  }
+  if (isMistakeLearning(item)) {
+    if (nextAt <= now) return `Box ${box} · Check due`;
+    const diffHours = Math.ceil((nextAt - now) / (60 * 60 * 1000));
+    if (diffHours < 24) return `Box ${box} · In ${diffHours}h`;
+    const diffDays = Math.ceil(diffHours / 24);
+    return `Box ${box} · In ${diffDays}d`;
   }
   if (nextAt <= now) return 'Due Now';
   const diffHours = Math.ceil((nextAt - now) / (60 * 60 * 1000));
@@ -176,25 +259,33 @@ export function getMistakeSummary() {
   const items = Object.values(loadMistakesStore().items || {});
   const now = Date.now();
   let due = 0;
+  let newDue = 0;
   let learning = 0;
+  let learningDue = 0;
   let mastered = 0;
   const byUnit = {};
 
   for (const item of items) {
     const isMast = isMistakeMastered(item);
+    const isLearn = isMistakeLearning(item);
+    const isDue = isMistakeDue(item, now);
     if (isMast) {
       mastered += 1;
-    } else if (isMistakeDue(item, now)) {
-      due += 1;
     } else {
-      learning += 1;
+      if (isLearn) {
+        learning += 1;
+        if (isDue) learningDue += 1;
+      } else {
+        newDue += 1;
+      }
+      if (isDue) due += 1;
     }
     if (item.unitNumber) {
       const u = Number(item.unitNumber);
       if (!byUnit[u]) byUnit[u] = { unitNumber: u, total: 0, due: 0, mastered: 0 };
       byUnit[u].total += 1;
       if (isMast) byUnit[u].mastered += 1;
-      else if (isMistakeDue(item, now)) byUnit[u].due += 1;
+      else if (isDue) byUnit[u].due += 1;
     }
   }
 
@@ -202,6 +293,8 @@ export function getMistakeSummary() {
   return {
     total: items.length,
     due,
+    newDue,
+    learningDue,
     upcoming: learning,
     learning,
     mastered,
