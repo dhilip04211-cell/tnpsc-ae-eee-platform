@@ -2,22 +2,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 let cachedData = null;
+let cachedMtimeMs = 0;
 let cachedById = new Map();
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 function loadExtraPyqs(rootDir) {
-  if (cachedData) return cachedData;
   const filePath = path.join(rootDir, 'public', 'data', 'tnpsc-extra-pyqs.json');
   if (!fs.existsSync(filePath)) return [];
   try {
+    const stat = fs.statSync(filePath);
+    if (cachedData && stat.mtimeMs === cachedMtimeMs) return cachedData;
     const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     const list = Array.isArray(raw?.questions) ? raw.questions : [];
     cachedData = list;
+    cachedMtimeMs = stat.mtimeMs;
     cachedById = new Map(list.map((q) => [String(q.id), q]));
     return cachedData;
   } catch {
-    return [];
+    return cachedData || [];
   }
 }
 
@@ -79,6 +82,13 @@ export function hydrateExtraPyqQuestion(rootDir, ref, includeSolutions = false) 
     diagramDescription: '',
     diagramImagePath: '',
     options: q.options || {},
+    paperSlug: q.paperSlug || '',
+    driveFileId: q.driveFileId || '',
+    sourcePdf: q.sourcePdf || '',
+    pdfPage: q.pdfPage ?? null,
+    questionNumber: q.questionNumber ?? null,
+    y0: q.y0 ?? null,
+    y1: q.y1 ?? null,
     sources: [
       {
         exam_year: q.examYear || q.paperLabel,
@@ -86,7 +96,10 @@ export function hydrateExtraPyqQuestion(rootDir, ref, includeSolutions = false) 
         question_number: q.questionNumber,
         pdf_page: q.pdfPage,
         paperSlug: q.paperSlug,
-        driveFileId: q.driveFileId
+        driveFileId: q.driveFileId,
+        source_pdf: q.sourcePdf || '',
+        y0: q.y0 ?? null,
+        y1: q.y1 ?? null
       }
     ],
     mappings: unitNum

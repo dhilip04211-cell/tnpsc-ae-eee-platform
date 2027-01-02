@@ -1002,6 +1002,7 @@ function handlePyqBank(db, urlObj, userUid, res) {
   const topicId = urlObj.searchParams.get('topicId');
   const status = urlObj.searchParams.get('status') || 'all';
   const verification = urlObj.searchParams.get('verification') || 'all';
+  const hasDiagram = urlObj.searchParams.get('hasDiagram');
   const q = (urlObj.searchParams.get('q') || '').trim().toLowerCase();
   const page = Math.max(1, Number(urlObj.searchParams.get('page') || 1));
   const limit = Math.min(50, Math.max(1, Number(urlObj.searchParams.get('limit') || 20)));
@@ -1024,6 +1025,9 @@ function handlePyqBank(db, urlObj, userUid, res) {
   if (verification !== 'all') {
     where.push(`pq.verification_status = ?`);
     params.push(verification);
+  }
+  if (hasDiagram === '1' || hasDiagram === 'true') {
+    where.push(`pq.has_diagram = 1`);
   }
   if (q) {
     const qNum = Number(q);

@@ -32,6 +32,11 @@ import {
 } from '../utils/teacherLocalDb';
 import { MathInline, MathSymbol, MathUnit, TextbookFormulaBlock } from '../utils/teacherMath';
 import TeacherDiagram from './TeacherDiagrams';
+import {
+  getPreferredLanguage,
+  setPreferredLanguage,
+  subscribePreferredLanguage
+} from '../utils/languagePref';
 
 // Session memory caches keyed by `${questionId}|${lang}` so switching views is instantaneous
 const explainMemoryCache = new Map();
@@ -474,19 +479,22 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
   const correctKey = String(q?.correctKey || q?.correctOption || q?.verifiedAnswer || '').toUpperCase().trim();
   const shortExplanation = String(q?.explanation || '');
 
-  const [lang, setLang] = useState('en');
+  const [lang, setLang] = useState(() => getPreferredLanguage());
   const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [entry, setEntry] = useState(() => explainMemoryCache.get(`${questionId}|en`) || null);
-  const [savedExists, setSavedExists] = useState(() => explainMemoryCache.has(`${questionId}|en`));
+  const [entry, setEntry] = useState(() => explainMemoryCache.get(`${questionId}|${getPreferredLanguage()}`) || null);
+  const [savedExists, setSavedExists] = useState(() => explainMemoryCache.has(`${questionId}|${getPreferredLanguage()}`));
 
   // Expected Questions state
   const [expExpanded, setExpExpanded] = useState(false);
   const [expLoading, setExpLoading] = useState(false);
   const [expError, setExpError] = useState('');
-  const [expEntry, setExpEntry] = useState(() => expectedMemoryCache.get(`${questionId}|en`) || null);
-  const [expSavedExists, setExpSavedExists] = useState(() => expectedMemoryCache.has(`${questionId}|en`));
+  const [expEntry, setExpEntry] = useState(() => expectedMemoryCache.get(`${questionId}|${getPreferredLanguage()}`) || null);
+  const [expSavedExists, setExpSavedExists] = useState(() => expectedMemoryCache.has(`${questionId}|${getPreferredLanguage()}`));
+
+  // Keep language synced across all TeacherExplainBox instances & TopicPage
+  useEffect(() => subscribePreferredLanguage((nextLang) => setLang(nextLang)), []);
 
   // Extra doubt Q&A state
   const [doubtInput, setDoubtInput] = useState('');
@@ -918,21 +926,30 @@ export function TeacherExplainBox({ q, unitTitle = '', topicTitle = '', meta }) 
           <button
             type="button"
             className={`yct-lang-btn ${lang === 'en' ? 'active' : ''}`}
-            onClick={() => setLang('en')}
+            onClick={() => {
+              setLang('en');
+              setPreferredLanguage('en');
+            }}
           >
             English
           </button>
           <button
             type="button"
             className={`yct-lang-btn ${lang === 'ta-en' ? 'active' : ''}`}
-            onClick={() => setLang('ta-en')}
+            onClick={() => {
+              setLang('ta-en');
+              setPreferredLanguage('ta-en');
+            }}
           >
             தமிழ் + Eng
           </button>
           <button
             type="button"
             className={`yct-lang-btn ${lang === 'ta' ? 'active' : ''}`}
-            onClick={() => setLang('ta')}
+            onClick={() => {
+              setLang('ta');
+              setPreferredLanguage('ta');
+            }}
           >
             தமிழ்
           </button>

@@ -26,7 +26,9 @@ import { api } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import YctPracticePanel from '../components/YctPracticePanel';
 import YctNotesPanel from '../components/YctNotesPanel';
+import ExtraDrivePyqsSection from '../components/ExtraDrivePyqsSection';
 import UnitSprintBanner from '../components/UnitSprintBanner';
+import { loadExtraDrivePyqs } from '../utils/extraPyqLoader';
 import {
   computeUnitSprintStatus,
   getRunningUnitNumber,
@@ -51,7 +53,9 @@ export default function UnitPage() {
   const tabParam = searchParams.get('tab');
   const isPowerSystems = Number(unitNumber) === 6;
   const activeTab =
-    tabParam === 'yct'
+    tabParam === 'drive'
+      ? 'drive'
+      : tabParam === 'yct'
       ? 'yct'
       : tabParam === 'notes'
       ? 'notes'
@@ -70,6 +74,8 @@ export default function UnitPage() {
   const [data, setData] = useState(null);
   const [yctUnit, setYctUnit] = useState(null);
   const [yctNotesUnit, setYctNotesUnit] = useState(null);
+  const [driveUnitCount, setDriveUnitCount] = useState(0);
+  const [allUnits, setAllUnits] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -91,7 +97,14 @@ export default function UnitPage() {
       next.set('tab', 'yct');
       if (topicSlug) next.set('topic', topicSlug);
       else next.delete('topic');
-    } else if (tab === 'notes' || tab === 'cheatsheet' || tab === 'powerlab' || tab === 'unitlab' || tab === 'aulinks') {
+    } else if (
+      tab === 'drive' ||
+      tab === 'notes' ||
+      tab === 'cheatsheet' ||
+      tab === 'powerlab' ||
+      tab === 'unitlab' ||
+      tab === 'aulinks'
+    ) {
       next.set('tab', tab);
       next.delete('topic');
     } else {
@@ -119,6 +132,19 @@ export default function UnitPage() {
         setYctNotesUnit(found);
       })
       .catch(() => {});
+    loadExtraDrivePyqs()
+      .then(bank => {
+        if (cancelled || !Array.isArray(bank?.questions)) return;
+        const uNum = Number(unitNumber);
+        const cnt = bank.questions.filter(q => q && q.inSyllabus !== false && Number(q.unitNumber) === uNum).length;
+        setDriveUnitCount(cnt);
+      })
+      .catch(() => {});
+    api.getUnits()
+      .then(d => {
+        if (!cancelled && Array.isArray(d?.units)) setAllUnits(d.units);
+      })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, [unitNumber]);
 
@@ -137,7 +163,7 @@ export default function UnitPage() {
         mode: 'unit',
         unitNumber: Number(unitNumber),
         count: data?.unit?.questionWeightage || 25,
-        sourceMix: 'mixed'
+        sourceMix: 'all_with_extra_pyq'
       });
       navigate(`/exam/${res.attemptId}`);
     } catch (e) {
@@ -233,6 +259,15 @@ export default function UnitPage() {
                 <Film size={17} /> Animated Videos
               </Link>
             )}
+            {driveUnitCount > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => switchTab('drive')}
+              >
+                <FileQuestion size={16} /> 7 Drive PYQs ({driveUnitCount})
+              </button>
+            )}
             {yctTotal > 0 && (
               <button
                 type="button"
@@ -287,6 +322,17 @@ export default function UnitPage() {
           <BookOpen size={16} />
           <span>Syllabus Topics</span>
           <span className="unit-subnav-count">{unit.totalTopics}</span>
+        </button>
+        <button
+          type="button"
+          className={`unit-subnav-tab ${activeTab === 'drive' ? 'active' : ''}`}
+          role="tab"
+          aria-selected={activeTab === 'drive'}
+          onClick={() => switchTab('drive')}
+        >
+          <FileQuestion size={16} />
+          <span>7 Drive PYQs</span>
+          <span className="unit-subnav-count">{driveUnitCount}</span>
         </button>
         <button
           type="button"
@@ -366,7 +412,13 @@ export default function UnitPage() {
         )}
       </div>
 
-      {activeTab === 'yct' ? (
+      {activeTab === 'drive' ? (
+        <ExtraDrivePyqsSection
+          units={allUnits.length ? allUnits : [unit]}
+          fixedUnitNumber={Number(unitNumber)}
+          hideLibraryHeader={true}
+        />
+      ) : activeTab === 'yct' ? (
         <YctPracticePanel
           fixedUnitNumber={Number(unitNumber)}
           initialTopicSlug={initialTopicSlug}
@@ -427,8 +479,8 @@ export default function UnitPage() {
             onChange={e => setSearch(e.target.value)}
           />
         </div>
-        <Link to={`/pyq-bank?unit=${unit.unitNumber}`} className="btn btn-secondary">
-          <FileQuestion size={16} /> View All Unit {unit.romanNumeral} PYQs
+        <Link to={`/pyq-bank?tab=all&unit=${unit.unitNumber}`} className="btn btn-secondary">
+          <FileQuestion size={16} /> All Unit {unit.romanNumeral} PYQs (Core + {driveUnitCount} Drive)
         </Link>
       </div>
 

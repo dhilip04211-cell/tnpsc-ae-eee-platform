@@ -13,10 +13,12 @@ import {
 import { api } from '../utils/api';
 import { getAllExtraVideoSearchItems } from '../data/extraUnitsAnimatedLectures';
 import { UNIT5_VIDEO_LESSONS } from '../data/unit5AnimatedVideos';
+import { loadExtraDrivePyqs } from '../utils/extraPyqLoader';
 
 let cachedTopics = null;
 let cachedNotesIdx = null;
 let cachedYctIdx = null;
+let cachedDrivePyqs = null;
 
 export default function GlobalSearchModal({ open, onClose }) {
   const navigate = useNavigate();
@@ -25,6 +27,7 @@ export default function GlobalSearchModal({ open, onClose }) {
   const [topicsData, setTopicsData] = useState(cachedTopics || { topics: [], subtopics: [] });
   const [notesIdx, setNotesIdx] = useState(cachedNotesIdx);
   const [yctIdx, setYctIdx] = useState(cachedYctIdx);
+  const [drivePyqs, setDrivePyqs] = useState(cachedDrivePyqs || []);
   const [pyqResults, setPyqResults] = useState([]);
   const [searchingPyqs, setSearchingPyqs] = useState(false);
 
@@ -53,6 +56,15 @@ export default function GlobalSearchModal({ open, onClose }) {
         .then((d) => {
           cachedYctIdx = d;
           setYctIdx(d);
+        })
+        .catch(() => {});
+    }
+    if (!cachedDrivePyqs) {
+      loadExtraDrivePyqs()
+        .then((bank) => {
+          const matched = (bank?.questions || []).filter((item) => item && item.inSyllabus !== false);
+          cachedDrivePyqs = matched;
+          setDrivePyqs(matched);
         })
         .catch(() => {});
     }
@@ -169,7 +181,7 @@ export default function GlobalSearchModal({ open, onClose }) {
       }
     }
 
-    // 5. Official PYQs
+    // 5. Official Core PYQs
     for (const p of pyqResults) {
       const src = p.sources?.[0];
       out.push({
@@ -177,13 +189,35 @@ export default function GlobalSearchModal({ open, onClose }) {
         group: 'Official 2024–2026 PYQs',
         title: String(p.questionText || '').slice(0, 95) + (String(p.questionText || '').length > 95 ? '…' : ''),
         sub: src ? `${src.exam_year} Paper · Q#${src.question_number}` : 'Official PYQ',
-        url: `/pyq-bank?q=${encodeURIComponent(query.trim())}`,
+        url: `/pyq-bank?tab=all&q=${encodeURIComponent(query.trim())}`,
         icon: FileQuestion
       });
     }
 
-    return out.slice(0, 28);
-  }, [query, topicsData, videoItems, yctIdx, notesIdx, pyqResults]);
+    // 6. 7 Drive PYQs (matched to Code 400 Units I–X)
+    if (q.length >= 2 && drivePyqs.length > 0) {
+      const isNum = /^\d+$/.test(q);
+      const driveHits = drivePyqs
+        .filter((item) => {
+          if (isNum && String(item.questionNumber) === q) return true;
+          const hay = `${item.questionText || ''} ${item.paperLabel || ''} ${item.topicTitle || ''} ${item.questionNumber || ''}`.toLowerCase();
+          return hay.includes(q);
+        })
+        .slice(0, 6);
+      for (const item of driveHits) {
+        out.push({
+          key: `drive-${item.id}`,
+          group: '7 Drive PYQs (Matched)',
+          title: String(item.questionText || '').slice(0, 95) + (String(item.questionText || '').length > 95 ? '…' : ''),
+          sub: `${item.paperLabel || 'Drive PYQ'} · Q#${item.questionNumber} · Unit ${item.unitNumber}${item.topicTitle ? ` · ${item.topicTitle}` : ''}`,
+          url: item.topicSlug ? `/topic/${item.topicSlug}#section-pyqs` : `/unit/${item.unitNumber}?tab=drive`,
+          icon: FileQuestion
+        });
+      }
+    }
+
+    return out.slice(0, 32);
+  }, [query, topicsData, videoItems, yctIdx, notesIdx, pyqResults, drivePyqs]);
 
   const [activeIdx, setActiveIdx] = useState(0);
 

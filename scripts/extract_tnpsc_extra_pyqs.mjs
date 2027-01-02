@@ -123,17 +123,17 @@ const PAPERS = {
   }
 };
 
-const SYLLABUS_PROMPT = `TNPSC AE Electrical & Electronics Engineering (Subject Code 400) 10-Unit Syllabus:
-Unit 1: Electrical Circuits (DC/AC, theorems, transients, resonance, 3-phase, coupled circuits, two-port networks)
-Unit 2: Electromagnetic Fields (electrostatics, magnetostatics, Maxwell equations, EM waves)
-Unit 3: Signals & Systems (Laplace, Fourier, Z-transform, LTI systems, sampling)
-Unit 4: Electrical Machines (DC machines, transformers, induction motors, synchronous machines, special machines)
-Unit 5: Measurements & Instrumentation (PMMC/MI/dynamometer meters, bridges, CT/PT, wattmeter, CRO, transducers)
-Unit 6: Power Systems (generation, fuel cell, solar, wind, hydro, nuclear, thermal, battery, transmission lines, cables, fault analysis, load flow, stability, switchgear & protection, HVDC)
-Unit 7: Control Systems (transfer function, block diagrams, time/frequency response, Routh, root locus, Bode, Nyquist, PID, state-space)
-Unit 8: Analog & Digital Electronics (diodes, BJT, MOSFET, op-amps, oscillators, Boolean, K-map, combinational, sequential, ADC/DAC, 555)
-Unit 9: Power Electronics & Drives (SCR, TRIAC, MOSFET, IGBT, rectifiers, choppers, inverters, AC voltage controllers, drives)
-Unit 10: Microprocessors & Microcontrollers (8085, 8086, 8051, interfacing 8255/8253/8251, memory, interrupts)`;
+const SYLLABUS_PROMPT = `TNPSC AE Electrical & Electronics Engineering (Subject Code 400) Official 10-Unit Syllabus:
+Unit 1: Electrical Circuits (DC/AC, KVL/KCL, mesh/nodal, Thevenin/Norton/Superposition/MPT, transients, resonance, 3-phase, star-delta, two-port networks, power factor)
+Unit 2: Electric and Magnetic Fields (Coulomb, Gauss, divergence, flux density, dielectric, capacitance, magnetic circuits, MMF, reluctance, Faraday/Lenz, Biot-Savart, Ampere, Fleming/Lorentz, self/mutual inductance, dot convention)
+Unit 3: Measurements and Instrumentation (units, standards, errors, PMMC/MI/dynamometer meters, V/I/P/PF/energy measurement, R/L/C bridges, CT/PT, DMM/spectrum/PQ analyzer, CRO/DSO, transducers, DAS, ADC/DAC, PLC, smart meters)
+Unit 4: Control Systems (modelling, transfer function, block diagrams, SFG/Mason, time response, steady-state error, Routh-Hurwitz, root locus, Bode, Nyquist, margins, compensators, PI/PD/PID, state space)
+Unit 5: Electrical Machines (DC generators & motors, transformers, 3-phase induction motors, 1-phase & special motors, synchronous machines, PMSM, BLDC, stepper motor)
+Unit 6: Power Systems (per-unit, hydro/thermal/nuclear/cogeneration/economics, transmission lines, cables, HVDC, sag, insulators, YBus/ZBus, load flow, faults, stability, voltage/freq control, circuit breakers, protective relays, distribution, energy conservation & auditing)
+Unit 7: Analog and Digital Electronics (PN/BJT/FET/Zener, rectifiers/regulators, biasing, small/large-signal & feedback amps, oscillators, op-amps, 555/VCO, logic gates, Boolean, K-map, combinational, sequential/flip-flops/counters, ROM/PLA/FPGA)
+Unit 8: Power Electronics and Drives (diode/DIAC/SCR/TRIAC/GTO/MOSFET/IGBT, controlled rectifiers, AC voltage controllers, cycloconverters, SMPS, DC-DC buck/boost/chopper, inverters, PWM, UPS, DC & AC drives dynamics and speed control)
+Unit 9: Digital Processors and Communication (8085, 8086, 8051, interfacing 8255/8253/8279/8257, ARM/PIC, Signals & Systems, DFT/FFT, FIR/IIR filters, PCM, ADM, FDM/TDM, network topologies, 7-layer OSI, IoT)
+Unit 10: Renewable Energy Sources and Storage Devices (solar radiation, PV cell/I-V/MPPT, microhydel, wind turbines/MPPT, smart grid, EVs/V2G/G2V, fuel cells, batteries, supercapacitors)`;
 
 const SCHEMA = {
   type: 'object',

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   PlayCircle,
@@ -24,6 +24,8 @@ import { api } from '../utils/api';
 import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { computeGoalStats, setDailyTarget, setExamDate, buildCountdownStudyPlan } from '../utils/studyGoals';
 import { getMistakeSummary } from '../utils/mistakeNotebook';
+import { loadExtraDrivePyqs } from '../utils/extraPyqLoader';
+import { loadExtraPyqProgress } from '../utils/extraPyqProgress';
 import {
   computeUnitSprintStatus,
   extendUnitSprintDays,
@@ -36,6 +38,8 @@ import { recordStudyHeartbeat } from '../utils/studyNotifications';
 import SmartDailyPlannerCard from '../components/SmartDailyPlannerCard';
 import OfficeAttendanceStudyCard from '../components/OfficeAttendanceStudyCard';
 import MorningWakeupCard from '../components/MorningWakeupCard';
+import PyqTrendHeatmapCard from '../components/PyqTrendHeatmapCard';
+import { buildRepeatClusters, buildPyqTrendHeatmap } from '../utils/pyqAnalytics';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -45,6 +49,9 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
   const [goalTick, setGoalTick] = useState(0);
   const [sprintTick, setSprintTick] = useState(0);
+  const [driveStats, setDriveStats] = useState({ totalMatched: 0, attempted: 0, correct: 0, byUnit: {} });
+  const [driveMatchedList, setDriveMatchedList] = useState([]);
+  const [launchingWeakDrill, setLaunchingWeakDrill] = useState(false);
   const workspace = useGoogleWorkspace();
 
   useEffect(() => {
@@ -62,14 +69,48 @@ export default function DashboardPage() {
         });
     };
     const bumpSprint = () => setSprintTick((t) => t + 1);
+    const computeDriveStats = () => {
+      loadExtraDrivePyqs()
+        .then((bank) => {
+          if (!active) return;
+          const matched = (bank?.questions || []).filter((q) => q && q.inSyllabus !== false);
+          const prog = loadExtraPyqProgress();
+          const attempts = prog.attempts || {};
+          let attempted = 0;
+          let correct = 0;
+          const byUnit = {};
+          for (const q of matched) {
+            const u = Number(q.unitNumber || 0);
+            if (!byUnit[u]) byUnit[u] = { total: 0, attempted: 0, correct: 0 };
+            byUnit[u].total++;
+            const att = attempts[q.id];
+            if (att) {
+              attempted++;
+              byUnit[u].attempted++;
+              if (att.isCorrect) {
+                correct++;
+                byUnit[u].correct++;
+              }
+            }
+          }
+          setDriveStats({ totalMatched: matched.length, attempted, correct, byUnit });
+          setDriveMatchedList(matched);
+        })
+        .catch(() => {});
+    };
     load();
+    computeDriveStats();
     window.addEventListener('ae-eee-account-switched', load);
+    window.addEventListener('ae-eee-account-switched', computeDriveStats);
     window.addEventListener('ae-eee-syllabus-changed', load);
+    window.addEventListener('ae-eee-state-changed', computeDriveStats);
     window.addEventListener('ae-eee-monitor-updated', bumpSprint);
     return () => {
       active = false;
       window.removeEventListener('ae-eee-account-switched', load);
+      window.removeEventListener('ae-eee-account-switched', computeDriveStats);
       window.removeEventListener('ae-eee-syllabus-changed', load);
+      window.removeEventListener('ae-eee-state-changed', computeDriveStats);
       window.removeEventListener('ae-eee-monitor-updated', bumpSprint);
     };
   }, []);
@@ -85,6 +126,19 @@ export default function DashboardPage() {
     }
     return undefined;
   }, [loading, data, location.hash, location.search]);
+
+  const trendHeatmap = useMemo(() => {
+    const unitsList = data?.units || [];
+    if (!driveMatchedList.length) return null;
+    const driveAttempts = loadExtraPyqProgress().attempts || {};
+    const clusters = buildRepeatClusters(driveMatchedList, []);
+    return buildPyqTrendHeatmap({
+      units: unitsList,
+      driveMatched: driveMatchedList,
+      driveAttempts,
+      repeatClusters: clusters
+    });
+  }, [data?.units, driveMatchedList, sprintTick, goalTick]);
 
   if (loading) return <div className="loading-state">Loading dashboard metrics and syllabus progress...</div>;
   if (error) return <div className="error-state">Error loading dashboard: {error}</div>;
@@ -111,6 +165,33 @@ export default function DashboardPage() {
   const handleExamDateChange = (e) => {
     setExamDate(e.target.value);
     setGoalTick((t) => t + 1);
+  };
+
+  const combinedAttempted = Number(overview.totalAttempted || 0) + driveStats.attempted;
+  const combinedCorrect = Number(overview.totalCorrect || 0) + driveStats.correct;
+  const combinedAccuracy = combinedAttempted > 0 ? Math.round((combinedCorrect / combinedAttempted) * 100) : null;
+  const combinedPyqTotal = Number(overview.totalPaperOccurrences || 0) + driveStats.totalMatched;
+
+  const launchSmartWeakDrill = async () => {
+    setLaunchingWeakDrill(true);
+    try {
+      const targetUnits =
+        weakUnits.length > 0
+          ? weakUnits.slice(0, 3).map((u) => Number(u.unitNumber))
+          : [1, 5, 6, 10]; // High-weightage Code 400 defaults
+      const res = await api.createPracticeExam({
+        mode: 'mixed',
+        unitNumbers: targetUnits,
+        count: 20,
+        sourceMix: 'all_with_extra_pyq',
+        negativeMarking: 0
+      });
+      navigate(`/exam/${res.attemptId}`);
+    } catch {
+      navigate('/practice');
+    } finally {
+      setLaunchingWeakDrill(false);
+    }
   };
 
   return (
@@ -216,6 +297,32 @@ export default function DashboardPage() {
       {/* Smart Daily 15-30 Min Revision Planner (Phone-First, Offline-Ready) */}
       <SmartDailyPlannerCard units={units} recentMocks={recentMocks} />
 
+      {/* One-Tap Smart Daily Weak-Area Drill */}
+      <section className="dashboard-drive-card" style={{ borderLeft: '4px solid var(--primary)' }}>
+        <div className="dashboard-drive-left">
+          <div className="dashboard-drive-icons">
+            <span className="drive-mini-icon bg-amber"><Zap size={19} /></span>
+          </div>
+          <div>
+            <h3>Smart Daily Weak-Area Drill (20 Qs · Core + 7 Drive PYQs)</h3>
+            <p>
+              {weakUnits.length > 0
+                ? `Targets your lowest-accuracy unit(s): ${weakUnits.slice(0, 3).map((u) => `Unit ${u.romanNumeral} (${u.accuracyPct}%)`).join(', ')}.`
+                : 'Targets high-weightage Code 400 units (I, V, VI, X) mixing Core 2024–26 & 7 Drive matched PYQs.'}
+              {mistakeInfo.due > 0 ? ` • ${mistakeInfo.due} mistake(s) due in Revision.` : ''}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm dashboard-drive-btn"
+          disabled={launchingWeakDrill}
+          onClick={launchSmartWeakDrill}
+        >
+          <Play size={14} /> {launchingWeakDrill ? 'Starting...' : 'Start 20-Q Drill'}
+        </button>
+      </section>
+
       {/* TNPSC Exam Countdown & Weighted Study Plan */}
       <section className="countdown-card">
         <div className="countdown-head">
@@ -313,10 +420,10 @@ export default function DashboardPage() {
         <Link to="/pyq-bank" className="kpi-card is-link">
           <div className="kpi-icon bg-indigo"><FileQuestion size={20} /></div>
           <div>
-            <div className="kpi-label">Verified PYQs Available</div>
-            <div className="kpi-value">{overview.totalPaperOccurrences} Papers Qs</div>
+            <div className="kpi-label">All Matched PYQs (10 Papers)</div>
+            <div className="kpi-value">{combinedPyqTotal.toLocaleString()} Qs</div>
             <div className="kpi-sub">
-              {overview.pyqByYear.map(y => `${y.year}: ${y.count}`).join(' • ')} ({overview.totalUniquePyqs} unique) →
+              Core {overview.totalPaperOccurrences} + 7 Drive {driveStats.totalMatched.toLocaleString()} matched →
             </div>
           </div>
         </Link>
@@ -324,12 +431,12 @@ export default function DashboardPage() {
         <Link to="/practice" className="kpi-card is-link">
           <div className="kpi-icon bg-amber"><Target size={20} /></div>
           <div>
-            <div className="kpi-label">Practice Attempted &amp; Accuracy</div>
+            <div className="kpi-label">Combined Attempted &amp; Accuracy</div>
             <div className="kpi-value">
-              {overview.totalAttempted} Qs • {overview.overallAccuracy !== null ? `${overview.overallAccuracy}%` : '—'}
+              {combinedAttempted} Qs • {combinedAccuracy !== null ? `${combinedAccuracy}%` : '—'}
             </div>
             <div className="kpi-sub">
-              {overview.totalCorrect} correct • +{overview.totalPracticeBank} generated Qs →
+              Core {overview.totalAttempted} + Drive {driveStats.attempted} • {combinedCorrect} correct →
             </div>
           </div>
         </Link>
@@ -749,6 +856,9 @@ export default function DashboardPage() {
           )}
         </div>
       </section>
+
+      {/* Topic Repeat-Frequency & Exam Trend Heatmap + Adaptive Score Boosters */}
+      {trendHeatmap && <PyqTrendHeatmapCard heatmap={trendHeatmap} />}
 
       {/* Recent Mock Tests */}
       {recentMocks.length > 0 && (

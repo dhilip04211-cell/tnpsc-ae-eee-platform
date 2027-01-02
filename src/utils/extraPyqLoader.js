@@ -70,7 +70,13 @@ const STOP_WORDS = new Set([
  * Returns matched 7 Drive PYQs for a given unit & topic, ranked so the most
  * topic-relevant Drive PYQs appear first, while keeping all unit matches accessible.
  */
-export function selectDrivePyqsForTopic(allQuestions = [], unitNumber, topicTitle = '', limit = 40) {
+export function selectDrivePyqsForTopic(
+  allQuestions = [],
+  unitNumber,
+  topicTitle = '',
+  limit = null,
+  topicSlug = ''
+) {
   if (!Array.isArray(allQuestions) || !unitNumber) return [];
   const uNum = Number(unitNumber);
   const unitMatches = allQuestions.filter(
@@ -78,17 +84,25 @@ export function selectDrivePyqsForTopic(allQuestions = [], unitNumber, topicTitl
   );
   if (!unitMatches.length) return [];
 
-  const tokens = String(topicTitle || '')
-    .toLowerCase()
+  const normSlug = String(topicSlug || '').trim().toLowerCase();
+  const normTitle = String(topicTitle || '').trim().toLowerCase();
+
+  const tokens = normTitle
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
 
-  if (!tokens.length) return unitMatches.slice(0, limit);
+  const applyLimit = (arr) =>
+    Number.isFinite(limit) && limit > 0 ? arr.slice(0, limit) : arr;
 
   const scored = unitMatches.map((q) => {
-    const hay = `${q.questionText || ''} ${q.subtopic || ''} ${q.paperLabel || ''} ${q.explanation || ''}`.toLowerCase();
     let score = 0;
+    if (normSlug && q.topicSlug && String(q.topicSlug).toLowerCase() === normSlug) {
+      score += 100;
+    } else if (normTitle && q.topicTitle && String(q.topicTitle).toLowerCase() === normTitle) {
+      score += 90;
+    }
+    const hay = `${q.questionText || ''} ${q.topicTitle || ''} ${q.paperLabel || ''} ${q.explanation || ''}`.toLowerCase();
     for (const tok of tokens) {
       if (hay.includes(tok)) score += 1;
     }
@@ -97,5 +111,5 @@ export function selectDrivePyqsForTopic(allQuestions = [], unitNumber, topicTitl
   });
 
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, limit).map((s) => s.q);
+  return applyLimit(scored.map((s) => s.q));
 }

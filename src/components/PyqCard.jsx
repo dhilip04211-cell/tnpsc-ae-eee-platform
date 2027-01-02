@@ -14,7 +14,8 @@ export default function PyqCard({
   onStatusChange,
   interactive = true,
   hideAnswerInitially = true,
-  defaultShowCrop = false
+  defaultShowCrop = false,
+  repeatInfo = null
 }) {
   const [selected, setSelected] = useState(pyq.latestAttempt?.selected_option || null);
   const [result, setResult] = useState(
@@ -166,6 +167,14 @@ export default function PyqCard({
             <span className="badge badge-purple">Generated Practice Question</span>
           )}
           {verificationBadge()}
+          {repeatInfo && repeatInfo.count > 1 && (
+            <span
+              className="badge badge-purple"
+              title={`Similar concept seen in: ${(repeatInfo.peers || []).map((p) => p.label).join(', ')}`}
+            >
+              Repeated {repeatInfo.count}×
+            </span>
+          )}
         </div>
 
         <div className="pyq-actions">

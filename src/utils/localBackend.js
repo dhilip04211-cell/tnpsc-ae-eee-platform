@@ -909,6 +909,7 @@ export const localBackend = {
     const topicId = params.topicId && params.topicId !== 'all' ? Number(params.topicId) : null;
     const status = params.status || 'all';
     const verification = params.verification || 'all';
+    const hasDiagramOnly = params.hasDiagram === '1' || params.hasDiagram === 'true' || params.hasDiagram === true;
     const q = (params.q || '').trim().toLowerCase();
     const page = Math.max(1, Number(params.page || 1));
     const limit = Math.min(50, Math.max(1, Number(params.limit || 20)));
@@ -927,6 +928,9 @@ export const localBackend = {
         if (!maps.some(m => m.topic_id === topicId)) return false;
       }
       if (verification !== 'all' && pq.verification_status !== verification) {
+        return false;
+      }
+      if (hasDiagramOnly && !pq.has_diagram) {
         return false;
       }
       if (q) {

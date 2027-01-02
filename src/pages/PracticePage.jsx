@@ -38,7 +38,7 @@ export default function PracticePage() {
   const [driveMatchScope, setDriveMatchScope] = useState('matched');
   const [mixedUnits, setMixedUnits] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   const [questionCount, setQuestionCount] = useState(25);
-  const [sourceMix, setSourceMix] = useState('mixed');
+  const [sourceMix, setSourceMix] = useState('all_with_extra_pyq');
   const [negativeMarking, setNegativeMarking] = useState(0);
   const [launching, setLaunching] = useState(false);
 
@@ -114,7 +114,7 @@ export default function PracticePage() {
               <select value={sourceMix} onChange={e => setSourceMix(e.target.value)}>
                 <option value="mixed">Core PYQs + Generated Practice (Labelled)</option>
                 <option value="all_pyq_combined">All 10 PYQ Papers Combined (Core 600 + 7 Drive Matched)</option>
-                <option value="extra_pyq_only">7 Drive PYQs Only (Matched · 1,268 Qs)</option>
+                <option value="extra_pyq_only">7 Drive PYQs Only (Matched · 1,277 Qs)</option>
                 <option value="all_with_extra_pyq">Core PYQs + 7 Drive PYQs + Generated Practice</option>
                 <option value="all_with_yct_and_extra">Everything (Core + 7 Drive + Generated + YCT)</option>
                 <option value="all_with_yct">Core PYQs + Generated + YCT Vol-I &amp; II (15,662 Qs)</option>
@@ -193,7 +193,7 @@ export default function PracticePage() {
             <h3>6. Full 200-Question AE Mock Examination</h3>
             <p>
               Official Code 400 blueprint: 200 questions across all 10 units weighted identically to TNPSC/TNEB AE
-              (25+20+20+15+25+30+15+15+10+25 = 200) • 3 Hours (180 mins).
+              (25+20+20+15+25+30+15+15+10+25 = 200) • 3 Hours (180 mins) • Instant Predicted Score / 300 &amp; Category Cut-off Analysis.
             </p>
             <button
               type="button"

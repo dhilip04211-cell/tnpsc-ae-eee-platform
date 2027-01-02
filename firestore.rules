@@ -167,5 +167,73 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['catalog', 'updatedAt']);
       allow delete: if isVerifiedOwner(uid);
     }
+
+    function isValidTeacherEntry(docData, uid) {
+      return docData.keys().hasAll([
+          'ownerId',
+          'lookupKey',
+          'kind',
+          'questionId',
+          'lang',
+          'payloadJson',
+          'savedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && docData.keys().hasOnly([
+          'ownerId',
+          'lookupKey',
+          'kind',
+          'questionId',
+          'lang',
+          'payloadJson',
+          'savedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && docData.ownerId is string
+        && docData.ownerId == uid
+        && docData.ownerId.size() <= 128
+        && docData.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && docData.lookupKey is string
+        && docData.lookupKey.size() > 0
+        && docData.lookupKey.size() <= 240
+        && docData.kind in ['explanation', 'expected']
+        && docData.questionId is string
+        && docData.questionId.size() <= 140
+        && docData.lang in ['en', 'ta-en', 'ta']
+        && docData.payloadJson is string
+        && docData.payloadJson.size() <= 200000
+        && docData.savedAt is string
+        && docData.savedAt.size() <= 40
+        && docData.createdAt is timestamp
+        && docData.updatedAt is timestamp;
+    }
+
+    // Per-user saved AI Teacher Explanations, Doubts & Expected Questions
+    match /users/{uid}/teacherEntries/{entryId} {
+      allow get, list: if isVerifiedOwner(uid);
+      allow create: if isVerifiedOwner(uid)
+        && isValidId(entryId)
+        && isValidTeacherEntry(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid)
+        && isValidId(entryId)
+        && isValidTeacherEntry(incoming(), uid)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lookupKey',
+          'kind',
+          'questionId',
+          'lang',
+          'payloadJson',
+          'savedAt',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(uid);
+    }
   }
 }

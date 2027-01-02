@@ -11,13 +11,15 @@ import {
   FileText,
   NotebookPen,
   Trash2,
-  PlayCircle
+  PlayCircle,
+  Headphones
 } from 'lucide-react';
 import { api } from '../utils/api';
 import MathText, { FormulaBlock } from '../components/MathText';
 import PyqCard from '../components/PyqCard';
 import YctNotesPanel from '../components/YctNotesPanel';
 import FormulaFlashcards from '../components/FormulaFlashcards';
+import AudioRevisionPlayer from '../components/AudioRevisionPlayer';
 import { getNoteDeepLink } from '../utils/yctNotesMap';
 import { getActiveAccountUid } from '../utils/accountStorage';
 import { YctPdfCropBlock, PdfPagePreviewModal, resolveSourcePdf } from '../components/YctQuestionEnhancers';
@@ -36,6 +38,8 @@ import {
   isMistakeDue,
   MASTERED_STREAK_TARGET
 } from '../utils/mistakeNotebook';
+import { loadExtraDrivePyqs } from '../utils/extraPyqLoader';
+import { loadExtraPyqProgress, toggleExtraPyqRevision } from '../utils/extraPyqProgress';
 
 export default function RevisionPage() {
   const navigate = useNavigate();
@@ -44,6 +48,8 @@ export default function RevisionPage() {
   const [serverMistakes, setServerMistakes] = useState([]);
   const [localMistakes, setLocalMistakes] = useState(() => loadMistakesStore().items || {});
   const [removedMistakes, setRemovedMistakes] = useState(() => loadMistakesStore().removedKeys || {});
+  const [driveBank, setDriveBank] = useState([]);
+  const [driveProgress, setDriveProgress] = useState(() => loadExtraPyqProgress());
   const [filterMistakeKeys, setFilterMistakeKeys] = useState(null); // frozen key order while retrying on active filter
   const [focusDeckKeys, setFocusDeckKeys] = useState(null); // frozen key order while stepping through Focus Deck
   const activeUidRef = useRef(getActiveAccountUid());
@@ -92,12 +98,22 @@ export default function RevisionPage() {
 
   useEffect(() => {
     loadRevision([]);
+    let active = true;
+    loadExtraDrivePyqs()
+      .then((bank) => {
+        if (active && Array.isArray(bank?.questions)) {
+          setDriveBank(bank.questions);
+        }
+      })
+      .catch(() => {});
     const refreshMistakesLocal = () => {
       const ms = loadMistakesStore();
       const nextItems = ms.items || {};
       const nextRemoved = ms.removedKeys || {};
+      const nextDrive = loadExtraPyqProgress();
       setLocalMistakes((prev) => (JSON.stringify(prev) === JSON.stringify(nextItems) ? prev : nextItems));
       setRemovedMistakes((prev) => (JSON.stringify(prev) === JSON.stringify(nextRemoved) ? prev : nextRemoved));
+      setDriveProgress((prev) => (JSON.stringify(prev) === JSON.stringify(nextDrive) ? prev : nextDrive));
     };
     const onSwitch = (event) => {
       const nextUid = String(event?.detail?.uid ?? getActiveAccountUid());
@@ -120,7 +136,7 @@ export default function RevisionPage() {
       }
     };
     const onStateChange = (e) => {
-      if (e?.detail?.kind === 'mistakes' || e?.detail?.kind === 'restore') {
+      if (e?.detail?.kind === 'mistakes' || e?.detail?.kind === 'restore' || e?.detail?.kind === 'extra_pyq') {
         refreshMistakesLocal();
       }
     };
@@ -128,6 +144,7 @@ export default function RevisionPage() {
     window.addEventListener('ae-eee-syllabus-changed', refreshMistakesLocal);
     window.addEventListener('ae-eee-state-changed', onStateChange);
     return () => {
+      active = false;
       window.removeEventListener('ae-eee-account-switched', onSwitch);
       window.removeEventListener('ae-eee-syllabus-changed', refreshMistakesLocal);
       window.removeEventListener('ae-eee-state-changed', onStateChange);
@@ -227,10 +244,54 @@ export default function RevisionPage() {
       }
     });
 
+    // Merge 7 Drive PYQ bookmarked & in-revision items not already tracked as mistakes
+    const driveById = new Map((driveBank || []).map((q) => [String(q.id), q]));
+    const driveIds = new Set([
+      ...Object.keys(driveProgress?.revision || {}),
+      ...Object.keys(driveProgress?.bookmarks || {})
+    ]);
+    driveIds.forEach((qid) => {
+      const key = `extra_pyq:${qid}`;
+      if (map.has(key)) return;
+      if (removedMistakes?.[key]) return;
+      const item = driveById.get(String(qid));
+      if (!item) return;
+      const isRev = Boolean(driveProgress?.revision?.[qid]);
+      const isBm = Boolean(driveProgress?.bookmarks?.[qid]);
+      map.set(key, {
+        key,
+        id: String(item.id),
+        source: 'extra_pyq',
+        sourceLabel: isRev ? '7 Drive PYQ · Revision' : '7 Drive PYQ · Bookmarked',
+        isDriveSaved: true,
+        isDriveRevision: isRev,
+        isDriveBookmarked: isBm,
+        unitNumber: item.unitNumber || null,
+        topicTitle: item.topicTitle || item.paperLabel || '7 Drive PYQ',
+        questionText: item.questionText || '',
+        options: item.options || {},
+        correctOption: item.verifiedAnswer || item.pdfTick || '',
+        lastSelectedOption: driveProgress?.attempts?.[qid]?.selectedOption || '',
+        explanation: item.explanation || '',
+        paperSlug: item.paperSlug || '',
+        driveFileId: item.driveFileId || '',
+        sourcePdf: item.sourcePdf || '',
+        pdfPage: item.pdfPage ?? null,
+        questionNumber: item.questionNumber ?? null,
+        y0: item.y0 ?? null,
+        y1: item.y1 ?? null,
+        stage: 0,
+        wrongCount: 0,
+        correctStreak: 0,
+        nextReviewAt: 0,
+        inLocal: false
+      });
+    });
+
     return Array.from(map.values()).sort(
       (a, b) => getEffectiveNextReviewAt(a) - getEffectiveNextReviewAt(b)
     );
-  }, [localMistakes, removedMistakes, serverMistakes]);
+  }, [localMistakes, removedMistakes, serverMistakes, driveBank, driveProgress]);
 
   const mistakeCounts = useMemo(() => {
     const now = Date.now();
@@ -355,6 +416,79 @@ export default function RevisionPage() {
     setLocalMistakes(ms.items || {});
     setRemovedMistakes(ms.removedKeys || {});
     setFilterMistakeKeys((prev) => (prev ? prev.filter((k) => k !== key) : prev));
+  };
+
+  const handleRateCard = (item, rating) => {
+    if (!item) return;
+    if (!item.inLocal) {
+      recordMistake({
+        id: item.id,
+        source: item.source,
+        unitNumber: item.unitNumber,
+        topicTitle: item.topicTitle,
+        questionText: item.questionText,
+        options: item.options,
+        correctOption: item.correctOption,
+        selectedOption: item.lastSelectedOption || '',
+        explanation: item.explanation,
+        bookPart: item.bookPart,
+        page: item.page,
+        volume: item.volume,
+        yctNumber: item.yctNumber,
+        paperSlug: item.paperSlug,
+        driveFileId: item.driveFileId,
+        sourcePdf: item.sourcePdf,
+        pdfPage: item.pdfPage,
+        questionNumber: item.questionNumber,
+        y0: item.y0,
+        y1: item.y1,
+        sources: item.sources
+      });
+    }
+    if (!filterMistakeKeys && mistakeStageFilter !== 'all') {
+      const now = Date.now();
+      setFilterMistakeKeys(
+        unifiedMistakes
+          .filter((m) => matchesMistakeFilter(m, mistakeStageFilter, mistakeSourceFilter, now))
+          .map((m) => m.key)
+      );
+    }
+    let updated = null;
+    if (rating === 'again') {
+      updated = markMistakeReviewed(item.key, false);
+    } else if (rating === 'good') {
+      updated = markMistakeReviewed(item.key, true);
+    } else if (rating === 'easy') {
+      // Advance immediately to mastered (3-streak) / clear from Drive revision queue
+      updated = markMistakeReviewed(item.key, true);
+      if (updated && Number(updated.correctStreak || 0) < MASTERED_STREAK_TARGET) {
+        updated = markMistakeReviewed(item.key, true);
+      }
+      if (updated && Number(updated.correctStreak || 0) < MASTERED_STREAK_TARGET) {
+        updated = markMistakeReviewed(item.key, true);
+      }
+      if (item.source === 'extra_pyq' && driveProgress?.revision?.[item.id]) {
+        const res = toggleExtraPyqRevision(item.id);
+        setDriveProgress(res.progress);
+      }
+    }
+    const ms = loadMistakesStore();
+    setLocalMistakes(ms.items || {});
+    setRemovedMistakes(ms.removedKeys || {});
+    const isGood = rating !== 'again';
+    const newlyMastered = Boolean(isGood && updated && isMistakeMastered(updated) && !isMistakeMastered(item));
+    setRetryState((prev) => ({
+      ...prev,
+      [item.key]: {
+        ...(prev[item.key] || {}),
+        answered: true,
+        selected: prev[item.key]?.selected || item.correctOption || '',
+        isCorrect: isGood,
+        streak: Number(updated?.correctStreak || 0),
+        newlyMastered,
+        nextLabel: updated ? getStageLabel(updated.stage, updated.correctStreak) : ''
+      }
+    }));
   };
 
   const handleLaunchMistakeRetest = async () => {
@@ -541,6 +675,9 @@ export default function RevisionPage() {
         <button type="button" className={`rev-tab ${activeTab === 'yct-notes' ? 'active' : ''}`} onClick={() => changeTab('yct-notes')}>
           <FileText size={15} /> YCT Capsule Notes (174 pp.)
         </button>
+        <button type="button" className={`rev-tab ${activeTab === 'audio' ? 'active' : ''}`} onClick={() => changeTab('audio')}>
+          <Headphones size={15} /> Audio Playlist
+        </button>
       </div>
 
       {/* Unified Mistake Notebook Tab */}
@@ -691,6 +828,19 @@ export default function RevisionPage() {
                 )}
 
                 {renderMistakeStudyExtras(curItem, Boolean(retry?.answered))}
+
+                <div className="sr-rating-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                  <span className="muted-text small" style={{ alignSelf: 'center', marginRight: 4 }}>Rate Recall:</span>
+                  <button type="button" className="btn btn-sm btn-secondary" onClick={() => handleRateCard(curItem, 'again')}>
+                    Again (Now)
+                  </button>
+                  <button type="button" className="btn btn-sm btn-secondary" onClick={() => handleRateCard(curItem, 'good')}>
+                    Good (+1 Step)
+                  </button>
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => handleRateCard(curItem, 'easy')}>
+                    Easy (Mastered)
+                  </button>
+                </div>
 
                 <div className="sr-focus-nav">
                   <button
@@ -893,6 +1043,19 @@ export default function RevisionPage() {
 
                         {renderMistakeStudyExtras(item, Boolean(retry?.answered))}
 
+                        <div className="sr-rating-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                          <span className="muted-text small" style={{ alignSelf: 'center', marginRight: 4 }}>Rate Recall:</span>
+                          <button type="button" className="btn btn-sm btn-secondary" onClick={() => handleRateCard(item, 'again')}>
+                            Again (Now)
+                          </button>
+                          <button type="button" className="btn btn-sm btn-secondary" onClick={() => handleRateCard(item, 'good')}>
+                            Good (+1 Step)
+                          </button>
+                          <button type="button" className="btn btn-sm btn-primary" onClick={() => handleRateCard(item, 'easy')}>
+                            Easy (Mastered)
+                          </button>
+                        </div>
+
                         {item.unitNumber && (
                           <div className="mistake-card-footer">
                             <Link
@@ -1062,6 +1225,13 @@ export default function RevisionPage() {
       )}
       {activeTab === 'yct-notes' && (
         <YctNotesPanel />
+      )}
+      {activeTab === 'audio' && (
+        <AudioRevisionPlayer
+          dueMistakes={dueQueue}
+          formulas={[...bookmarkedFormulas, ...highYieldFormulas]}
+          notes={importantNotes}
+        />
       )}
       {yctPdfModal && <PdfPagePreviewModal modal={yctPdfModal} onClose={() => setYctPdfModal(null)} />}
       {pyqPdfModal && <PyqPdfPageModal modal={pyqPdfModal} onClose={() => setPyqPdfModal(null)} />}

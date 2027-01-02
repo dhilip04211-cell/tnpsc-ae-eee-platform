@@ -96,6 +96,70 @@
         }
       },
       "required": ["ownerId", "catalog", "createdAt", "updatedAt"]
+    },
+    "TeacherEntry": {
+      "title": "Teacher Explanation & Expected Questions Entry",
+      "description": "Per-user saved AI teacher explanations, follow-up doubts, or expected questions synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "lookupKey": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Deterministic lookup key combining language and question identifier."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["explanation", "expected"],
+          "description": "Entry type: saved teacher explanation or expected questions set."
+        },
+        "questionId": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Source question ID."
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["en", "ta-en", "ta"],
+          "description": "Explanation language code."
+        },
+        "payloadJson": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "JSON-serialized teacher explanation or expected questions payload."
+        },
+        "savedAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp when saved locally."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "lookupKey",
+        "kind",
+        "questionId",
+        "lang",
+        "payloadJson",
+        "savedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -106,6 +170,10 @@
     "/users/{uid}/backups/catalog": {
       "schema": { "$ref": "#/entities/DriveCatalogBackup" },
       "description": "Optional Drive folder index backup separated from the main study progress document."
+    },
+    "/users/{uid}/teacherEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/TeacherEntry" },
+      "description": "Per-user saved AI teacher explanations, doubts, and expected questions for cross-device sync."
     }
   }
 }

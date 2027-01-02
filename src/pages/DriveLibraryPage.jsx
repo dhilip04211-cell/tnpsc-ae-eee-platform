@@ -30,6 +30,7 @@ import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
 import { GoogleConnectScreen } from '../components/GoogleSignInButton';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { DEFAULT_DRIVE_FOLDER_URL, formatFileSize } from '../utils/googleDrive';
+import { syncTeacherEntriesToCloud, restoreTeacherEntriesFromCloud } from '../utils/teacherCloudSync';
 
 function formatRelativeTime(iso) {
   if (!iso) return 'Never';
@@ -101,6 +102,7 @@ export default function DriveLibraryPage() {
   const [showFolderModal, setShowFolderModal] = useState(false);
   const [folderInput, setFolderInput] = useState('');
   const [actionToast, setActionToast] = useState({ type: '', text: '' });
+  const [teacherSyncing, setTeacherSyncing] = useState(false);
 
   // Note editor state
   const [noteFormOpen, setNoteFormOpen] = useState(false);
@@ -496,6 +498,50 @@ export default function DriveLibraryPage() {
           >
             <DownloadCloud size={15} />
             <span>Restore from Firebase</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={teacherSyncing || !isOnline || !user?.uid}
+            onClick={async () => {
+              setTeacherSyncing(true);
+              try {
+                const res = await syncTeacherEntriesToCloud(user?.uid);
+                setActionToast({
+                  type: 'success',
+                  text: `Synced ${res.uploaded} saved AI teacher explanation/expected set(s) to cloud.`
+                });
+              } catch (e) {
+                setActionToast({ type: 'error', text: e?.message || 'AI notes sync failed.' });
+              } finally {
+                setTeacherSyncing(false);
+              }
+            }}
+          >
+            <UploadCloud size={15} />
+            <span>{teacherSyncing ? 'Syncing AI Notes…' : 'Sync AI Teacher Notes'}</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={teacherSyncing || !isOnline || !user?.uid}
+            onClick={async () => {
+              setTeacherSyncing(true);
+              try {
+                const res = await restoreTeacherEntriesFromCloud(user?.uid);
+                setActionToast({
+                  type: 'success',
+                  text: `Restored ${res.restoredExplanations} explanation(s) & ${res.restoredExpected} expected set(s).`
+                });
+              } catch (e) {
+                setActionToast({ type: 'error', text: e?.message || 'AI notes restore failed.' });
+              } finally {
+                setTeacherSyncing(false);
+              }
+            }}
+          >
+            <DownloadCloud size={15} />
+            <span>Restore AI Notes</span>
           </button>
         </div>
       </section>

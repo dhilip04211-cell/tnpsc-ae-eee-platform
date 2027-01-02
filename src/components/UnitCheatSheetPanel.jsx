@@ -7,6 +7,7 @@ import {
   Languages,
   LayoutList,
   Lightbulb,
+  Printer,
   RotateCcw,
   Search,
   Sparkles,
@@ -146,10 +147,19 @@ export default function UnitCheatSheetPanel({ unitNumber, onOpenNotes }) {
               <LayoutList size={15} />
               <span>{compactScan ? 'Expanded View' : 'Quick Scan'}</span>
             </button>
+            <button
+              type="button"
+              className="cs-action-btn no-print"
+              onClick={() => window.print()}
+              title="Print this cheat sheet or save it as PDF"
+            >
+              <Printer size={15} />
+              <span>Print / Save PDF</span>
+            </button>
             {onOpenNotes && (
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn btn-secondary btn-sm no-print"
                 onClick={onOpenNotes}
               >
                 <FileText size={15} />

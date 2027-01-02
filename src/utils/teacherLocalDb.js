@@ -153,3 +153,33 @@ export async function saveLocalExpectedEntry({
     }
   });
 }
+
+export async function getAllLocalTeacherEntries() {
+  const db = await openDb();
+  if (!db || !db.objectStoreNames.contains(STORE_NAME)) return [];
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => resolve([]);
+    } catch {
+      resolve([]);
+    }
+  });
+}
+
+export async function getAllLocalExpectedEntries() {
+  const db = await openDb();
+  if (!db || !db.objectStoreNames.contains(EXPECTED_STORE)) return [];
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(EXPECTED_STORE, 'readonly');
+      const req = tx.objectStore(EXPECTED_STORE).getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => resolve([]);
+    } catch {
+      resolve([]);
+    }
+  });
+}

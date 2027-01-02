@@ -14,31 +14,40 @@ import {
   FileQuestion,
   Sparkles,
   Languages,
-  RefreshCw
+  RefreshCw,
+  Calculator
 } from 'lucide-react';
 import { api } from '../utils/api';
 import MathText, { FormulaBlock } from '../components/MathText';
 import PyqCard from '../components/PyqCard';
+import DrivePyqCard from '../components/DrivePyqCard';
 import DiagramRenderer from '../components/DiagramRenderer';
+import ExamScratchpad from '../components/ExamScratchpad';
 import { TeacherExplainBox } from '../components/TeacherExplanationView.jsx';
-import { PyqPdfCropBlock, PyqPdfPageModal } from '../components/PyqPdfEnhancers';
+import { PyqPdfPageModal } from '../components/PyqPdfEnhancers';
 import { loadExtraDrivePyqs, selectDrivePyqsForTopic } from '../utils/extraPyqLoader';
-import { recordMistake } from '../utils/mistakeNotebook';
-import { recordExtraPyqAttempt } from '../utils/extraPyqProgress';
+import { loadExtraPyqProgress } from '../utils/extraPyqProgress';
+import {
+  getPreferredLanguage,
+  setPreferredLanguage,
+  subscribePreferredLanguage
+} from '../utils/languagePref';
 
 export default function TopicPage() {
   const { slug } = useParams();
   const [data, setData] = useState(null);
   const [yearFilter, setYearFilter] = useState('all');
-  const [showTamil, setShowTamil] = useState(true);
+  const [showTamil, setShowTamil] = useState(() => getPreferredLanguage() !== 'en');
   const [practiceSet, setPracticeSet] = useState(null);
   const [practiceAnswers, setPracticeAnswers] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [pyqSourceTab, setPyqSourceTab] = useState('all'); // 'all' | 'core' | 'drive'
   const [driveBank, setDriveBank] = useState([]);
-  const [driveAnswers, setDriveAnswers] = useState({});
+  const [driveProgress, setDriveProgress] = useState(() => loadExtraPyqProgress());
+  const [driveVisibleCount, setDriveVisibleCount] = useState(15);
   const [drivePdfModal, setDrivePdfModal] = useState(null);
+  const [calcOpen, setCalcOpen] = useState(false);
   const studyStartRef = useRef(Date.now());
 
   const loadTopic = (yr = yearFilter) => {
@@ -58,7 +67,7 @@ export default function TopicPage() {
     studyStartRef.current = Date.now();
     loadTopic('all');
     setYearFilter('all');
-    setDriveAnswers({});
+    setDriveVisibleCount(15);
 
     let active = true;
     loadExtraDrivePyqs().then((bank) => {
@@ -67,8 +76,21 @@ export default function TopicPage() {
       }
     });
 
+    const syncProgress = () => {
+      const fresh = loadExtraPyqProgress();
+      setDriveProgress((prev) => (JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh));
+    };
+    window.addEventListener('ae-eee-state-changed', syncProgress);
+    window.addEventListener('ae-eee-account-switched', syncProgress);
+    const unsubLang = subscribePreferredLanguage((nextLang) => {
+      setShowTamil(nextLang !== 'en');
+    });
+
     return () => {
       active = false;
+      window.removeEventListener('ae-eee-state-changed', syncProgress);
+      window.removeEventListener('ae-eee-account-switched', syncProgress);
+      unsubLang();
       const elapsedSec = Math.round((Date.now() - studyStartRef.current) / 1000);
       if (elapsedSec >= 5) {
         api.updateTopicProgress(slug, { addStudySeconds: Math.min(elapsedSec, 3600) }).catch(() => {});
@@ -105,8 +127,51 @@ export default function TopicPage() {
   };
 
   const handleStartPractice = async () => {
-    const res = await api.generateTopicPractice(slug, 15);
-    setPracticeSet(res.questions || []);
+    const res = await api.generateTopicPractice(slug, 12);
+    const coreQuestions = Array.isArray(res?.questions) ? res.questions : [];
+    const rankedDrive = selectDrivePyqsForTopic(
+      driveBank,
+      data?.topic?.unitNumber,
+      data?.topic?.title,
+      null,
+      data?.topic?.slug || slug
+    );
+    const prog = loadExtraPyqProgress();
+    const prioritizedDrive = [...rankedDrive]
+      .filter((item) => item && (item.verifiedAnswer || item.pdfTick) && item.options && Object.keys(item.options).length >= 2)
+      .sort((a, b) => {
+        const attA = prog.attempts?.[a.id];
+        const attB = prog.attempts?.[b.id];
+        const rank = (att) => (!att ? 1 : !att.isCorrect ? 0 : 2);
+        return rank(attA) - rank(attB);
+      })
+      .slice(0, 6)
+      .map((item) => ({
+        kind: 'extra_pyq',
+        id: String(item.id),
+        driveItem: item,
+        questionText: item.questionText || '',
+        options: item.options || {},
+        verifiedAnswer: String(item.verifiedAnswer || item.pdfTick || '').toUpperCase(),
+        explanation: item.explanation || '',
+        selectionReason: !prog.attempts?.[item.id]
+          ? 'Unattempted · 7 Drive PYQ'
+          : !prog.attempts?.[item.id].isCorrect
+          ? 'Previous Mistake · 7 Drive PYQ'
+          : 'Revision · 7 Drive PYQ'
+      }));
+
+    // Interleave Drive PYQs with Core + Generated questions
+    const merged = [...coreQuestions];
+    if (prioritizedDrive.length > 0) {
+      const step = Math.max(2, Math.floor(coreQuestions.length / prioritizedDrive.length));
+      let insertAt = Math.min(1, merged.length);
+      for (const dq of prioritizedDrive) {
+        merged.splice(insertAt, 0, dq);
+        insertAt = Math.min(insertAt + step + 1, merged.length);
+      }
+    }
+    setPracticeSet(merged);
     setPracticeAnswers({});
   };
 
@@ -130,35 +195,14 @@ export default function TopicPage() {
   if (!data) return null;
 
   const { topic, subtopics, progress, explanation, formulas, pyqs, practiceCount, prevTopic, nextTopic } = data;
-  const matchedDrivePyqs = selectDrivePyqsForTopic(driveBank, topic?.unitNumber, topic?.title, 25);
-
-  const handleDriveOption = (item, optKey) => {
-    if (driveAnswers[item.id]) return;
-    const answerKey = item.verifiedAnswer || item.pdfTick || null;
-    const isCorrect = answerKey ? optKey === answerKey : false;
-    setDriveAnswers((prev) => ({ ...prev, [item.id]: { selected: optKey, isCorrect, revealed: true } }));
-    recordExtraPyqAttempt(item.id, optKey, isCorrect);
-    if (answerKey && !isCorrect) {
-      recordMistake({
-        id: item.id,
-        source: 'extra_pyq',
-        unitNumber: item.unitNumber || topic?.unitNumber || null,
-        topicTitle: item.paperLabel || topic?.title || '7 Drive PYQ',
-        questionText: item.questionText || '',
-        options: item.options || {},
-        correctOption: answerKey,
-        selectedOption: optKey,
-        explanation: item.explanation || '',
-        paperSlug: item.paperSlug || '',
-        driveFileId: item.driveFileId || '',
-        sourcePdf: item.sourcePdf || '',
-        pdfPage: item.pdfPage ?? null,
-        questionNumber: item.questionNumber ?? null,
-        y0: item.y0 ?? null,
-        y1: item.y1 ?? null
-      });
-    }
-  };
+  const matchedDrivePyqs = selectDrivePyqsForTopic(
+    driveBank,
+    topic?.unitNumber,
+    topic?.title,
+    null,
+    topic?.slug || slug
+  );
+  const visibleDrivePyqs = matchedDrivePyqs.slice(0, driveVisibleCount);
 
   const practiceStats = practiceSet
     ? {
@@ -179,7 +223,7 @@ export default function TopicPage() {
           <a href="#section-concept">Concept</a>
           <a href="#section-formulas">Formulas ({formulas.length})</a>
           <a href="#section-exam-points">Exam Points</a>
-          <a href="#section-pyqs">PYQs ({pyqs.length})</a>
+          <a href="#section-pyqs">PYQs ({pyqs.length + matchedDrivePyqs.length})</a>
           <a href="#section-practice">Practice</a>
         </div>
       </div>
@@ -242,8 +286,17 @@ export default function TopicPage() {
           </button>
 
           <a href="#section-practice" onClick={handleStartPractice} className="btn btn-secondary">
-            <Play size={16} /> Practice Now ({pyqs.length + practiceCount} Qs)
+            <Play size={16} /> Practice Now ({pyqs.length + matchedDrivePyqs.length + practiceCount} Qs)
           </a>
+
+          <button
+            type="button"
+            className={`btn ${calcOpen ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setCalcOpen((o) => !o)}
+            title="Open Scientific Calculator & EEE Formula Solvers"
+          >
+            <Calculator size={16} /> Calc / EEE
+          </button>
         </div>
       </header>
 
@@ -251,7 +304,15 @@ export default function TopicPage() {
       <section id="section-concept" className="learning-section">
         <div className="section-title-bar">
           <h2><BookOpen size={20} /> A. Concept Explanation (Fundamentals → AE Code 400 Level)</h2>
-          <button type="button" className="btn btn-sm btn-secondary" onClick={() => setShowTamil(s => !s)}>
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary"
+            onClick={() => {
+              const next = !showTamil;
+              setShowTamil(next);
+              setPreferredLanguage(next ? 'ta-en' : 'en');
+            }}
+          >
             <Languages size={15} /> {showTamil ? 'Hide Tamil Notes' : 'Show Tamil Notes'}
           </button>
         </div>
@@ -500,137 +561,48 @@ export default function TopicPage() {
 
         {(pyqSourceTab === 'all' || pyqSourceTab === 'drive') && matchedDrivePyqs.length > 0 && (
           <div className="topic-drive-pyqs-wrap">
-            {pyqSourceTab === 'all' && (
-              <div className="topic-drive-subhead">
-                <strong>7 Drive PYQs — Unit {topic.romanNumeral} Matched Questions</strong>
-                <Link to={`/pyq?tab=drive&unit=${topic.unitNumber}`} className="btn-link">
-                  Browse all in 7 Drive PYQs →
-                </Link>
+            <div className="topic-drive-subhead">
+              <strong>
+                7 Drive PYQs — Unit {topic.romanNumeral} Matched Questions ({visibleDrivePyqs.length} of {matchedDrivePyqs.length})
+              </strong>
+              <Link to={`/pyq-bank?tab=drive&unit=${topic.unitNumber}`} className="btn-link">
+                Browse all in 7 Drive PYQs →
+              </Link>
+            </div>
+            <div className="pyq-list">
+              {visibleDrivePyqs.map((item, idx) => (
+                <DrivePyqCard
+                  key={`drive-${item.id}`}
+                  item={item}
+                  indexLabel={`Drive #${idx + 1}`}
+                  unitRoman={topic.romanNumeral}
+                  topicTitle={topic.title || ''}
+                  progress={driveProgress}
+                  onProgressChange={setDriveProgress}
+                  onOpenPdfModal={setDrivePdfModal}
+                  lockAfterAttempt={true}
+                  extraBadges={<span className="badge badge-gray">7 Drive PYQ</span>}
+                />
+              ))}
+            </div>
+            {driveVisibleCount < matchedDrivePyqs.length && (
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setDriveVisibleCount((c) => c + 15)}
+                >
+                  Load Next 15 Drive PYQs ({matchedDrivePyqs.length - driveVisibleCount} remaining)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setDriveVisibleCount(matchedDrivePyqs.length)}
+                >
+                  Show All {matchedDrivePyqs.length} Unit {topic.romanNumeral} Drive PYQs
+                </button>
               </div>
             )}
-            <div className="pyq-list">
-              {matchedDrivePyqs.map((item, idx) => {
-                const state = driveAnswers[item.id] || {};
-                const answerKey = item.verifiedAnswer || item.pdfTick || null;
-                const isRevealed = Boolean(state.revealed || state.selected);
-                const optKeys = ['A', 'B', 'C', 'D'].filter((k) => item.options?.[k] !== undefined && item.options[k] !== '');
-
-                return (
-                  <article key={`drive-${item.id}`} className="pyq-card">
-                    <div className="pyq-card-header">
-                      <div className="pyq-meta-left">
-                        <span className="q-index-pill">Drive Q{item.questionNumber || idx + 1}</span>
-                        <span className="badge badge-purple">{item.paperLabel || '7 Drive PYQ'}</span>
-                        <span className="badge badge-blue">Unit {topic.romanNumeral}</span>
-                        {item.verificationStatus === 'verified' && (
-                          <span className="badge badge-green">Verified</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="pyq-question-body">
-                      <MathText text={item.questionText || ''} />
-                    </div>
-
-                    {optKeys.length > 0 && (
-                      <div className="pyq-options-grid">
-                        {optKeys.map((ok) => {
-                          const isSel = state.selected === ok;
-                          const isRight = isRevealed && answerKey && ok === answerKey;
-                          const isWrong = isRevealed && isSel && answerKey && ok !== answerKey;
-                          let cls = 'option-btn';
-                          if (isRight) cls += ' option-correct';
-                          else if (isWrong) cls += ' option-wrong';
-                          return (
-                            <button
-                              key={ok}
-                              type="button"
-                              className={cls}
-                              disabled={Boolean(state.selected)}
-                              onClick={() => handleDriveOption(item, ok)}
-                            >
-                              <span className="option-key">{ok}</span>
-                              <span className="option-text"><MathText text={String(item.options[ok])} /></span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    <div className="pyq-card-footer">
-                      <span className="muted-text" style={{ fontSize: '0.8rem' }}>
-                        {item.paperLabel} · Matched to Unit {topic.romanNumeral}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn-link"
-                        onClick={() =>
-                          setDriveAnswers((prev) => ({
-                            ...prev,
-                            [item.id]: { ...(prev[item.id] || {}), revealed: !isRevealed }
-                          }))
-                        }
-                      >
-                        {isRevealed ? 'Hide Answer & Explanation' : 'View Answer & Explanation'}
-                      </button>
-                    </div>
-
-                    {isRevealed && (
-                      <div className="pyq-solution-box">
-                        <div className="solution-header">
-                          <div>
-                            <strong>Verified Answer: </strong>
-                            {answerKey ? (
-                              <span className="answer-pill">Option ({answerKey})</span>
-                            ) : (
-                              <span className="badge badge-gray">Check Original Crop</span>
-                            )}
-                          </div>
-                          {state.selected && answerKey && (
-                            <span className={state.isCorrect ? 'status-pass' : 'status-fail'}>
-                              {state.isCorrect ? 'Correct!' : 'Incorrect'}
-                            </span>
-                          )}
-                        </div>
-                        {item.explanation && (
-                          <div className="solution-explanation">
-                            <strong>Technical Explanation:</strong>
-                            <MathText text={item.explanation} />
-                          </div>
-                        )}
-                        <PyqPdfCropBlock
-                          source={{
-                            paperSlug: item.paperSlug,
-                            driveFileId: item.driveFileId,
-                            source_pdf: item.sourcePdf,
-                            pdf_page: item.pdfPage,
-                            question_number: item.questionNumber,
-                            y0: item.y0,
-                            y1: item.y1
-                          }}
-                          autoOpen={true}
-                          variant="answer"
-                          label="Original Scanned Question Crop"
-                          onOpenFullPage={(payload) => setDrivePdfModal(payload)}
-                        />
-                        <TeacherExplainBox
-                          q={{
-                            id: `extra-${item.id}`,
-                            question: item.questionText || '',
-                            options: item.options || {},
-                            correctKey: answerKey || '',
-                            explanation: item.explanation || '',
-                            sourceLabel: item.paperLabel || ''
-                          }}
-                          unitTitle={`Unit ${topic.romanNumeral}`}
-                          topicTitle={topic.title || ''}
-                        />
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
           </div>
         )}
 
@@ -682,6 +654,36 @@ export default function TopicPage() {
             <div className="pyq-list">
               {practiceSet.map((q, idx) => {
                 const key = `${q.kind}-${q.id}`;
+                if (q.kind === 'extra_pyq' && q.driveItem) {
+                  return (
+                    <DrivePyqCard
+                      key={key}
+                      item={q.driveItem}
+                      indexLabel={`Q${idx + 1}`}
+                      unitRoman={topic.romanNumeral}
+                      topicTitle={topic.title || ''}
+                      progress={driveProgress}
+                      onProgressChange={(nextProg) => {
+                        setDriveProgress(nextProg);
+                        const att = nextProg?.attempts?.[q.driveItem.id];
+                        if (att && !practiceAnswers[key]) {
+                          setPracticeAnswers((prev) => ({
+                            ...prev,
+                            [key]: { selected: att.selectedOption, isCorrect: att.isCorrect }
+                          }));
+                        }
+                      }}
+                      onOpenPdfModal={setDrivePdfModal}
+                      lockAfterAttempt={false}
+                      extraBadges={
+                        <>
+                          <span className="badge badge-purple">7 Drive PYQ · Matched</span>
+                          <span className="badge badge-gray">{q.selectionReason}</span>
+                        </>
+                      }
+                    />
+                  );
+                }
                 const ans = practiceAnswers[key];
                 const optionKeys = ['A', 'B', 'C', 'D'];
                 return (
@@ -796,6 +798,7 @@ export default function TopicPage() {
           )}
         </div>
       </section>
+      <ExamScratchpad open={calcOpen} onClose={() => setCalcOpen(false)} initialTab="eee" />
     </div>
   );
 }

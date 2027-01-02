@@ -8,7 +8,9 @@
     "dev": "vite build && node server/index.js",
     "build": "node scripts/export_static_bundle.mjs && vite build",
     "start": "node server/index.js",
-    "db:init": "node db/init_db.js"
+    "db:init": "node db/init_db.js",
+    "test": "node scripts/smoke_test.mjs",
+    "lint": "node scripts/lint_check.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

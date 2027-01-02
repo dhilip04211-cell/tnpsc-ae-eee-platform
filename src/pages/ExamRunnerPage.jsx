@@ -20,6 +20,7 @@ import {
 import { api } from '../utils/api';
 import MathText from '../components/MathText';
 import ExamScratchpad from '../components/ExamScratchpad';
+import PredictedCutoffCard from '../components/PredictedCutoffCard';
 import { TeacherExplainBox } from '../components/TeacherExplanationView.jsx';
 import { recordMistake } from '../utils/mistakeNotebook';
 import { getNoteDeepLink } from '../utils/yctNotesMap';
@@ -328,6 +329,22 @@ export default function ExamRunnerPage() {
     const avgOverallSec = attempt.totalQuestions > 0
       ? Math.round((attempt.timeTakenSeconds || 0) / attempt.totalQuestions)
       : 0;
+    const maxUnitAvgSec = Math.max(
+      90,
+      ...(attempt.unitBreakdown || []).map((u) => Number(u.avgTimeSec || 0))
+    );
+    const slowQuestions = questions
+      .map((q, idx) => ({ q, idx, sec: Number(qTimes[q.key] || 0) }))
+      .filter((x) => x.sec > 90)
+      .sort((a, b) => b.sec - a.sec);
+
+    const jumpToReviewQuestion = (qKey) => {
+      setReviewFilter('all');
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`review-q-${qKey}`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    };
 
     const filteredReview = questions.filter(q => {
       const sel = answers[q.key];
@@ -396,6 +413,8 @@ export default function ExamRunnerPage() {
           </div>
         </div>
 
+        <PredictedCutoffCard attempt={attempt} />
+
         <div className="insights-grid two-col-cards mt-24">
           <div className="panel-card">
             <h3>Unit-Wise Speed &amp; Accuracy</h3>
@@ -460,6 +479,65 @@ export default function ExamRunnerPage() {
           </div>
         </div>
 
+        <div className="panel-card mt-24 pacing-analytics-card">
+          <div className="section-title-bar" style={{ marginBottom: 12 }}>
+            <h3><Clock size={18} /> Time-Management Analytics</h3>
+            <span className={`badge ${avgOverallSec <= 54 ? 'badge-green' : avgOverallSec <= 75 ? 'badge-amber' : 'badge-red'}`}>
+              Overall: {avgOverallSec}s / Q (Target: 54s/Q)
+            </span>
+          </div>
+
+          <div className="insights-grid two-col-cards">
+            <div>
+              <h4 style={{ marginBottom: 10 }}>Average Seconds per Question by Unit</h4>
+              <div className="pacing-bars-list">
+                {(attempt.unitBreakdown || []).map((u) => {
+                  const sec = Number(u.avgTimeSec || 0);
+                  const pct = Math.min(100, Math.round((sec / maxUnitAvgSec) * 100));
+                  const tone = sec > 90 ? 'is-slow' : sec > 54 ? 'is-warn' : 'is-fast';
+                  return (
+                    <div key={u.unitNumber} className="pacing-bar-row">
+                      <span className="pacing-unit-lbl">Unit {u.romanNumeral}</span>
+                      <div className="pacing-bar-track">
+                        <div className={`pacing-bar-fill ${tone}`} style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className="pacing-sec-val">{sec}s</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <h4 style={{ marginBottom: 10 }}>Slow Questions (&gt;90s): {slowQuestions.length}</h4>
+              {slowQuestions.length === 0 ? (
+                <div className="empty-mini">Great pacing! No question took over 90 seconds.</div>
+              ) : (
+                <div className="slow-q-list">
+                  {slowQuestions.map(({ q, idx, sec }) => {
+                    const sel = answers[q.key];
+                    const isRight = sel && q.correctOption === sel;
+                    return (
+                      <button
+                        key={q.key}
+                        type="button"
+                        className="slow-q-chip"
+                        onClick={() => jumpToReviewQuestion(q.key)}
+                      >
+                        <strong>Q{idx + 1}</strong>
+                        <span>{sec}s</span>
+                        <span className={`badge ${!sel ? 'badge-gray' : isRight ? 'badge-green' : 'badge-red'}`}>
+                          {!sel ? 'Skipped' : isRight ? 'Right' : 'Wrong'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
         <section className="learning-section mt-24">
           <div className="section-title-bar">
             <h2>Detailed Solutions Review</h2>
@@ -485,7 +563,7 @@ export default function ExamRunnerPage() {
               const unitNum = q.mappings?.[0]?.unit_number || null;
               const noteLink = unitNum ? getNoteDeepLink({ unitNumber: unitNum }) : null;
               return (
-                <div key={q.key} className="pyq-card">
+                <div key={q.key} id={`review-q-${q.key}`} className="pyq-card">
                   <div className="pyq-card-header">
                     <div className="pyq-meta-left">
                       <span className="q-index-pill">Q{questions.indexOf(q) + 1}</span>
